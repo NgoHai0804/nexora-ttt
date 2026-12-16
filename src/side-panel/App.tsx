@@ -10,7 +10,7 @@ import { useStorage } from '@src/ui/hooks';
 import { setLanguage, t, useLanguage } from '@src/ui/i18n';
 import { applyTheme } from '@src/ui/theme';
 import { PanelClient, panelTabId } from './client';
-import { Composer, pickModel, sameModel } from './Composer';
+import { AttachmentChips, Composer, pickModel, sameModel } from './Composer';
 import type { LauncherItem, ModelChoice, PendingFile } from './Composer';
 import { attachmentKind, MAX_FILE, MAX_FILES } from '@src/store/attachments';
 import { voiceLanguage, voiceSetup } from '@src/ui/voice';
@@ -394,6 +394,25 @@ export function App() {
           </button>
         </div>
       ) : null}
+      <ControlledPages
+        tabs={state.conversationId ? state.tabs : pendingTabs.map(p => ({ ...p, url: '', origin: 'user' as const }))}
+        onOpen={showTab}
+        onUnshare={tabId => {
+          if (state.conversationId) client?.send({ type: 'unshare-tab', conversationId: state.conversationId, tabId });
+          else setPendingTabs(tabs => tabs.filter(p => p.tabId !== tabId));
+        }}
+      />
+      {files.length ? (
+        <div className="px-2 pb-1">
+          <AttachmentChips
+            files={files}
+            onRemove={id => {
+              setFiles(current => current.filter(f => f.ref.id !== id));
+              setAttachError(null);
+            }}
+          />
+        </div>
+      ) : null}
       {!empty ? (
         <Transcript
           entries={state.entries}
@@ -491,14 +510,6 @@ export function App() {
           state.conversationId && client?.send({ type: 'unqueue', conversationId: state.conversationId, id: item.id })
         }
       />
-      <ControlledPages
-        tabs={state.conversationId ? state.tabs : pendingTabs.map(p => ({ ...p, url: '', origin: 'user' as const }))}
-        onOpen={showTab}
-        onUnshare={tabId => {
-          if (state.conversationId) client?.send({ type: 'unshare-tab', conversationId: state.conversationId, tabId });
-          else setPendingTabs(tabs => tabs.filter(p => p.tabId !== tabId));
-        }}
-      />
       <Composer
         active={active}
         mode={mode}
@@ -572,10 +583,6 @@ export function App() {
           client?.send({ type: 'screenshot-tab', tabId: client.tabId, conversationId: state.conversationId })
         }
         shot={shot}
-        onRemoveFile={id => {
-          setFiles(current => current.filter(f => f.ref.id !== id));
-          setAttachError(null);
-        }}
         sharedTabs={[client?.tabId ?? -1, ...state.tabs.map(x => x.tabId), ...pendingTabs.map(p => p.tabId)]}
         onShareTab={tab => {
           if (state.conversationId)

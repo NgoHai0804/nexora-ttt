@@ -33,6 +33,12 @@ defineCheck({
       await panel(id, 'click', { label: 'Add' });
       await sleep(100);
       await panel(id, 'click', { label: 'Screenshot of this tab' });
+      // The region selector waits for a drag; the check cannot drag, so it asks for the whole tab through the hook.
+      await sleep(200);
+      await chrome.scripting.executeScript({
+        target: { tabId: id },
+        func: () => (globalThis as unknown as { __nexoraRegion?: { full?: () => void } }).__nexoraRegion?.full?.(),
+      });
       let read = await panel(id, 'read');
       for (let i = 0; i < 30 && !read.chipImages; i++) {
         await sleep(200);

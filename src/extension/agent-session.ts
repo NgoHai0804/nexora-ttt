@@ -12,7 +12,7 @@ export const AGENT_LABELS = ['[Nexora note', 'browser-state', 'agent-notes', 'cu
 export const ASK_TIMEOUT_MS = 15 * 60_000;
 
 /** The tools whose target the cursor travels to before the layer acts. */
-const POINTER_TOOLS = new Set(['click', 'hover']);
+const POINTER_TOOLS = new Set(['click', 'hover', 'set', 'fill_form', 'type', 'press', 'upload']);
 
 /** How long a target may take to resolve before an action goes ahead without its cursor: a slow target is not worth it. */
 const PRE_MOVE_BUDGET_MS = 250;
@@ -49,6 +49,16 @@ function actedAt(result: Result): { x: number; y: number } | undefined {
   return typeof x === 'number' && typeof y === 'number' ? { x, y } : undefined;
 }
 
+/** fill_form has no top-level target: the cursor goes to its first field. */
+function firstFieldTarget(args: Record<string, unknown>): Target | undefined {
+  if (!Array.isArray(args.fields)) return undefined;
+  for (const field of args.fields) {
+    const target = (field as { target?: Target } | null)?.target;
+    if (target) return target;
+  }
+  return undefined;
+}
+
 /**
  * Starts the agent's cursor on its way to where a pointer action is about to act. Read-only: it resolves and checks the
  * target the way the action will, dispatching nothing. Started and not waited for, so the action is never held up: the
@@ -59,7 +69,7 @@ async function cursorAhead(
   border: Pick<PageBorder, 'cursor'>,
   args: Record<string, unknown>,
 ): Promise<void> {
-  const target = args.target as Target | undefined;
+  const target = (args.target as Target | undefined) ?? firstFieldTarget(args);
   if (!target) return;
   const tabId = screenshotTab(session, args);
   if (tabId === null) return;
@@ -83,17 +93,52 @@ export function borderCue(border?: Pick<PageBorder, 'cursor'>): SessionConfig['b
 }
 
 /**
+ * The cue for a tab switch: when the agent opens or selects a tab, the cursor clicks at the centre of the newly shown
+ * page, as if the tab had been clicked there. Nothing is drawn when the active tab does not change.
+ */
+async function tabsCue(
+  session: Session,
+  border: Pick<PageBorder, 'cursor'>,
+  args: Record<string, unknown>,
+  run: () => Promise<Result>,
+): Promise<Result> {
+  const before = session.activeTabId;
+  const result = await run();
+  const data = result.data as TabsData | undefined;
+  const selected = typeof args.tabId === 'number' ? args.tabId : null;
+  const target =
+    args.action === 'open'
+      ? (data?.activeTabId ?? null)
+      : args.action === 'select'
+        ? (selected ?? data?.activeTabId ?? null)
+        : null;
+  if (target !== null && target !== before) void border.cursor(target, { click: true } satisfies CursorMove);
+  return result;
+}
+
+/**
  * The loop's view of a session (src/agent/ports.ts). A screenshot fades the page border out first, a pointer action
  * travels the agent's cursor to its target before the layer acts, and the cursor follows an action whose target the
  * press cue did not cover (a field focused for typing).
  */
-export function layerPort(session: Session, border?: Pick<PageBorder, 'around' | 'cursor'>): LayerPort {
+export function layerPort(session: Session, border?: Pick<PageBorder, 'around' | 'cursor' | 'flash'>): LayerPort {
   return {
     call: async (tool, args, signal) => {
       const run = () => session.call(tool, args, { signal });
       if (tool === 'screenshot' && border) {
         const tabId = screenshotTab(session, args);
-        if (tabId !== null && !dialogOpen(session, tabId)) return border.around(tabId, run);
+        if (tabId !== null && !dialogOpen(session, tabId)) {
+          const result = await border.around(tabId, run);
+          void border.flash(tabId);
+          return result;
+        }
+      }
+      if (border && tool === 'tabs') return tabsCue(session, border, args, run);
+      if (border && (tool === 'scroll' || tool === 'navigate')) {
+        const tabId = screenshotTab(session, args);
+        const result = await run();
+        if (tabId !== null) void border.flash(tabId);
+        return result;
       }
       if (border && POINTER_TOOLS.has(tool)) await cursorAhead(session, border, args);
       const result = await run();

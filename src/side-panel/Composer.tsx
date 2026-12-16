@@ -183,7 +183,6 @@ export function Composer({
   onAttach,
   onScreenshot,
   shot,
-  onRemoveFile,
   transcribe,
   onOpenSettings,
   quotes = [],
@@ -219,7 +218,6 @@ export function Composer({
   onScreenshot?: () => void;
   /** Bumps when a screenshot is captured, to replay the capture flash in the composer. */
   shot?: number;
-  onRemoveFile?: (id: string) => void;
   /**
    * Voice input: turns a recording into text with the voice model chosen in Settings, or null when none is chosen.
    * Without it, no microphone button.
@@ -468,7 +466,6 @@ export function Composer({
           ))}
         </ul>
       ) : null}
-      <AttachmentChips files={files} onRemove={onRemoveFile} />
       {at ? (
         <TabPicker
           query={at[1]}

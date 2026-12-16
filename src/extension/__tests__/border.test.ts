@@ -25,6 +25,7 @@ function setup(options: { enabled?: boolean; hide?: () => Promise<void> } = {}) 
     cursor: async (tabId, move) => {
       moved.push([tabId, move]);
     },
+    flash: async () => {},
   });
   return { border, sent, moved, owner, setEnabled: (on: boolean) => (enabled = on) };
 }

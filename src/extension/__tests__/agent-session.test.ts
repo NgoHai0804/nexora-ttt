@@ -29,7 +29,8 @@ function fakeSession(
 function fakeBorder() {
   const moves: Array<{ tabId: number; move: CursorMove }> = [];
   const captures: number[] = [];
-  const border: Pick<PageBorder, 'around' | 'cursor'> = {
+  const flashes: number[] = [];
+  const border: Pick<PageBorder, 'around' | 'cursor' | 'flash'> = {
     around: async (tabId, run) => {
       captures.push(tabId);
       return run();
@@ -37,8 +38,11 @@ function fakeBorder() {
     cursor: async (tabId, move) => {
       moves.push({ tabId, move });
     },
+    flash: async tabId => {
+      flashes.push(tabId);
+    },
   };
-  return { moves, captures, border };
+  return { moves, captures, flashes, border };
 }
 
 function click(point: { x: number; y: number }): Result {
@@ -117,5 +121,26 @@ describe('the agent cursor', () => {
     const session = fakeSession(click({ x: 1, y: 2 }), {}, 5, { ok: false });
     await layerPort(session, border).call('click', { target: { ref: 'e1' } });
     expect(moves).toEqual([{ tabId: 5, move: { x: 1, y: 2 } }]);
+  });
+
+  it('clicks at the centre of the newly shown page on a tab switch', async () => {
+    const { moves, border } = fakeBorder();
+    await layerPort(fakeSession({ ok: true, text: '' }, {}, 1), border).call('tabs', { action: 'select', tabId: 5 });
+    expect(moves).toEqual([{ tabId: 5, move: { click: true } }]);
+  });
+
+  it('does not draw a tab switch when the active tab does not change', async () => {
+    const { moves, border } = fakeBorder();
+    await layerPort(fakeSession({ ok: true, text: '' }, {}, 5), border).call('tabs', { action: 'select', tabId: 5 });
+    expect(moves).toEqual([]);
+  });
+
+  it('flashes the border for a scroll and for a navigation', async () => {
+    const { flashes, border } = fakeBorder();
+    await layerPort(fakeSession({ ok: true, text: '' }, {}, 2), border).call('scroll', {});
+    await layerPort(fakeSession({ ok: true, text: '' }, {}, 2), border).call('navigate', {
+      url: 'https://example.com',
+    });
+    expect(flashes).toEqual([2, 2]);
   });
 });

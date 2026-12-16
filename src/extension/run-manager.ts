@@ -45,7 +45,9 @@ import { EMPTY_GUARDS, UNFINISHED, ZERO_USAGE, addUsage } from '@src/store/types
 import type { AttachmentRef, PanelCommand, PanelEventBody } from '@src/ui/protocol';
 import { borderCue, createAgentSession, layerPort } from './agent-session';
 import { TabScope } from './bindings';
-import { injectBorder, injectCursor, PageBorder, listenForBorder } from './border';
+import { injectBorder, injectCursor, injectFlash, PageBorder, listenForBorder } from './border';
+import { cropToBase64, injectRegion } from './region';
+import type { Region } from './region';
 import { addPromptRoute, controllerReady } from './layer';
 import { Permissions } from './permissions';
 import { PromptBroker } from './prompt-broker';
@@ -117,6 +119,7 @@ export class RunManager {
       enabled: async () => ((await settingsStorage.get()) ?? DEFAULT_SETTINGS).pageBorder,
       inject: injectBorder,
       cursor: injectCursor,
+      flash: injectFlash,
     });
     listenForBorder(this.border);
     // A worker that stopped during a run leaves its pages with a border, and the extension id they check is still
@@ -1081,6 +1084,14 @@ export class RunManager {
     if ((owner && this.#runs.has(owner)) || (conversationId && this.#runs.has(conversationId))) {
       return say('The agent is working in this tab. Stop it first, or wait until it finishes.');
     }
+    // The user drags the part of the page to capture; Enter confirms, Esc cancels, and "Full tab" keeps everything.
+    let region: Region | null;
+    try {
+      region = await injectRegion(tabId);
+    } catch {
+      return say('This page does not allow selecting a region to capture.');
+    }
+    if (!region) return;
     const controller = await controllerReady;
     await this.permissions.ready();
     const session = createAgentSession(controller, {
@@ -1096,9 +1107,11 @@ export class RunManager {
       await controller.closeSession(session);
     }
     const data = result.ok ? (result as { data?: { base64?: string; mimeType?: string } }).data : undefined;
-    if (!data?.base64) return say('This tab cannot be captured: Chrome does not let extensions capture its own pages.');
-    const mimeType = data.mimeType ?? 'image/png';
-    const bytes = Uint8Array.from(atob(data.base64), c => c.charCodeAt(0));
+    const shot = data?.base64;
+    if (!shot) return say('This tab cannot be captured: Chrome does not let extensions capture its own pages.');
+    const mimeType = data?.mimeType ?? 'image/png';
+    const base64 = 'full' in region ? shot : await cropToBase64(shot, region).catch(() => shot);
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
     const ref = { id: newId(), name: `screenshot-${stamp}.png`, mimeType, size: bytes.length };
     await putBlob({
@@ -1110,7 +1123,7 @@ export class RunManager {
     this.journal.direct(conversationId, connection.sink, {
       type: 'attached',
       ref,
-      preview: await thumbnail(data.base64, mimeType),
+      preview: await thumbnail(base64, mimeType),
     });
   }
 

@@ -9,6 +9,7 @@ import { GeneralSection } from './GeneralSection';
 import { ProvidersSection } from './ProvidersSection';
 import { PermissionsSection } from './PermissionsSection';
 import { ShortcutsSection } from './ShortcutsSection';
+import { SkillsSection } from './SkillsSection';
 import { MemorySection } from './MemorySection';
 import { DataSection } from './DataSection';
 import { AboutSection } from './AboutSection';
@@ -20,6 +21,7 @@ const SECTIONS: Array<{ id: string; label: MessageKey; render: () => JSX.Element
   { id: 'providers', label: 'settings.nav.providers', render: () => <ProvidersSection /> },
   { id: 'permissions', label: 'settings.nav.permissions', render: () => <PermissionsSection /> },
   { id: 'shortcuts', label: 'settings.nav.shortcuts', render: () => <ShortcutsSection /> },
+  { id: 'skills', label: 'settings.nav.skills', render: () => <SkillsSection /> },
   { id: 'memory', label: 'settings.nav.memory', render: () => <MemorySection /> },
   { id: 'data', label: 'settings.nav.data', render: () => <DataSection /> },
   { id: 'about', label: 'settings.nav.about', render: () => <AboutSection /> },

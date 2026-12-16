@@ -3,7 +3,10 @@
 // `injectRegion` runs it in a tab; `cropToBase64` crops the capture in the worker (no DOM there, an OffscreenCanvas).
 export type Region = { x: number; y: number; width: number; height: number; dpr: number } | { full: true };
 
-/** Runs in the page: draws a dim overlay, the user drags a rectangle, Enter confirms and Esc cancels a "full" choice. */
+/**
+ * Runs in the page: draws a dim overlay, the user drags a rectangle and releasing the mouse captures it at once, so no
+ * Enter is needed; Esc cancels and "Full tab" keeps everything.
+ */
 export function selectRegion(): Promise<Region | null> {
   return new Promise(resolve => {
     const host = document.createElement('div');
@@ -17,7 +20,7 @@ export function selectRegion(): Promise<Region | null> {
       .bar button:hover { background: rgb(255 255 255 / 0.2); }
     </style>
     <div class="mask"></div><div class="sel"></div>
-    <div class="bar"><span>Drag to select &middot; Enter to capture &middot; Esc to cancel</span><button data-full>Full tab</button><button data-cancel>Cancel</button></div>`;
+    <div class="bar"><span>Drag to select &middot; release to capture &middot; Esc to cancel</span><button data-full>Full tab</button><button data-cancel>Cancel</button></div>`;
     const mask = root.querySelector('.mask') as HTMLElement;
     const sel = root.querySelector('.sel') as HTMLElement;
     let start: { x: number; y: number } | null = null;
@@ -34,16 +37,14 @@ export function selectRegion(): Promise<Region | null> {
       sel.style.height = `${rect.height}px`;
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        finish(null);
-      } else if (e.key === 'Enter' && rect && rect.width >= 4 && rect.height >= 4) {
-        e.preventDefault();
-        finish({ ...rect, dpr: devicePixelRatio });
-      }
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      finish(null);
     };
     const cleanup = () => {
       removeEventListener('keydown', onKey, true);
+      removeEventListener('mousemove', onMove);
+      removeEventListener('mouseup', onUp);
       delete (globalThis as unknown as { __nexoraRegion?: unknown }).__nexoraRegion;
       host.remove();
     };
@@ -59,12 +60,9 @@ export function selectRegion(): Promise<Region | null> {
         if (rect && rect.width >= 4 && rect.height >= 4) finish({ ...rect, dpr: devicePixelRatio });
       },
     };
-    mask.addEventListener('mousedown', (e: MouseEvent) => {
-      start = { x: e.clientX, y: e.clientY };
-      rect = { x: e.clientX, y: e.clientY, width: 0, height: 0 };
-      draw();
-    });
-    mask.addEventListener('mousemove', (e: MouseEvent) => {
+    // Releasing the mouse captures the rectangle at once, so no Enter is needed; a drag too small to be a rectangle is
+    // cleared so the user can drag again.
+    const onMove = (e: MouseEvent) => {
       if (!start) return;
       rect = {
         x: Math.min(start.x, e.clientX),
@@ -73,10 +71,24 @@ export function selectRegion(): Promise<Region | null> {
         height: Math.abs(e.clientY - start.y),
       };
       draw();
-    });
-    mask.addEventListener('mouseup', () => {
+    };
+    const onUp = () => {
+      if (!start) return;
       start = null;
+      if (rect && rect.width >= 4 && rect.height >= 4) {
+        finish({ ...rect, dpr: devicePixelRatio });
+        return;
+      }
+      rect = null;
+      draw();
+    };
+    mask.addEventListener('mousedown', (e: MouseEvent) => {
+      start = { x: e.clientX, y: e.clientY };
+      rect = { x: e.clientX, y: e.clientY, width: 0, height: 0 };
+      draw();
     });
+    addEventListener('mousemove', onMove);
+    addEventListener('mouseup', onUp);
     (root.querySelector('[data-full]') as HTMLElement).addEventListener('click', () => finish({ full: true }));
     (root.querySelector('[data-cancel]') as HTMLElement).addEventListener('click', () => finish(null));
     addEventListener('keydown', onKey, true);

@@ -172,6 +172,8 @@
   "tabs.open": "Switch to {title}",
   "tabs.exclude": "Leave {title} to me",
   "tabs.include": "Let the agent use {title} again",
+  "tabs.excludeTip": "Leave this page to me",
+  "tabs.includeTip": "Let the agent use this page again",
   "tabs.excluded.user": "Not controlled",
   "tabs.excluded.blocked": "Blocked site",
   "tabs.acting": "Working",

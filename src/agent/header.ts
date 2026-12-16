@@ -38,9 +38,7 @@ export function browserState(input: HeaderInput): string {
   const active = input.tabs.tabs.find(t => t.tabId === input.tabs.activeTabId);
   const others = input.tabs.tabs.filter(t => t.tabId !== input.tabs.activeTabId);
   lines.push(
-    active
-      ? `active tab: ${tabLine(active, input.tabInfo(active.tabId)?.rev)}`
-      : 'active tab: none (open or share one)',
+    active ? `active tab: ${tabLine(active, input.tabInfo(active.tabId)?.rev)}` : 'active tab: none (open a tab)',
   );
   if (others.length) lines.push(`other tabs: ${others.map(t => tabLine(t, input.tabInfo(t.tabId)?.rev)).join(' · ')}`);
   for (const tab of input.tabs.tabs) {

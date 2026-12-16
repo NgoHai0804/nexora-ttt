@@ -172,6 +172,8 @@
   "tabs.open": "切換到 {title}",
   "tabs.exclude": "把 {title} 留給我自己操作",
   "tabs.include": "讓 Agent 重新使用 {title}",
+  "tabs.excludeTip": "這個分頁由我自己操作",
+  "tabs.includeTip": "讓 Agent 重新使用這個分頁",
   "tabs.excluded.user": "不控制",
   "tabs.excluded.blocked": "已封鎖的網站",
   "tabs.acting": "正在操作",

@@ -75,6 +75,8 @@ export type PanelCommand =
   | { type: 'exclude-tab' | 'include-tab'; conversationId: string; tabId: number }
   /** "Screenshot of this tab": taken through the layer, answered with an `attached` event. */
   | { type: 'screenshot-tab'; tabId: number; conversationId: string | null }
+  /** The pages frame asks for the current list again, on a timer, so it stays in sync as tabs come and go. */
+  | { type: 'sync-tabs' }
   /** Voice input was used, for the usage counts. */
   | { type: 'voice-used' };
 

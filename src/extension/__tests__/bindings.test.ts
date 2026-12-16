@@ -55,11 +55,14 @@ function fakeChrome(tabs: Tab[]) {
 }
 
 /** Builds a ControlScope over a fresh module load, since its state cache is module-level. */
-async function make(tabs: Tab[], blocked: string[] = []) {
+async function make(tabs: Tab[], blocked: string[] = [], changes: Array<[string | null, number[], number[]]> = []) {
   const chrome = fakeChrome(tabs);
   const { ControlScope } = await import('../bindings');
-  const scope = new ControlScope({ blocked: () => blocked, changed: () => undefined });
-  return { scope, ...chrome };
+  const scope = new ControlScope({
+    blocked: () => blocked,
+    changed: (conversationId, added, removed) => void changes.push([conversationId, added, removed]),
+  });
+  return { scope, changes, ...chrome };
 }
 
 const BLOCKED_URL = 'https://blocked.example/x';
@@ -118,6 +121,18 @@ describe('ControlScope', () => {
     await scope.reset();
     expect(await scope.liveId()).toBe(null);
     expect(await scope.conversationOf(1)).toBe(null);
+  });
+
+  it('tells the panels of an opt-out with no live conversation, so the list still refreshes', async () => {
+    const { scope, changes } = await make([
+      { id: 1, url: 'https://a.example/x' },
+      { id: 2, url: 'https://b.example/y' },
+    ]);
+    changes.length = 0;
+    await scope.remove('c1', 2);
+    expect(changes).toContainEqual([null, [], [2]]);
+    await scope.include(2);
+    expect(changes).toContainEqual([null, [2], []]);
   });
 
   it('marks a blocked page and never lets it in', async () => {

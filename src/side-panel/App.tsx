@@ -37,6 +37,9 @@ import { IconButton } from '@src/ui/kit';
 const NO_PROVIDERS: ProviderConfig[] = [];
 const NO_KEYS: Record<string, string> = {};
 
+/** How often the pages frame asks for the tab list again, so a new or closed tab shows even if an event was missed. */
+const TAB_SYNC_MS = 4000;
+
 /** The starters a new conversation offers when no shortcut is pinned: a short label and the text it sends. */
 const STARTERS = [
   { label: 'panel.starter.explain', text: 'panel.starter.explainText' },
@@ -187,6 +190,13 @@ export function App() {
       created?.close();
     };
   }, []);
+
+  // The pages frame stays in sync as tabs come and go: besides the worker's events, it asks for the list on a timer.
+  useEffect(() => {
+    if (!client) return;
+    const timer = setInterval(() => client.send({ type: 'sync-tabs' }), TAB_SYNC_MS);
+    return () => clearInterval(timer);
+  }, [client]);
 
   const models: ModelChoice[] = useMemo(
     () =>

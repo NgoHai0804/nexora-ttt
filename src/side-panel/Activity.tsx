@@ -2,7 +2,7 @@
 // while it works, then "Worked for 12s", which opens one row per tool call in plain language, with its status, the
 // effect when the page did not react, how a write was allowed, and on expanding, the arguments (typed values masked),
 // the receipt and the error hint. Page strings are text nodes only.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ToolRow } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
@@ -67,7 +67,16 @@ function useNow(live: boolean): number {
  * "Worked for" once it has stopped.
  */
 export function Activity({ rows, phase, start, end }: { rows: ToolRow[]; phase?: Phase; start: number; end?: number }) {
-  const [open, setOpen] = useState(false);
+  // While the run works the block opens, so its steps can be followed as they happen; it folds away again when the run
+  // stops. A choice made by hand during the run is left alone.
+  const live = !!phase;
+  const [open, setOpen] = useState(live);
+  const wasLive = useRef(live);
+  useEffect(() => {
+    if (live === wasLive.current) return;
+    wasLive.current = live;
+    setOpen(live);
+  }, [live]);
   const now = useNow(!!phase);
   const time = elapsed((phase ? now : (end ?? start)) - start);
   const status = phase ? (

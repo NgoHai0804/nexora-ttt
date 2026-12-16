@@ -151,20 +151,37 @@ export class RunManager {
     });
   }
 
-  /** The scope changed: the panels get the new list, and a session in a run gains or loses the tab. */
-  async #scopeChanged(conversationId: string, added: number[], removed: number[]): Promise<void> {
+  /** The scope changed: every open panel gets the new list, and a session in a run gains or loses the tab. */
+  async #scopeChanged(conversationId: string | null, added: number[], removed: number[]): Promise<void> {
     void this.border.tabsChanged(added, removed).catch(() => undefined);
-    const session = this.#sessions.get(conversationId);
-    if (session) {
-      for (const tabId of added) if (!session.hasTab(tabId)) await session.share(tabId).catch(() => undefined);
-      for (const tabId of removed) if (session.hasTab(tabId)) await session.unshareTab(tabId).catch(() => undefined);
+    // With no conversation and no panel open there is no one to tell; the border above already followed.
+    if (!conversationId && this.connections.size === 0) return;
+    if (conversationId) {
+      const session = this.#sessions.get(conversationId);
+      if (session) {
+        for (const tabId of added) if (!session.hasTab(tabId)) await session.share(tabId).catch(() => undefined);
+        for (const tabId of removed) if (session.hasTab(tabId)) await session.unshareTab(tabId).catch(() => undefined);
+      }
     }
-    this.emit(conversationId, { type: 'tabs', tabs: await this.scope.scopeTabs(conversationId) });
+    const tabs = await this.scope.scopeTabs(conversationId ?? '');
+    // Every panel shows the same list, also one open before a conversation exists or showing an older one: it gets the
+    // list directly. The live conversation's panels get it through the journal, so a reconnect replays it.
+    for (const connection of this.connections) {
+      if (conversationId && connection.conversationId === conversationId) continue;
+      this.journal.direct(connection.conversationId, connection.sink, { type: 'tabs', tabs });
+    }
+    if (conversationId) this.emit(conversationId, { type: 'tabs', tabs });
     // A tab that joined, by @ or by a drag, brings its open panel along: the panel shows the tab's conversation,
     // whichever it showed before.
-    for (const connection of this.connections) {
-      if (connection.tabId !== null && added.includes(connection.tabId) && connection.conversationId !== conversationId)
-        await this.#subscribe(connection, connection.tabId, conversationId);
+    if (conversationId) {
+      for (const connection of this.connections) {
+        if (
+          connection.tabId !== null &&
+          added.includes(connection.tabId) &&
+          connection.conversationId !== conversationId
+        )
+          await this.#subscribe(connection, connection.tabId, conversationId);
+      }
     }
   }
 
@@ -614,6 +631,13 @@ export class RunManager {
         return this.scope.remove(command.conversationId, command.tabId);
       case 'include-tab':
         return this.scope.include(command.tabId);
+      case 'sync-tabs':
+        // The pages frame asks for the list on a timer; it answers this panel only.
+        this.journal.direct(connection.conversationId, connection.sink, {
+          type: 'tabs',
+          tabs: await this.scope.scopeTabs(connection.conversationId ?? ''),
+        });
+        return;
       case 'open': {
         // A past conversation is shown in this panel (view-only until the user acts); a panel already on it goes back to
         // it. This panel stays as it is.
@@ -663,6 +687,8 @@ export class RunManager {
         queue: [],
         prompts: [],
       });
+      // The pages frame shows as soon as the panel opens, before any conversation exists.
+      this.journal.direct(null, connection.sink, { type: 'tabs', tabs: await this.scope.scopeTabs() });
       this.#deliverSelections(connection, tabId);
       return;
     }

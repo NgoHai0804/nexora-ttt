@@ -1,6 +1,6 @@
-// "Screenshot of this tab" and screenshot thumbnails: the + menu takes the tab through the layer, the chip shows a
-// thumbnail, and the image reaches a vision model after its fixed line; the agent's own screenshot reaches the model
-// too, and its row in the activity block shows a thumbnail.
+// "Screenshot of this tab" and screenshot thumbnails: the + menu takes the tab through the layer and sends it at once,
+// the image reaches a vision model after its fixed line, the agent's own screenshot reaches the model too, and its row
+// in the activity block shows a thumbnail.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -9,7 +9,7 @@ import { FIXTURE_PROVIDER, panel, scriptReplies, seedFixtureModel, waitForText }
 defineCheck({
   name: 'panel-screenshot-tab',
   title: 'Screenshot of this tab',
-  description: 'The + menu captures the tab as an attachment; the agent’s screenshot gets a thumbnail in its row.',
+  description: 'The + menu captures the tab and sends it at once; the agent’s screenshot gets a thumbnail in its row.',
   async run() {
     await seedFixtureModel();
     await chrome.storage.local.set({
@@ -30,26 +30,20 @@ defineCheck({
     await sleep(600);
     const id = page.id!;
     try {
+      // The screenshot is sent as soon as the region is chosen, so its replies are ready before the capture.
+      await scriptReplies([
+        { toolCalls: [{ name: 'screenshot', input: {} }] },
+        { text: 'A page with text and form controls.' },
+      ]);
       await panel(id, 'click', { label: 'Add' });
       await sleep(100);
       await panel(id, 'click', { label: 'Screenshot of this tab' });
-      // The region selector waits for a drag; the check cannot drag, so it asks for the whole tab through the hook.
+      // The region selector captures on release; the check cannot drag, so it asks for the whole tab through the hook.
       await sleep(200);
       await chrome.scripting.executeScript({
         target: { tabId: id },
         func: () => (globalThis as unknown as { __nexoraRegion?: { full?: () => void } }).__nexoraRegion?.full?.(),
       });
-      let read = await panel(id, 'read');
-      for (let i = 0; i < 30 && !read.chipImages; i++) {
-        await sleep(200);
-        read = await panel(id, 'read');
-      }
-      const chip = { thumbnail: read.chipImages, named: /screenshot-[\d-]+\.png/.test(read.body) };
-      await scriptReplies([
-        { toolCalls: [{ name: 'screenshot', input: {} }] },
-        { text: 'A page with text and form controls.' },
-      ]);
-      await panel(id, 'type-send', { text: 'What is on this page?' });
       await waitForText(id, 'A page with text and form controls.');
       const requests = (await (await fetch('http://localhost:8787/__llm/requests')).json()) as Array<{
         messages: unknown[];
@@ -61,8 +55,6 @@ defineCheck({
       await sleep(200);
       const after = await panel(id, 'read');
       const report = {
-        chipThumbnail: (chip.thumbnail ?? 0) > 0,
-        chipNamed: chip.named,
         userImageSent: /image_url/.test(first) && first.includes('The following image shows a file the user attached'),
         agentImageSent: /image_url/.test(second) && second.includes('The following image shows a web page'),
         rowThumbnail: (after.activityImages ?? 0) > 0,
@@ -70,7 +62,9 @@ defineCheck({
       };
       const failed = Object.entries(report).filter(([, v]) => v === false);
       if (failed.length)
-        throw new Error(JSON.stringify({ ...report, image: undefined, body: read.body.slice(0, 600) }));
+        throw new Error(
+          JSON.stringify({ ...report, image: undefined, body: (await panel(id, 'read')).body.slice(0, 600) }),
+        );
       return report;
     } finally {
       await chrome.storage.local.set({ 'nexora.providers': [FIXTURE_PROVIDER] });

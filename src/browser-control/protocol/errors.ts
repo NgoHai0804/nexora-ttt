@@ -42,7 +42,8 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /** Hints for the agent. They say what to do next, never to retry blindly after a delivered action. */
 export const DEFAULT_HINTS: Record<ErrorCode, string> = {
-  REF_UNKNOWN: 'This ref is not known (it may be from before a restart). Take a new snapshot and choose again.',
+  REF_UNKNOWN:
+    'This ref is not known (it may be from before a restart). Take a new snapshot and choose again; never invent a ref, and leave ref, scope or within out to observe the whole tab.',
   REF_NOT_PRESENTED: 'This ref was not in the latest observation of its tab. Take a new snapshot and choose again.',
   REF_TAB_MISMATCH: 'The ref belongs to a different tab than the tabId given. Omit tabId or use the ref’s tab.',
   STALE_DOCUMENT: 'The page has loaded a new document since this ref was shown. Take a new snapshot.',

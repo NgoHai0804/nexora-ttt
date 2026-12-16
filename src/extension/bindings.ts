@@ -35,9 +35,10 @@ export interface ScopeHooks {
   blocked(): string[];
   /**
    * The scope changed: its panels get the new list, its session the new tabs. Called with no tabs added or removed when
-   * a tab's title, address or icon changed.
+   * a tab's title, address or icon changed. `conversationId` is the live one when there is one; null before the first
+   * message and for a panel showing an older conversation, which still gets the list.
    */
-  changed(conversationId: string, added: number[], removed: number[]): void;
+  changed(conversationId: string | null, added: number[], removed: number[]): void;
 }
 
 export class ControlScope {
@@ -120,7 +121,7 @@ export class ControlScope {
   }
 
   /** The pages the panel lists: every http(s) tab, with the ones left out marked and why. */
-  async scopeTabs(_conversationId: string): Promise<ScopeTab[]> {
+  async scopeTabs(_conversationId = ''): Promise<ScopeTab[]> {
     const state = await load();
     const blocked = this.hooks.blocked();
     const out: ScopeTab[] = [];
@@ -173,7 +174,7 @@ export class ControlScope {
     const state = await load();
     if (!state.excluded.includes(tabId)) state.excluded.push(tabId);
     await save();
-    if (state.live) this.hooks.changed(state.live, [], [tabId]);
+    this.hooks.changed(state.live, [], [tabId]);
   }
 
   /** Opting a tab back in. */
@@ -182,7 +183,7 @@ export class ControlScope {
     if (!state.excluded.includes(tabId)) return;
     state.excluded = state.excluded.filter(id => id !== tabId);
     await save();
-    if (state.live) this.hooks.changed(state.live, [tabId], []);
+    this.hooks.changed(state.live, [tabId], []);
   }
 
   /** Detaching is the old per-tab idea; with one conversation there is nothing to detach. */
@@ -260,7 +261,6 @@ export class ControlScope {
 
   async #shown(tabId: number): Promise<void> {
     const state = await load();
-    if (!state.live) return;
     if (!(await this.#eligible((await chrome.tabs.get(tabId).catch(() => null)) ?? ({ url: '' } as chrome.tabs.Tab))))
       return;
     this.hooks.changed(state.live, [], []);
@@ -269,7 +269,7 @@ export class ControlScope {
   /** A tab list change: the panels get the new list. */
   async #refresh(): Promise<void> {
     const state = await load();
-    if (state.live) this.hooks.changed(state.live, [], []);
+    this.hooks.changed(state.live, [], []);
   }
 
   async #forget(tabId: number): Promise<void> {
@@ -279,6 +279,6 @@ export class ControlScope {
     state.agent = state.agent.filter(id => id !== tabId);
     state.excluded = state.excluded.filter(id => id !== tabId);
     if (hadAgent || hadExcluded) await save();
-    if (state.live) this.hooks.changed(state.live, [], [tabId]);
+    this.hooks.changed(state.live, [], [tabId]);
   }
 }

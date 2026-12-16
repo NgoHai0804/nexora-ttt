@@ -1,5 +1,6 @@
-// The pages frame: folded away by default with more than one page, one row each when open, a globe when a page has no
-// favicon, a take-back button for a page the user left out, and a mark on the page being acted on.
+// The pages frame: folded away by default when the panel opens (even for a single page), one row each when opened, a
+// globe when a page has no favicon, one control that leaves a page to the user or takes it back (two coloured states,
+// each with a tooltip), and a mark on the page acted on.
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ScopeTab } from '@src/ui/protocol';
@@ -13,51 +14,74 @@ const tab = (over: Partial<ScopeTab>): ScopeTab => ({
   ...over,
 });
 
-const CHECK = 'M5 12l5 5 9-10';
+const LEAVE = 'Leave this page to me';
+const TAKE_BACK = 'Let the agent use this page again';
 
 describe('ControlledPages', () => {
-  it('folds away by default when there is more than one page', () => {
-    const html = renderToStaticMarkup(
+  it('is folded away by default, for a single page too', () => {
+    const one = renderToStaticMarkup(<ControlledPages tabs={[tab({})]} />);
+    expect(one).toContain('aria-expanded="false"');
+    expect(one).not.toContain('example.com');
+    const many = renderToStaticMarkup(
       <ControlledPages tabs={[tab({ tabId: 1 }), tab({ tabId: 2, url: 'https://two.example/b' })]} />,
     );
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain('example.com');
+    expect(many).toContain('aria-expanded="false"');
+    expect(many).not.toContain('example.com');
   });
 
-  it('shows one row per page when there is a single page', () => {
-    const html = renderToStaticMarkup(<ControlledPages tabs={[tab({})]} />);
+  it('shows one row per page when opened', () => {
+    const html = renderToStaticMarkup(<ControlledPages tabs={[tab({})]} defaultOpen />);
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('Example');
     expect(html).toContain('example.com');
   });
 
   it('shows a globe when a page has no usable favicon', () => {
-    expect(renderToStaticMarkup(<ControlledPages tabs={[tab({})]} />)).toContain('<svg');
+    expect(renderToStaticMarkup(<ControlledPages tabs={[tab({})]} defaultOpen />)).toContain('<svg');
   });
 
   it('renders nothing when there are no pages', () => {
     expect(renderToStaticMarkup(<ControlledPages tabs={[]} />)).toBe('');
   });
 
-  it('offers to take an opted-out page back', () => {
-    const html = renderToStaticMarkup(
-      <ControlledPages tabs={[tab({ excluded: true, excludedReason: 'user' })]} onInclude={() => {}} />,
-    );
-    expect(html).toContain('Let the agent use');
-    // The CheckIcon path is only the take-back button's here.
-    expect(html).toContain(CHECK);
+  it('offers to leave a controlled page to the user, with a tooltip', () => {
+    const html = renderToStaticMarkup(<ControlledPages tabs={[tab({})]} defaultOpen onExclude={() => {}} />);
+    expect(html).toContain(LEAVE);
+    expect(html).not.toContain(TAKE_BACK);
   });
 
-  it('marks a blocked page and offers no take-back', () => {
+  it('offers to take an opted-out page back, with a tooltip', () => {
     const html = renderToStaticMarkup(
-      <ControlledPages tabs={[tab({ excluded: true, excludedReason: 'blocked' })]} onInclude={() => {}} />,
+      <ControlledPages tabs={[tab({ excluded: true, excludedReason: 'user' })]} defaultOpen onInclude={() => {}} />,
+    );
+    expect(html).toContain(TAKE_BACK);
+    expect(html).not.toContain(LEAVE);
+  });
+
+  it('marks a blocked page and offers no control', () => {
+    const html = renderToStaticMarkup(
+      <ControlledPages tabs={[tab({ excluded: true, excludedReason: 'blocked' })]} defaultOpen onInclude={() => {}} />,
     );
     expect(html).toContain('Blocked site');
-    expect(html).not.toContain(CHECK);
+    expect(html).not.toContain(TAKE_BACK);
+    expect(html).not.toContain(LEAVE);
   });
 
   it('marks the page the agent is acting on', () => {
-    const html = renderToStaticMarkup(<ControlledPages tabs={[tab({})]} actingTabId={1} />);
+    const html = renderToStaticMarkup(<ControlledPages tabs={[tab({})]} defaultOpen actingTabId={1} />);
     expect(html).toContain('Working');
+  });
+
+  it('shows the auto-switch switch on by default', () => {
+    const html = renderToStaticMarkup(<ControlledPages tabs={[tab({})]} defaultOpen onAutoSwitch={() => {}} />);
+    expect(html).toContain('role="switch"');
+    expect(html).toContain('aria-checked="true"');
+  });
+
+  it('shows the auto-switch switch off when the setting is off', () => {
+    const html = renderToStaticMarkup(
+      <ControlledPages tabs={[tab({})]} defaultOpen autoSwitch={false} onAutoSwitch={() => {}} />,
+    );
+    expect(html).toContain('aria-checked="false"');
   });
 });

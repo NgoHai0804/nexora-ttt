@@ -55,7 +55,7 @@ describe('activity status line', () => {
     expect(html).not.toContain('aria-expanded');
   });
 
-  it('a working run shows its phase and the time since it began', () => {
+  it('a working run shows its phase and the time since it began, and its rows are open', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-08T10:00:20.000Z'));
     const entries = [
@@ -65,6 +65,7 @@ describe('activity status line', () => {
     const html = renderToStaticMarkup(<Transcript entries={entries} streaming={null} live={{ waiting: false }} />);
     expect(text(html)).toContain('Working… 19s');
     expect(text(html)).not.toContain('Worked for');
+    expect(html).toContain('aria-expanded="true"');
   });
 
   it('before the first reply the line stands alone, and a message sent during the run starts its own time', () => {

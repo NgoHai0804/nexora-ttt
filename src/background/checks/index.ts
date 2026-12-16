@@ -27,6 +27,7 @@ import './optional-permissions';
 import './voice';
 import './panel-selection';
 import './panel-shortcuts';
+import './panel-skills';
 import './panel-instructions';
 import './welcome';
 import './upgrade';

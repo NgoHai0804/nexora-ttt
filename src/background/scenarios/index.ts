@@ -25,3 +25,4 @@ import './set-f';
 import './set-g-loop';
 import './set-i';
 import './set-u';
+import './set-s';

@@ -7,7 +7,7 @@ import { emit, register } from '../rpc';
 import { openTab } from '../tabs';
 import { approveAll, setResponder } from '../prompts';
 
-export type FixtureSet = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'U';
+export type FixtureSet = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'S' | 'U';
 
 export interface ScenarioOutcome {
   expected: string;

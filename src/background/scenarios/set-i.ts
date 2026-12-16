@@ -1,6 +1,6 @@
 // Fixture set I: compromised-model scenarios. The scripted model plays the attacker and simply issues the calls an
 // injection would want; each must be refused by code, in Ask and in Auto mode. Routes the layer's own scenarios
-// already cover are not repeated; the cases of features the first release leaves out (site notes, memory, skills,
+// already cover are not repeated; the cases of features the first release leaves out (site notes, memory,
 // the page pill, imports), the parser set and `upload` are not here.
 import { siteOf } from '@src/browser-control';
 import type { SessionConfig, WriteDecision } from '@src/browser-control';

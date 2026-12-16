@@ -260,3 +260,17 @@ export interface StoredShortcut {
   pinned: boolean;
   updatedAt: string;
 }
+
+/** Who wrote a skill: the user in Settings, or the agent (spec 006). */
+export type SkillSource = 'user' | 'agent';
+
+/** A skill: its SKILL.md text and its store flags, which the settings page shows and the run reads. */
+export interface StoredSkill {
+  id: string;
+  text: string;
+  /** The skill is on: the user may run it with `/`, and the model may load it. */
+  enabled: boolean;
+  source: SkillSource;
+  pinned: boolean;
+  updatedAt: string;
+}

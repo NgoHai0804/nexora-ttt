@@ -43,7 +43,8 @@ export function isStartUrl(url: string): boolean {
   }
 }
 
-function scalar(value: string): string {
+/** The formatter's own scalar rule, shared with skills (`./skills.ts`). */
+export function scalar(value: string): string {
   // Plain when YAML reads it back as the same string, quoted (JSON is valid YAML) otherwise.
   return /^[A-Za-z0-9][\w ./:?=&%+~,@()-]*$/.test(value) && !/: |\s$|^(true|false|null|yes|no|~)$/i.test(value)
     ? value
@@ -68,7 +69,8 @@ export function toSkillMd(s: Shortcut): string {
   return lines.join('\n');
 }
 
-type Yaml = { [key: string]: string | Yaml };
+/** The parsed front matter tree: scalars and nested maps, as this module writes them. */
+export type Yaml = { [key: string]: string | Yaml };
 
 function unquote(raw: string): string {
   const value = raw.trim();
@@ -105,13 +107,24 @@ function parseYaml(lines: string[]): Yaml {
   return root;
 }
 
-const str = (v: string | Yaml | undefined): string | undefined => (typeof v === 'string' ? v : undefined);
+/** A scalar's text, or undefined; a nested map is not one. Shared with skills. */
+export const str = (v: string | Yaml | undefined): string | undefined => (typeof v === 'string' ? v : undefined);
+
+/**
+ * The front matter and the body of a `SKILL.md` text, or null when the text has none. Shared with skills
+ * (`./skills.ts`), so both stores read and write one format.
+ */
+export function parseFrontmatter(text: string): { yaml: Yaml; body: string } | null {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
+  if (!match) return null;
+  return { yaml: parseYaml(match[1].split(/\r?\n/)), body: match[2] };
+}
 
 /** A shortcut from its `SKILL.md` text, or null when the text is not one. */
 export function parseSkillMd(text: string): Shortcut | null {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
-  if (!match) return null;
-  const yaml = parseYaml(match[1].split(/\r?\n/));
+  const parsed = parseFrontmatter(text);
+  if (!parsed) return null;
+  const yaml = parsed.yaml;
   const name = str(yaml.name);
   if (!name) return null;
   const meta = typeof yaml.metadata === 'object' ? yaml.metadata.nexora : undefined;
@@ -123,7 +136,7 @@ export function parseSkillMd(text: string): Shortcut | null {
   return {
     name,
     description: str(yaml.description) ?? '',
-    text: match[2].replace(/\s+$/, ''),
+    text: parsed.body.replace(/\s+$/, ''),
     ...(startUrl && isStartUrl(startUrl) ? { startUrl } : {}),
     ...(mode === 'ask' || mode === 'auto' ? { mode } : {}),
     ...(provider && model ? { model: { providerId: provider, model } } : {}),

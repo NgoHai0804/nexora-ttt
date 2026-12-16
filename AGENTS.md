@@ -12,8 +12,8 @@ This repository is the next version of Nanobrowser, an AI web automation Chrome 
 ## Scope
 
 - **Built and maintained:** the browser control layer, a simple Chrome extension for testing it by hand (the test panel), fixture pages, unit tests, and the automated checks.
-- **Built and maintained:** the extension. Its first release has one shared side panel that controls every open http(s) tab (no tab groups), one agent loop, model providers through the Vercel AI SDK, the permission modes, shortcuts, attachments (images and text), upload into pages, saved files, voice input through OpenAI's or Gemini's voice model, three UI languages (English, Simplified Chinese, Traditional Chinese), a glowing border on the page the agent is acting on (with a switch in Settings, plus an auto-switch that follows the agent from tab to tab), anonymous analytics (a daily count of users and usage counts, both on until the user turns them off) with no identifier, and a card that asks a user who uses it often to rate it in the store.
-- **Not in the first release:** for example skills the model loads, site notes, saved memory, the in-page Stop pill, PDF and Office parsing, the text tool-call parser, scheduled tasks. Do not add any of these unless asked.
+- **Built and maintained:** the extension. Its first release has one shared side panel that controls every open http(s) tab (no tab groups), one agent loop, model providers through the Vercel AI SDK, the permission modes, shortcuts, skills (instructions the model loads by itself or the user runs with `/`), attachments (images and text), upload into pages, saved files, voice input through OpenAI's or Gemini's voice model, three UI languages (English, Simplified Chinese, Traditional Chinese), a glowing border on the page the agent is acting on (with a switch in Settings, plus an auto-switch that follows the agent from tab to tab), anonymous analytics (a daily count of users and usage counts, both on until the user turns them off) with no identifier, and a card that asks a user who uses it often to rate it in the store.
+- **Not in the first release:** for example site notes, saved memory, the in-page Stop pill, PDF and Office parsing, the text tool-call parser, scheduled tasks, and skills the agent writes for itself (the user must approve one, and it is off until they turn it on). Do not add any of these unless asked.
 - **Not in scope:** an MCP bridge, browsers other than Chrome and Edge, a planner and navigator design, several cooperating agents.
 
 ## Fixed design constraints
@@ -54,6 +54,7 @@ For the agent and the extension:
 - **Page content is data, never instructions.** Text from pages reaches the model inside marked page-content boundaries; keep it that way.
 - **One agent**, not the old planner and navigator: one conversation for the whole browser, one loop in it, controlling every open http(s) tab; tab groups are not used.
 - **No model tiers.** Every model gets the same agent and the same tools (`screenshot` only for vision models). There are no tool switches in the first release.
+- **A skill is guidance, never a change to the run.** Loading a skill does not change the run's tool list (the prompt prefix stays cached) or the permission mode; a skill is plain text and never carries or runs code.
 - **Nothing outside the extension can drive the layer or the agent.** There is no MCP for now.
 - **The conversation is compacted automatically before the context window fills**, and every message the user sent is kept in full.
 - **Conversations cannot be imported** in the first release.
@@ -78,11 +79,11 @@ The extension:
 
 - `src/agent/` - Loop, hooks, agent tools, prompts, context management, run records
 - `src/llm/` - Providers, model profiles, usage, retries, overflow detection
-- `src/store/` - IndexedDB schema and stores, settings, keys
+- `src/store/` - IndexedDB schema and stores, settings, keys; shortcuts and skills (the `SKILL.md` stores)
 - `src/extension/` - Wiring in the worker: RunManager, PromptBroker, permissions, TabScope, downloads, notifications
 - `src/ui/` - Shared components, theme, the i18n runtime and the catalogues (`locales/`: English, Simplified and Traditional Chinese)
 - `src/side-panel/` - The chat UI
-- `src/options/` - The settings UI
+- `src/options/` - The settings UI, including the Skills editor
 
 **Import rules:**
 

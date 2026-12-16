@@ -40,4 +40,17 @@ describe('ControlledPages', () => {
   it('renders nothing when no page is controlled', () => {
     expect(renderToStaticMarkup(<ControlledPages tabs={[]} onUnshare={() => {}} />)).toBe('');
   });
+
+  it('offers the remove button even for the start tab, so a lone tab can leave its group', () => {
+    const html = renderToStaticMarkup(
+      <ControlledPages tabs={[tab({ origin: 'start', favIconUrl: undefined })]} onUnshare={() => {}} />,
+    );
+    // The CloseIcon path is only the remove button's.
+    expect(html).toContain('M6 6l12 12M18 6L6 18');
+  });
+
+  it('shows no remove button for a page that is not in a group yet', () => {
+    const html = renderToStaticMarkup(<ControlledPages tabs={[tab({ origin: 'start' })]} />);
+    expect(html).not.toContain('M6 6l12 12M18 6L6 18');
+  });
 });

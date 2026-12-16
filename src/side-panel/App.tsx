@@ -10,7 +10,7 @@ import { useStorage } from '@src/ui/hooks';
 import { setLanguage, t, useLanguage } from '@src/ui/i18n';
 import { applyTheme } from '@src/ui/theme';
 import { PanelClient, panelTabId } from './client';
-import { AttachmentChips, Composer, pickModel, sameModel } from './Composer';
+import { Composer, pickModel, sameModel } from './Composer';
 import type { LauncherItem, ModelChoice, PendingFile } from './Composer';
 import { attachmentKind, MAX_FILE, MAX_FILES } from '@src/store/attachments';
 import { voiceLanguage, voiceSetup } from '@src/ui/voice';
@@ -92,7 +92,9 @@ export function App() {
   /** A message held back because it looks like a card number. */
   const [held, setHeld] = useState<string | null>(null);
   /** Tabs picked with @ before the conversation exists; shared with the first message. */
-  const [pendingTabs, setPendingTabs] = useState<Array<{ tabId: number; title: string }>>([]);
+  const [pendingTabs, setPendingTabs] = useState<
+    Array<{ tabId: number; title: string; url?: string; favIconUrl?: string }>
+  >([]);
   const [confirmNewChat, setConfirmNewChat] = useState(false);
   /** Text to put back into the composer: queued messages returned on Stop, or one taken back to edit. */
   const [draft, setDraft] = useState('');
@@ -171,9 +173,30 @@ export function App() {
 
   useEffect(() => {
     let created: PanelClient | null = null;
+    let ownTabId: number | null = null;
+    const onUpdated = (id: number, _info: unknown, tab: chrome.tabs.Tab) => {
+      if (id !== ownTabId) return;
+      setPendingTabs(tabs =>
+        tabs.map(t =>
+          t.tabId === id
+            ? {
+                ...t,
+                title: tab.title ?? t.title,
+                url: tab.url ?? t.url,
+                favIconUrl: tab.favIconUrl,
+              }
+            : t,
+        ),
+      );
+    };
+    chrome.tabs.onUpdated.addListener(onUpdated);
     panelTabId()
-      .then(tabId => {
+      .then(async tabId => {
+        ownTabId = tabId;
         installTestHook(tabId);
+        // The page the panel stands for is in the list by default, before any conversation exists.
+        const tab = await chrome.tabs.get(tabId).catch(() => null);
+        if (tab) setPendingTabs([{ tabId, title: tab.title ?? '', url: tab.url ?? '', favIconUrl: tab.favIconUrl }]);
         created = new PanelClient(tabId);
         created.onEvent(event => {
           // An export arrives as Markdown for this panel, and is saved as a file.
@@ -184,7 +207,10 @@ export function App() {
         setClient(created);
       })
       .catch(error => setFailure(String(error)));
-    return () => created?.close();
+    return () => {
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      created?.close();
+    };
   }, []);
 
   const models: ModelChoice[] = useMemo(
@@ -394,25 +420,6 @@ export function App() {
           </button>
         </div>
       ) : null}
-      <ControlledPages
-        tabs={state.conversationId ? state.tabs : pendingTabs.map(p => ({ ...p, url: '', origin: 'user' as const }))}
-        onOpen={showTab}
-        onUnshare={tabId => {
-          if (state.conversationId) client?.send({ type: 'unshare-tab', conversationId: state.conversationId, tabId });
-          else setPendingTabs(tabs => tabs.filter(p => p.tabId !== tabId));
-        }}
-      />
-      {files.length ? (
-        <div className="px-2 pb-1">
-          <AttachmentChips
-            files={files}
-            onRemove={id => {
-              setFiles(current => current.filter(f => f.ref.id !== id));
-              setAttachError(null);
-            }}
-          />
-        </div>
-      ) : null}
       {!empty ? (
         <Transcript
           entries={state.entries}
@@ -574,6 +581,25 @@ export function App() {
         shortcuts={shortcuts}
         onLaunch={onLaunch}
         files={files}
+        onRemoveFile={id => {
+          setFiles(current => current.filter(f => f.ref.id !== id));
+          setAttachError(null);
+        }}
+        pages={
+          <ControlledPages
+            tabs={
+              state.conversationId
+                ? state.tabs
+                : pendingTabs.map(p => ({ ...p, url: p.url ?? '', origin: 'user' as const }))
+            }
+            onOpen={showTab}
+            onUnshare={
+              state.conversationId && state.tabs.length >= 2
+                ? tabId => client?.send({ type: 'unshare-tab', conversationId: state.conversationId!, tabId })
+                : undefined
+            }
+          />
+        }
         quotes={quotes}
         onRemoveQuote={index => setQuotes(current => current.filter((_, i) => i !== index))}
         transcribe={transcribe}

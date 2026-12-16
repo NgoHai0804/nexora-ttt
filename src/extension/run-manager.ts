@@ -579,9 +579,14 @@ export class RunManager {
       case 'share-tab':
         await this.#shareTab(connection, command.conversationId, command.tabId, 'user');
         return;
-      case 'unshare-tab':
-        await this.scope.remove(command.conversationId, command.tabId);
+      case 'unshare-tab': {
+        // The panel's own tab leaves the group and becomes a fresh chat on that tab; any other tab just leaves, and the
+        // conversation (its group and its other tabs) carries on.
+        const keepPanel = connection.tabId === command.tabId;
+        await this.scope.remove(command.conversationId, command.tabId, { keepPanel });
+        if (keepPanel) await this.#subscribe(connection, command.tabId, null);
         return;
+      }
       case 'open': {
         // A conversation with tabs of its own is shown there: the panel brings its first tab to the front, and a panel
         // on that tab that shows another conversation goes back to it. This panel stays as it is.
@@ -647,8 +652,7 @@ export class RunManager {
     sinceSeq?: number,
   ): Promise<void> {
     connection.tabId = tabId;
-    const conversationId =
-      requested !== undefined && requested !== null ? requested : await this.scope.conversationOf(tabId);
+    const conversationId = requested !== undefined && requested !== null ? requested : await this.scope.resolve(tabId);
     connection.unsubscribe?.();
     connection.unsubscribe = undefined;
     connection.conversationId = conversationId;
@@ -816,6 +820,14 @@ export class RunManager {
     if (command.conversationId) {
       conversation = await getConversation(command.conversationId);
       if (conversation && !(await this.#takeUp(connection, conversation.id))) return;
+    }
+    if (!conversation) {
+      // A tab already in a group continues that conversation, rather than starting a new one and a new group.
+      const existing = await this.scope.resolve(command.tabId);
+      if (existing) {
+        conversation = await getConversation(existing);
+        if (conversation && !(await this.#takeUp(connection, conversation.id))) return;
+      }
     }
     if (!conversation) {
       conversation = await createConversation({ mode: command.mode, tabs: [command.tabId] });

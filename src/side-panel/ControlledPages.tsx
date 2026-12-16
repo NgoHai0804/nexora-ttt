@@ -1,5 +1,6 @@
 // The pages this conversation controls, in a frame that folds away. One row per page: its icon, its title and its host;
-// clicking a row switches to that tab, and the × stops sharing it. Collapsed by default once there is more than one page.
+// clicking a row switches to that tab, and the × stops sharing it. Collapsed by default once there is more than one page,
+// and folded the header shows the pages' icons in a row. Chrome gives a favicon as either an https or a data:image URL.
 import { useState } from 'react';
 import type { ScopeTab } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
@@ -15,6 +16,12 @@ function hostOf(url: string): string {
   }
 }
 
+/** A page's favicon: Chrome gives an https URL or a data:image one; anything else (or none) falls back to the globe. */
+function faviconOf(tab: ScopeTab): string | undefined {
+  const url = tab.favIconUrl;
+  return url && (/^https?:/.test(url) || /^data:image\//.test(url)) ? url : undefined;
+}
+
 export function ControlledPages({
   tabs,
   onOpen,
@@ -23,7 +30,8 @@ export function ControlledPages({
   tabs: ScopeTab[];
   /** Switches to a page's tab; absent when the panel cannot open it. */
   onOpen?: (tabId: number) => void;
-  onUnshare: (tabId: number) => void;
+  /** Stops sharing the page; absent while the page is not in a group yet. */
+  onUnshare?: (tabId: number) => void;
 }) {
   const [open, setOpen] = useState(tabs.length <= 1);
   if (!tabs.length) return null;
@@ -31,7 +39,7 @@ export function ControlledPages({
     <section
       aria-label={t('tabs.panel')}
       data-role="controlled-pages"
-      className="mx-2 mb-1 rounded-xl border border-nb-border/70 bg-nb-bg text-xs shadow-sm">
+      className="rounded-xl border border-nb-border/70 bg-nb-bg text-xs shadow-sm">
       <button
         type="button"
         aria-label={t('tabs.panel')}
@@ -41,12 +49,26 @@ export function ControlledPages({
         <ChevronIcon size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
         <span className="font-medium">{t('tabs.panel')}</span>
         <span className="tabular-nums">{tabs.length}</span>
+        {!open ? (
+          // Folded away, the pages' icons line up beside the count (decorative: the bar itself opens the list).
+          <span className="ml-1 flex min-w-0 items-center gap-1 overflow-hidden" aria-hidden="true">
+            {tabs.map(tab => {
+              const favicon = faviconOf(tab);
+              return favicon ? (
+                <img key={tab.tabId} src={favicon} alt="" className="size-4 shrink-0" referrerPolicy="no-referrer" />
+              ) : (
+                <GlobeIcon key={tab.tabId} size={14} className="shrink-0 text-nb-muted" />
+              );
+            })}
+          </span>
+        ) : null}
       </button>
       {open ? (
         <ul className="flex flex-col gap-0.5 px-1 pb-1">
           {tabs.map(tab => {
             const title = plain(tab.title) || plain(tab.url);
             const host = hostOf(tab.url);
+            const favicon = faviconOf(tab);
             return (
               <li key={tab.tabId} className="flex items-center gap-1">
                 <button
@@ -54,15 +76,15 @@ export function ControlledPages({
                   aria-label={t('tabs.open', { title })}
                   onClick={() => onOpen?.(tab.tabId)}
                   className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-nb-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent">
-                  {tab.favIconUrl && /^https?:/.test(tab.favIconUrl) ? (
-                    <img src={tab.favIconUrl} alt="" className="size-4 shrink-0" referrerPolicy="no-referrer" />
+                  {favicon ? (
+                    <img src={favicon} alt="" className="size-4 shrink-0" referrerPolicy="no-referrer" />
                   ) : (
                     <GlobeIcon size={14} className="shrink-0 text-nb-muted" />
                   )}
                   <span className="min-w-0 flex-1 truncate text-nb-fg">{title}</span>
                   {host ? <span className="shrink-0 truncate text-nb-muted">{host}</span> : null}
                 </button>
-                {tab.origin !== 'start' ? (
+                {onUnshare ? (
                   <button
                     type="button"
                     aria-label={t('tabs.unshare', { title })}

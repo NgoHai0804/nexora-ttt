@@ -78,6 +78,23 @@ export class TabScope {
     return (await load()).tabs[tabId]?.conversationId ?? null;
   }
 
+  /**
+   * The conversation a tab belongs to, adopting it into its Chrome group's conversation when it is in one but not bound
+   * yet (a tab the user grouped, a fresh panel opened on a grouped tab, or a binding lost with the worker). So a tab in
+   * a group always continues that group's conversation, and messaging there never starts a new group.
+   */
+  async resolve(tabId: number): Promise<string | null> {
+    const bound = await this.conversationOf(tabId);
+    if (bound) return bound;
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    const groupId = tab?.groupId;
+    if (groupId === undefined || groupId < 0) return null;
+    const owner = Object.entries((await load()).groups).find(([, g]) => g.groupId === groupId)?.[0] ?? null;
+    if (!owner) return null;
+    const result = await this.add(owner, tabId, 'user');
+    return result.ok ? owner : null;
+  }
+
   /** The conversation's tabs: the one it started in first, then the ones the user shared, then the agent's. */
   async tabsOf(conversationId: string): Promise<number[]> {
     const state = await load();
@@ -164,6 +181,17 @@ export class TabScope {
       await chrome.tabs.ungroup(tabId).catch(() => undefined);
       this.#grouping.delete(tabId);
     }
+    // The group needs two tabs: with one left, it is cancelled and the last tab is ungrouped.
+    const remaining = await this.tabsOf(conversationId);
+    if (remaining.length <= 1 && state.groups[conversationId]) {
+      for (const id of remaining) {
+        this.#grouping.add(id);
+        await chrome.tabs.ungroup(id).catch(() => undefined);
+        this.#grouping.delete(id);
+      }
+      delete state.groups[conversationId];
+      await save();
+    }
     if (!options.keepPanel) await chrome.sidePanel.setOptions({ tabId, enabled: false }).catch(() => undefined);
     await chrome.action.setBadgeText({ tabId, text: '' }).catch(() => undefined);
     this.hooks.changed(conversationId, [], [tabId]);
@@ -248,32 +276,57 @@ export class TabScope {
 
   async #group(conversationId: string, tab: chrome.tabs.Tab): Promise<void> {
     const state = await load();
-    const group = state.groups[conversationId];
-    this.#grouping.add(tab.id!);
+    const members = await this.tabsOf(conversationId);
+    // A lone tab is not a group: the group appears only when a second tab joins, and goes when one is left.
+    if (members.length < 2) return;
+    const tabId = tab.id!;
+    const touched = new Set<number>([tabId]);
     try {
-      // The group stays in the window the conversation started in. Whether it still exists is asked of tabs.query,
-      // which needs no permission, since tabGroups is optional.
+      const group = state.groups[conversationId];
+      // Whether the group still exists is asked of tabs.query, which needs no permission, since tabGroups is optional.
       const exists = group && (await chrome.tabs.query({ groupId: group.groupId }).catch(() => [])).length > 0;
       if (group && exists) {
         if (tab.windowId !== group.windowId) {
-          await chrome.tabs.move(tab.id!, { windowId: group.windowId, index: -1 }).catch(() => undefined);
+          await chrome.tabs.move(tabId, { windowId: group.windowId, index: -1 }).catch(() => undefined);
         }
-        await chrome.tabs.group({ groupId: group.groupId, tabIds: [tab.id!] });
-      } else {
-        const groupId = await chrome.tabs.group({ tabIds: [tab.id!], createProperties: { windowId: tab.windowId } });
-        // Without the tabGroups permission the group keeps no title and Chrome's default colour.
-        if (chrome.tabGroups) {
-          await chrome.tabGroups
-            .update(groupId, { color: colorOf(conversationId), title: 'Nexora' })
-            .catch(() => undefined);
+        await chrome.tabs.group({ groupId: group.groupId, tabIds: [tabId] });
+        // A tab that was alone when the second one joined is not in the group yet: it joins now, so the group holds
+        // every one of the conversation's tabs.
+        for (const id of members) {
+          if (id === tabId) continue;
+          const other = await chrome.tabs.get(id).catch(() => null);
+          if (other && other.windowId === group.windowId && other.groupId !== group.groupId) {
+            touched.add(id);
+            await chrome.tabs.group({ groupId: group.groupId, tabIds: [id] }).catch(() => undefined);
+          }
         }
-        state.groups[conversationId] = { groupId, windowId: tab.windowId };
-        await save();
+        return;
       }
+      // A new group: every member in this window joins it, so the conversation's tabs form one group at once.
+      const inWindow: number[] = [];
+      for (const id of members) {
+        const member = await chrome.tabs.get(id).catch(() => null);
+        if (member && member.windowId === tab.windowId) {
+          inWindow.push(id);
+          touched.add(id);
+        }
+      }
+      const groupId = (await chrome.tabs.group({
+        tabIds: inWindow as [number, ...number[]],
+        createProperties: { windowId: tab.windowId },
+      })) as number;
+      // Without the tabGroups permission the group keeps no title and Chrome's default colour.
+      if (chrome.tabGroups) {
+        await chrome.tabGroups
+          .update(groupId, { color: colorOf(conversationId), title: 'Nexora' })
+          .catch(() => undefined);
+      }
+      state.groups[conversationId] = { groupId, windowId: tab.windowId };
+      await save();
     } catch (error) {
       console.warn('[scope] grouping failed', error);
     } finally {
-      this.#grouping.delete(tab.id!);
+      for (const id of touched) this.#grouping.delete(id);
     }
   }
 

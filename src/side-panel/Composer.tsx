@@ -189,6 +189,8 @@ export function Composer({
   onRemoveQuote,
   shortcuts = [],
   onLaunch,
+  pages,
+  onRemoveFile,
   noModel = false,
 }: {
   active: boolean;
@@ -232,6 +234,10 @@ export function Composer({
   shortcuts?: SavedShortcut[];
   /** A shortcut or a command picked in the launcher. */
   onLaunch?: (item: LauncherItem) => void;
+  /** The pages this conversation controls, drawn at the top of the input frame. */
+  pages?: React.ReactNode;
+  /** Removes an attached file's chip. */
+  onRemoveFile?: (id: string) => void;
   /** No model is set up: nothing can be typed, attached or recorded until one is. */
   noModel?: boolean;
 }) {
@@ -478,6 +484,12 @@ export function Composer({
       ) : null}
       {slash ? <Launcher items={items} selected={Math.min(selected, items.length - 1)} onPick={pick} /> : null}
       <div className="relative flex flex-col rounded-2xl border border-nb-border bg-nb-bg shadow-soft transition-colors focus-within:border-nb-accent/60 focus-within:ring-2 focus-within:ring-nb-accent/20">
+        {pages ? <div className="px-2 pt-2">{pages}</div> : null}
+        {files.length ? (
+          <div className="px-2 pt-2">
+            <AttachmentChips files={files} onRemove={onRemoveFile} />
+          </div>
+        ) : null}
         <textarea
           ref={input}
           id="nb-composer-input"

@@ -28,4 +28,4 @@ Lớp điều khiển trình duyệt là một lớp **tất định**: nó quan
 - [Các bảo đảm của lớp](guarantees.md)
 - [Ranh giới giữa lớp và agent](agent-boundary.md)
 - [Bảng thử (test panel)](../developer-tooling/test-panel.md)
-- [Tài liệu Nanobrowser](../README.md)
+- [Tài liệu Nexora TTT](../README.md)

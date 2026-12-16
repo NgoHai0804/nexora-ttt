@@ -20,4 +20,4 @@ Bạn có thể nói thay vì gõ. Nhập liệu bằng giọng nói dùng model
 
 - [Nhà cung cấp model](model-providers.md)
 - [PRIVACY.md](../../PRIVACY.md)
-- [Tài liệu Nanobrowser](../README.md)
+- [Tài liệu Nexora TTT](../README.md)

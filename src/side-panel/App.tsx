@@ -23,7 +23,7 @@ import { Cards, containsCardNumber } from './Cards';
 import { NoticeCard } from './NoticeCard';
 import { WhatsNewCard, useWhatsNew } from './WhatsNewCard';
 import { RatingCard, ratingMovedOn, useRatingCard } from './RatingCard';
-import { TabBar } from './TabBar';
+import { ControlledPages } from './ControlledPages';
 import { QueueList, RunBar } from './RunControls';
 import type { MessageKey } from '@src/ui/i18n';
 import type { PanelCommand } from '@src/ui/protocol';
@@ -33,14 +33,13 @@ import type { SavedShortcut } from '@src/store/shortcuts';
 import { useShortcuts } from '@src/ui/shortcuts';
 import { AutoNotice } from '@src/ui/auto-notice';
 import { HistoryIcon, LogoMark, NewChatIcon, SettingsIcon } from '@src/ui/icons';
-import { websiteUrl } from '@src/ui/links';
 
 const NO_PROVIDERS: ProviderConfig[] = [];
 const NO_KEYS: Record<string, string> = {};
 
 /** The starters a new conversation offers when no shortcut is pinned: a short label and the text it sends. */
 const STARTERS = [
-  { label: 'panel.starter.star', text: 'panel.starter.starText' },
+  { label: 'panel.starter.explain', text: 'panel.starter.explainText' },
   { label: 'panel.starter.summarize', text: 'panel.starter.summarizeText' },
   { label: 'panel.starter.news', text: 'panel.starter.newsText' },
 ] as const;
@@ -362,16 +361,10 @@ export function App() {
       {/* The header has no field of its own, so it is part of the panel; a line under it only above a conversation. */}
       <header
         className={`flex items-center gap-1 border-b px-2 py-1.5 ${empty && state.loaded ? 'border-transparent' : 'border-nb-border/60'}`}>
-        {/* The mark opens the website in a new tab. */}
-        <a
-          href={websiteUrl('/', 'side-panel')}
-          target="_blank"
-          rel="noreferrer"
-          title={t('panel.website')}
-          aria-label={t('panel.website')}
-          className="ml-1 flex shrink-0 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent">
+        {/* The mark; not a link, so the panel has no link to an outside site. */}
+        <span className="ml-1 flex shrink-0 text-nb-accent" aria-hidden="true">
           <LogoMark size={20} />
-        </a>
+        </span>
         {/* The title is for screen readers only; the header shows the mark and three buttons. */}
         <h1 className="sr-only">{conversation?.title || t('panel.newChat')}</h1>
         <span className="flex-1" />
@@ -425,7 +418,7 @@ export function App() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-            {state.loaded ? <LogoMark size={40} /> : null}
+            {state.loaded ? <LogoMark size={40} className="text-nb-accent" /> : null}
             {state.loaded ? (
               <p className="max-w-xs text-[24px] font-normal leading-tight text-nb-fg">{t('panel.empty')}</p>
             ) : (
@@ -498,8 +491,9 @@ export function App() {
           state.conversationId && client?.send({ type: 'unqueue', conversationId: state.conversationId, id: item.id })
         }
       />
-      <TabBar
+      <ControlledPages
         tabs={state.conversationId ? state.tabs : pendingTabs.map(p => ({ ...p, url: '', origin: 'user' as const }))}
+        onOpen={showTab}
         onUnshare={tabId => {
           if (state.conversationId) client?.send({ type: 'unshare-tab', conversationId: state.conversationId, tabId });
           else setPendingTabs(tabs => tabs.filter(p => p.tabId !== tabId));

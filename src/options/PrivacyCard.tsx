@@ -6,8 +6,6 @@ import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 
-export const PRIVACY_URL = 'https://github.com/nanobrowser/nanobrowser/blob/HEAD/PRIVACY.md';
-
 export function PrivacyCard() {
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
   return (
@@ -26,9 +24,6 @@ export function PrivacyCard() {
           onChange={on => void settingsStorage.set(s => ({ ...s, analyticsStats: on }))}
         />
       </SettingsRow>
-      <a className="self-start text-sm text-nb-accent underline" href={PRIVACY_URL} target="_blank" rel="noreferrer">
-        {t('privacy.policy')}
-      </a>
     </SettingsCard>
   );
 }

@@ -55,7 +55,7 @@ export function RatingCard() {
       aria-label={t('rating.title')}
       className="flex flex-col gap-2.5 rounded-2xl border border-nb-border bg-nb-bg p-3.5 text-sm shadow-soft">
       <div className="flex items-start gap-3">
-        <LogoMark size={36} className="mt-0.5 rounded-lg" />
+        <LogoMark size={36} className="mt-0.5 text-nb-accent" />
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="font-semibold text-nb-fg">{t('rating.title')}</h2>
           <p className="leading-relaxed text-nb-muted">

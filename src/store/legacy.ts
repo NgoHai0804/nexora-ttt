@@ -41,7 +41,7 @@ export interface UpgradeRecord {
   dismissed: boolean;
 }
 
-export const UPGRADE_KEY = 'nb.upgrade';
+export const UPGRADE_KEY = 'nttt.upgrade';
 
 export const upgradeStorage = createStorage<UpgradeRecord | null>(UPGRADE_KEY, null, { liveUpdate: true });
 

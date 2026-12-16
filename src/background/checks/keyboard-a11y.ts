@@ -25,7 +25,7 @@ const panelLayout = (tabId: number) =>
 const key = (tabId: number, k: Record<string, unknown>) =>
   chrome.runtime.sendMessage({ nbTest: 'panel', tabId, op: 'key', ...k }) as Promise<{ focused: string }>;
 const settingsNow = async () =>
-  (await chrome.storage.local.get('nb.settings'))['nb.settings'] as typeof DEFAULT_SETTINGS | undefined;
+  (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] as typeof DEFAULT_SETTINGS | undefined;
 
 async function statusIs(tabId: number, status: string, timeoutMs = 8000): Promise<boolean> {
   const end = Date.now() + timeoutMs;
@@ -114,7 +114,7 @@ defineCheck({
         conversations: (await listConversations()).length,
         shortcuts: (await listShortcuts()).length,
         settings: await settingsNow(),
-        providers: (await chrome.storage.local.get('nb.providers'))['nb.providers'],
+        providers: (await chrome.storage.local.get('nttt.providers'))['nttt.providers'],
       };
       const report = {
         focusInput: focused === 'nb-composer-input',

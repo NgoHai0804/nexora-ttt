@@ -32,10 +32,15 @@ defineCheck({
   description: 'The readiness check in the panel, the welcome page and its local-model setup, Finish.',
   async run() {
     await fetch('http://localhost:8787/__llm/reset', { method: 'POST' });
-    const before = await chrome.storage.local.get(['nb.providers', 'nb.settings']);
+    const before = await chrome.storage.local.get(['nttt.providers', 'nttt.settings']);
     await chrome.storage.local.set({
-      'nb.providers': [],
-      'nb.settings': { ...DEFAULT_SETTINGS, ...(before['nb.settings'] ?? {}), defaultModel: null, onboarded: false },
+      'nttt.providers': [],
+      'nttt.settings': {
+        ...DEFAULT_SETTINGS,
+        ...(before['nttt.settings'] ?? {}),
+        defaultModel: null,
+        onboarded: false,
+      },
     });
     const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
     const view = await chrome.tabs.create({
@@ -64,8 +69,8 @@ defineCheck({
     await waitForLoad(welcome.id!);
     await sleep(600);
     try {
-      const first = await bodyWith('Welcome to Nanobrowser');
-      const coachMark = first.includes('Pin Nanobrowser to the toolbar');
+      const first = await bodyWith('Welcome to Nexora TTT');
+      const coachMark = first.includes('Pin Nexora TTT to the toolbar');
       const welcomeImage = await chrome.tabs.captureVisibleTab(welcome.windowId, { format: 'png' });
       await page('click', { label: 'Next' });
       await bodyWith('Pick a model: run one on your computer');
@@ -84,9 +89,9 @@ defineCheck({
       const offWhenReady = (await page('read')).disabled ?? [];
       const laterOff = offWhenReady.includes('Set it later') && !offWhenReady.includes('Next');
       const modelImage = await chrome.tabs.captureVisibleTab(welcome.windowId, { format: 'png' });
-      const stored = await chrome.storage.local.get(['nb.providers', 'nb.settings']);
-      const providers = (stored['nb.providers'] ?? []) as ProviderConfig[];
-      const settings = stored['nb.settings'] as typeof DEFAULT_SETTINGS;
+      const stored = await chrome.storage.local.get(['nttt.providers', 'nttt.settings']);
+      const providers = (stored['nttt.providers'] ?? []) as ProviderConfig[];
+      const settings = stored['nttt.settings'] as typeof DEFAULT_SETTINGS;
       // Next and Back keep the chosen server and model.
       await page('click', { label: 'Next' });
       await bodyWith('Start with sites you know');
@@ -100,13 +105,13 @@ defineCheck({
       const tipsImage = await chrome.tabs.captureVisibleTab(welcome.windowId, { format: 'png' });
       await page('click', { label: 'Open the panel' });
       await sleep(400);
-      const onboarded = ((await chrome.storage.local.get('nb.settings'))['nb.settings'] as typeof DEFAULT_SETTINGS)
+      const onboarded = ((await chrome.storage.local.get('nttt.settings'))['nttt.settings'] as typeof DEFAULT_SETTINGS)
         .onboarded;
       const report = {
         settingsOpened,
         locked,
         readinessSaid:
-          readiness.includes('Choose a model to start') && readiness.includes('Nanobrowser needs a model to chat.'),
+          readiness.includes('Choose a model to start') && readiness.includes('Nexora TTT needs a model to chat.'),
         coachMark,
         nextWaits,
         laterOff,
@@ -143,8 +148,8 @@ defineCheck({
     } finally {
       await chrome.tabs.remove(welcome.id!).catch(() => undefined);
       await chrome.storage.local.set({
-        'nb.providers': before['nb.providers'] ?? [],
-        'nb.settings': before['nb.settings'] ?? DEFAULT_SETTINGS,
+        'nttt.providers': before['nttt.providers'] ?? [],
+        'nttt.settings': before['nttt.settings'] ?? DEFAULT_SETTINGS,
       });
     }
   },

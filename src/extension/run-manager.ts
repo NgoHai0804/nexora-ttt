@@ -740,10 +740,10 @@ export class RunManager {
       // would run the move again.
       await deleteOldChats();
       await chrome.storage.local.remove([
-        'nb.settings',
-        'nb.providers',
-        'nb.keys',
-        'nb.siteRules',
+        'nttt.settings',
+        'nttt.providers',
+        'nttt.keys',
+        'nttt.siteRules',
         UPGRADE_KEY,
         WHATS_NEW_KEY,
         RATING_KEY,

@@ -38,11 +38,11 @@ defineCheck({
     'The microphone button without a voice model, Settings → Providers → Voice input, a recording from the fake microphone transcribed by the fake voice model into the message box, and the microphone page.',
   async run() {
     await seedFixtureModel();
-    const stored = (await chrome.storage.local.get('nb.settings'))['nb.settings'] ?? {};
+    const stored = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] ?? {};
     await chrome.storage.local.set({
-      'nb.providers': [FIXTURE_PROVIDER, VOICE_PROVIDER],
-      'nb.keys': {},
-      'nb.settings': { ...stored, voiceModel: null, dictationLanguage: 'auto' },
+      'nttt.providers': [FIXTURE_PROVIDER, VOICE_PROVIDER],
+      'nttt.keys': {},
+      'nttt.settings': { ...stored, voiceModel: null, dictationLanguage: 'auto' },
     });
     const report: Record<string, unknown> = {};
 
@@ -63,7 +63,7 @@ defineCheck({
     let page = (await options('read')).body ?? '';
     report.voiceCard = /Voice input/.test(page) && /Voice model/.test(page) && /Detect automatically/.test(page);
     report.needsKeyHint = /Add an OpenAI or Google Gemini provider/.test(page);
-    await chrome.storage.local.set({ 'nb.keys': { [VOICE_PROVIDER.id]: 'sk-fixture' } });
+    await chrome.storage.local.set({ 'nttt.keys': { [VOICE_PROVIDER.id]: 'sk-fixture' } });
     await sleep(600);
     page = (await options('read')).body ?? '';
     report.offered = page.includes('OpenAI · GPT Transcribe');
@@ -74,7 +74,7 @@ defineCheck({
     await sleep(400);
     report.image = await chrome.tabs.captureVisibleTab(settings.windowId, { format: 'png' });
     await chrome.tabs.remove(settings.id!);
-    const saved = (await chrome.storage.local.get('nb.settings'))['nb.settings'] as Record<string, unknown> & {
+    const saved = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] as Record<string, unknown> & {
       voiceModel?: { model?: string } | null;
       dictationLanguage?: string;
     };
@@ -83,7 +83,7 @@ defineCheck({
     // Record from the fake microphone, stop, and the fake voice model's text lands in the message box.
     await fetch(`${FIXTURES}/__llm/reset`, { method: 'POST' });
     view = await openPanelTab();
-    await panel(view.id!, 'fill', { label: 'Ask anything…', text: 'Please' });
+    await panel(view.id!, 'fill', { label: 'Ask anything, or type @ to add a page…', text: 'Please' });
     await panel(view.id!, 'click', { label: 'Voice input' });
     // Recording starts once Chrome opens the microphone; then a second of the fake microphone's tone is recorded.
     let recording = await panel(view.id!, 'read');
@@ -113,12 +113,12 @@ defineCheck({
     await waitForLoad(mic.id!);
     await sleep(600);
     const [title] = await chrome.tabs.query({ active: true, currentWindow: true });
-    report.micPage = title?.title === 'Microphone for Nanobrowser';
+    report.micPage = title?.title === 'Microphone for Nexora TTT';
     await chrome.tabs.remove(mic.id!);
 
     await chrome.storage.local.set({
-      'nb.keys': {},
-      'nb.settings': { ...saved, voiceModel: null, dictationLanguage: 'auto' },
+      'nttt.keys': {},
+      'nttt.settings': { ...saved, voiceModel: null, dictationLanguage: 'auto' },
     });
     const failed = Object.entries(report).filter(([, v]) => v === false);
     if (failed.length)

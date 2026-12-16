@@ -3,39 +3,78 @@
 @tailwind utilities;
 
 /*
- * The brand (the Nanobrowser brandbook). Primary #0073DC and sky #19C2FF on a pale sky canvas in light; a deep navy
- * canvas in dark. Text colours meet WCAG AA on the canvas, the surfaces and the cards. Fonts are the system's: sans for
- * the interface, and the system's serif for answers, as in Claude in Chrome's side panel.
+ * Inter, bundled locally (public/fonts) so it renders the same on every machine and covers Vietnamese diacritics
+ * without a network request (MV3 CSP). Drop the woff2 files named below into public/fonts/; until then the system
+ * stack in tailwind.config.ts is the fallback.
+ */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Inter-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Inter-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Inter-SemiBold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/Inter-Bold.woff2') format('woff2');
+}
+
+/*
+ * The brand (Nexora TTT). Primary #D97757 — a warm coral, close to Claude's — on a warm-neutral canvas in light; a warm
+ * dark canvas in dark. These Brand tokens override the stack-kit web design system's blue on purpose: do not "fix" them
+ * back to #2563EB. Text colours meet WCAG AA on the canvas, the surfaces and the cards (the link colour is a darker
+ * shade than the brand fill so small text passes). Type is Inter (latin + Vietnamese), not the system's serif.
  */
 :root {
-  --nb-canvas: 250 251 253;
+  --nb-canvas: 247 246 244;
   --nb-bg: 255 255 255;
-  --nb-fg: 15 27 45;
-  --nb-muted: 91 107 130;
-  --nb-border: 214 227 240;
-  --nb-surface: 234 244 252;
-  --nb-accent: 0 115 220;
-  --nb-accent-strong: 0 95 184;
-  --nb-sky: 25 194 255;
-  --nb-link: 0 104 201;
+  --nb-fg: 31 31 31;
+  --nb-muted: 93 93 93;
+  --nb-border: 228 228 228;
+  --nb-surface: 245 243 240;
+  --nb-accent: 217 119 87;
+  --nb-accent-strong: 194 96 63;
+  --nb-accent-deep: 168 78 49;
+  --nb-accent-soft: 251 241 236;
+  --nb-sky: 232 161 132;
+  --nb-link: 176 74 44;
   --nb-auto: 180 83 9;
-  --nb-shadow: 30 70 150;
+  --nb-shadow: 120 70 50;
   color-scheme: light;
 }
 
 .dark {
-  --nb-canvas: 10 18 32;
-  --nb-bg: 17 29 50;
-  --nb-fg: 238 244 255;
-  --nb-muted: 148 166 192;
-  --nb-border: 40 58 88;
-  --nb-surface: 26 42 69;
-  --nb-accent: 0 115 220;
-  --nb-accent-strong: 26 132 232;
-  --nb-sky: 25 194 255;
-  --nb-link: 92 176 255;
+  --nb-canvas: 26 25 23;
+  --nb-bg: 35 33 31;
+  --nb-fg: 242 239 236;
+  --nb-muted: 184 178 172;
+  --nb-border: 54 51 48;
+  --nb-surface: 44 42 39;
+  --nb-accent: 224 140 111;
+  --nb-accent-strong: 232 158 128;
+  --nb-accent-deep: 217 119 87;
+  --nb-accent-soft: 46 33 27;
+  --nb-sky: 232 161 132;
+  --nb-link: 232 161 132;
   --nb-auto: 251 191 36;
-  --nb-shadow: 0 8 24;
+  --nb-shadow: 0 0 0;
   color-scheme: dark;
 }
 
@@ -65,33 +104,32 @@ h3 {
   @apply bg-nb-sky/30;
 }
 
-/* The brand's wave behind the welcome and microphone pages; a navy field in dark. */
+/* The warm field behind the welcome and microphone pages; a deeper warm field in dark. */
 .nb-wave {
   background:
-    url('/brand/wave.jpg') center top / cover no-repeat fixed,
-    rgb(var(--nb-canvas));
+    radial-gradient(120% 60% at 50% 0%, rgb(240 187 166 / 0.55), rgb(247 246 244 / 0) 70%), rgb(var(--nb-canvas));
+  background-attachment: fixed;
 }
 .dark .nb-wave {
-  background: linear-gradient(140deg, #0b1730 0%, #0c1626 40%, #0a1220 70%, #0f1c34 100%) fixed;
+  background: radial-gradient(120% 60% at 50% 0%, rgb(217 119 87 / 0.22), rgb(26 25 23 / 0) 70%), rgb(var(--nb-canvas));
+  background-attachment: fixed;
 }
 
-/* The panel's new-chat page, after Gemini in Chrome's: the brand background's strongest blue band, turned upside down
-   and shrunk to 16 by 8 pixels so it spreads into a soft field, fills the lower 65% and fades in from the middle, under
-   the quick start and the composer; a blue glow at the bottom of the navy field in dark. */
+/* The panel's new-chat page: a soft warm glow that rises from the bottom, under the quick start and the composer; a
+   deeper warm glow in dark. */
 .nb-start {
   background:
-    linear-gradient(to bottom, #f6fcff 35%, rgb(246 252 255 / 0) 75%),
-    url('/brand/panel-wave.png') center bottom / 100% 65% no-repeat,
-    #f6fcff;
+    radial-gradient(120% 55% at 50% 100%, rgb(240 187 166 / 0.45), rgb(247 246 244 / 0) 72%), rgb(var(--nb-canvas));
 }
 .dark .nb-start {
-  background: radial-gradient(120% 45% at 30% 100%, rgb(0 115 220 / 0.25), transparent 70%), rgb(var(--nb-canvas));
+  background:
+    radial-gradient(120% 55% at 50% 100%, rgb(217 119 87 / 0.25), rgb(26 25 23 / 0) 72%), rgb(var(--nb-canvas));
 }
 
 /* The settings page's field: the plain canvas in light, as under the panel's conversation, so the forms read calmly
-   and the page matches the panel; a navy gradient in dark. */
+   and the page matches the panel; a warm gradient in dark. */
 .dark .nb-field {
-  background: linear-gradient(140deg, #0b1730 0%, #0c1626 40%, #0a1220 70%, #0f1c34 100%) fixed;
+  background: linear-gradient(140deg, #23211f 0%, #1e1d1b 45%, #1a1917 100%) fixed;
 }
 
 /* Thin, quiet scrollbars in the narrow panel. */
@@ -111,9 +149,10 @@ h3 {
   }
 }
 
-/* An answer in the transcript: the system's serif at reading size. Code stays monospaced. */
+/* An answer in the transcript: Inter at reading size (no serif, so Vietnamese diacritics render cleanly). Code stays
+   monospaced. */
 .nb-answer {
-  @apply font-serif text-[15px] leading-[1.45];
+  @apply font-sans text-[15px] leading-[1.45];
 }
 
 .nb-markdown {

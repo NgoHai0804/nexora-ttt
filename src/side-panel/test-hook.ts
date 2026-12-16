@@ -127,7 +127,7 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
           mode: document.querySelector<HTMLElement>('button[data-label="Mode"]')?.dataset.value ?? null,
           composerHeight:
             document.querySelector('#nb-composer-input')?.parentElement?.getBoundingClientRect().height ?? null,
-          tabChips: [...document.querySelectorAll<HTMLElement>('[data-role="tab-chips"] > li')].map(li => ({
+          tabChips: [...document.querySelectorAll<HTMLElement>('[data-role="controlled-pages"] li')].map(li => ({
             text: li.innerText,
             height: li.getBoundingClientRect().height,
           })),

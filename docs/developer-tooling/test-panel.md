@@ -20,4 +20,4 @@ Bảng thử là một entrypoint **chỉ dành cho lập trình viên** để c
 
 - [Tổng quan về lớp điều khiển trình duyệt](../browser-control/overview.md)
 - [Các kiểm tra tự động](automated-checks.md)
-- [Tài liệu Nanobrowser](../README.md)
+- [Tài liệu Nexora TTT](../README.md)

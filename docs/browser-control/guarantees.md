@@ -21,4 +21,4 @@ _Trang này sở hữu: các bất biến (bảo đảm) của lớp điều khi
 - [Tổng quan về lớp điều khiển trình duyệt](overview.md)
 - [Ranh giới giữa lớp và agent](agent-boundary.md)
 - [Chế độ quyền](../features/permission-modes.md)
-- [Tài liệu Nanobrowser](../README.md)
+- [Tài liệu Nexora TTT](../README.md)

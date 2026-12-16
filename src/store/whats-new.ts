@@ -8,7 +8,7 @@ export interface WhatsNewState {
   dismissed: boolean;
 }
 
-export const WHATS_NEW_KEY = 'nb.whatsNew';
+export const WHATS_NEW_KEY = 'nttt.whatsNew';
 
 export const whatsNewStorage = createStorage<WhatsNewState | null>(WHATS_NEW_KEY, null, { liveUpdate: true });
 

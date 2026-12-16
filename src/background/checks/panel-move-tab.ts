@@ -9,7 +9,7 @@ import { panel, scriptReplies, seedFixtureModel, waitForText } from './panel-cha
 
 const scopeOf = async (tabId: number) =>
   (
-    (await chrome.storage.session.get('nb.scope'))['nb.scope'] as
+    (await chrome.storage.session.get('nttt.scope'))['nttt.scope'] as
       { tabs: Record<string, { conversationId: string }> } | undefined
   )?.tabs[tabId]?.conversationId ?? null;
 
@@ -23,7 +23,7 @@ async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean, what: str
 }
 
 async function pickWithAt(viewTab: number, title: string): Promise<boolean> {
-  await panel(viewTab, 'fill', { label: 'Ask anything…', text: `@${title.slice(0, 6)}` });
+  await panel(viewTab, 'fill', { label: 'Ask anything, or type @ to add a page…', text: `@${title.slice(0, 6)}` });
   await sleep(400);
   return (await panel(viewTab, 'click', { label: `${title} localhost:8787` })).ok;
 }

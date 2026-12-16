@@ -6,7 +6,7 @@ import type { LayerPort } from '@src/agent/ports';
 import type { CursorMove, PageBorder } from './border';
 
 /** The extension's labels, defused wherever page text holds them. */
-export const AGENT_LABELS = ['[Nanobrowser note', 'browser-state', 'agent-notes', 'custom-instructions'];
+export const AGENT_LABELS = ['[Nexora TTT note', 'browser-state', 'agent-notes', 'custom-instructions'];
 
 /** ask_user waits 15 minutes in agent sessions: a person may be in another window. */
 export const ASK_TIMEOUT_MS = 15 * 60_000;
@@ -63,9 +63,7 @@ async function cursorAhead(
   if (!target) return;
   const tabId = screenshotTab(session, args);
   if (tabId === null) return;
-  const seen = await session
-    .inspectTarget(target, { pointer: true, budgetMs: PRE_MOVE_BUDGET_MS })
-    .catch(() => null);
+  const seen = await session.inspectTarget(target, { pointer: true, budgetMs: PRE_MOVE_BUDGET_MS }).catch(() => null);
   if (!seen?.ok) return;
   void border.cursor(tabId, { x: seen.point.x, y: seen.point.y } satisfies CursorMove);
 }

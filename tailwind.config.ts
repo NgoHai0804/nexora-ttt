@@ -16,13 +16,17 @@ export default {
         'nb-surface': token('surface'),
         'nb-accent': token('accent'),
         'nb-accent-strong': token('accent-strong'),
+        'nb-accent-deep': token('accent-deep'),
+        'nb-accent-soft': token('accent-soft'),
         'nb-sky': token('sky'),
         'nb-link': token('link'),
         'nb-auto': token('auto'),
       },
-      // System fonts only, as in the dsh.directory site.
+      // Inter is bundled in public/fonts and loaded with @font-face in src/ui/index.css; the system stack is the fallback
+      // until it loads.
       fontFamily: {
         sans: [
+          'Inter',
           'ui-sans-serif',
           'system-ui',
           'sans-serif',

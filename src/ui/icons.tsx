@@ -57,6 +57,14 @@ export const CloseIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** A page with no usable favicon: a globe. */
+export const GlobeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18" />
+  </Svg>
+);
+
 export const MicIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -184,7 +192,6 @@ export const KeyboardIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** The brand's mark (icon-128.png, the toolbar icon). */
 /** The browser's Extensions button, as Chrome draws it: a rounded square with bumps on the top and right, a notch on the left. */
 export const ExtensionsIcon = (p: IconProps) => (
   <Svg {...p}>
@@ -213,19 +220,32 @@ export const SlantedPinIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** The brand's mark: a rounded browser window with a cursor, drawn in the current colour. */
 export function LogoMark({ size = 20, className = '' }: { size?: number; className?: string }) {
-  return <img src="/icon-128.png" alt="" width={size} height={size} className={`shrink-0 ${className}`} />;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      role="img"
+      aria-label="Nexora TTT"
+      className={`shrink-0 ${className}`}>
+      <rect x="3" y="4" width="18" height="16" rx="4" fill="currentColor" opacity="0.14" />
+      <rect x="3" y="4" width="18" height="16" rx="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M3 8.5h18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="12" cy="14.5" r="2.6" fill="currentColor" />
+    </svg>
+  );
 }
 
-/** The brand's horizontal logo: the mark and "Nanobrowser". */
+/** The brand's wordmark: the mark and "Nexora TTT", as text (no image asset needed). */
 export function Logo({ height = 28, className = '' }: { height?: number; className?: string }) {
   return (
-    <img
-      src="/brand/logo-horizontal.png"
-      alt="Nanobrowser"
-      height={height}
-      style={{ height, width: 'auto' }}
-      className={className}
-    />
+    <span
+      className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}
+      style={{ fontSize: Math.round(height * 0.62) }}>
+      <LogoMark size={height} className="text-nb-accent" />
+      <span>Nexora TTT</span>
+    </span>
   );
 }

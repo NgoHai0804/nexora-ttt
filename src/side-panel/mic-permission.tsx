@@ -39,7 +39,7 @@ function MicPermission() {
     <div className="nb-wave min-h-full px-4 pt-16">
       <main className="mx-auto flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-nb-border bg-nb-bg p-8 text-center shadow-pop">
         <div className="flex items-center gap-2">
-          <LogoMark size={40} />
+          <LogoMark size={40} className="text-nb-accent" />
           <span className="flex size-10 items-center justify-center rounded-full bg-nb-surface text-nb-link">
             <MicIcon size={22} />
           </span>

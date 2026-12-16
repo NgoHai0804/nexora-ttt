@@ -26,8 +26,8 @@ export interface RatingAnswer {
   at?: number;
 }
 
-export const RATING_KEY = 'nb.rating';
-export const RATING_ANSWER_KEY = 'nb.rating.answer';
+export const RATING_KEY = 'nttt.rating';
+export const RATING_ANSWER_KEY = 'nttt.rating.answer';
 
 export const NO_USAGE: RatingUsage = { runs: 0, days: [] };
 export const NO_ANSWER: RatingAnswer = { later: 0, done: false };

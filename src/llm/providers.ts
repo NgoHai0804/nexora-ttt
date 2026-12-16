@@ -218,9 +218,7 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
       const openai = createOpenAI({
         apiKey: apiKey || kind,
         baseURL: openAICompatibleBaseUrl(kind, spec.baseUrl),
-        ...(kind === 'openrouter'
-          ? { headers: { 'HTTP-Referer': 'https://nanobrowser.ai', 'X-Title': 'Nanobrowser' } }
-          : {}),
+        ...(kind === 'openrouter' ? { headers: { 'X-Title': 'Nexora TTT' } } : {}),
         // OpenRouter reports a request's cost in its usage when asked.
         fetch: accounting?.fetch ?? fetch,
       });

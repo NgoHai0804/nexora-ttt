@@ -19,4 +19,4 @@ Agent có thể lưu kết quả công việc của nó thành một tệp để
 
 - [Tệp đính kèm và tải lên trang](attachments-and-uploads.md)
 - [Agent và bảng điều khiển bên cạnh](agent-and-side-panel.md)
-- [Tài liệu Nanobrowser](../README.md)
+- [Tài liệu Nexora TTT](../README.md)

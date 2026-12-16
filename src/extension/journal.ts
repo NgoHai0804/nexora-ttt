@@ -30,7 +30,7 @@ export class Journal {
     if (!journal) {
       const created: ConversationJournal = { seq: 0, events: [], loaded: Promise.resolve() };
       created.loaded = (async () => {
-        const key = `nb.journal.${conversationId}`;
+        const key = `nttt.journal.${conversationId}`;
         const stored = (await sessionStorage()?.get(key))?.[key] as { seq: number; events: PanelEvent[] } | undefined;
         if (stored && stored.seq > created.seq) {
           created.seq = stored.seq;
@@ -112,7 +112,7 @@ export class Journal {
       journal.persistTimer ??= setTimeout(() => {
         journal.persistTimer = undefined;
         void sessionStorage()
-          ?.set({ [`nb.journal.${conversationId}`]: { seq: journal.seq, events: journal.events } })
+          ?.set({ [`nttt.journal.${conversationId}`]: { seq: journal.seq, events: journal.events } })
           .catch(() => undefined);
       }, PERSIST_MS);
     }
@@ -131,7 +131,7 @@ export class Journal {
     clearTimeout(journal?.persistTimer);
     this.#journals.delete(conversationId);
     void sessionStorage()
-      ?.remove(`nb.journal.${conversationId}`)
+      ?.remove(`nttt.journal.${conversationId}`)
       .catch(() => undefined);
   }
 }

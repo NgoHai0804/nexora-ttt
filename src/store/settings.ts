@@ -64,7 +64,7 @@ export function mergeSettings(stored: unknown): Settings {
   return { ...DEFAULT_SETTINGS, ...(stored && typeof stored === 'object' ? (stored as Partial<Settings>) : {}) };
 }
 
-export const settingsStorage = createStorage<Settings>('nb.settings', DEFAULT_SETTINGS, {
+export const settingsStorage = createStorage<Settings>('nttt.settings', DEFAULT_SETTINGS, {
   liveUpdate: true,
   merge: mergeSettings,
 });
@@ -116,10 +116,10 @@ export interface ProviderConfig {
   models: ModelEntry[];
 }
 
-export const providersStorage = createStorage<ProviderConfig[]>('nb.providers', [], { liveUpdate: true });
+export const providersStorage = createStorage<ProviderConfig[]>('nttt.providers', [], { liveUpdate: true });
 
 /** API keys by provider id. Never exported, never logged, never sent anywhere but to their provider. */
-export const keysStorage = createStorage<Record<string, string>>('nb.keys', {}, { liveUpdate: true });
+export const keysStorage = createStorage<Record<string, string>>('nttt.keys', {}, { liveUpdate: true });
 
 export const LOCAL_KINDS: ReadonlySet<ProviderKind> = new Set(['ollama', 'lmstudio']);
 
@@ -170,7 +170,7 @@ export async function learnFacts(
 }
 
 /** A live conversation's pair in `chrome.storage.session`; only the worker writes it. */
-export const liveKey = (conversationId: string) => `nb.live.${conversationId}`;
+export const liveKey = (conversationId: string) => `nttt.live.${conversationId}`;
 
 export async function getLive(conversationId: string): Promise<LivePair | undefined> {
   const key = liveKey(conversationId);
@@ -296,7 +296,11 @@ export interface SiteRuleEntry {
   setAt: string;
 }
 
-export const siteRulesStorage = createStorage<Record<string, SiteRuleEntry>>('nb.siteRules', {}, { liveUpdate: true });
+export const siteRulesStorage = createStorage<Record<string, SiteRuleEntry>>(
+  'nttt.siteRules',
+  {},
+  { liveUpdate: true },
+);
 
 /**
  * The policy for a classified write: a site's rule decides, otherwise the mode. A pure function of two values.

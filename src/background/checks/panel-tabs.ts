@@ -47,13 +47,16 @@ defineCheck({
       report.group = group.title;
       report.groupTabs = inGroup.length;
       if (!agentTab) throw new Error('the agent’s tab is not in the group');
-      // The chip follows the page as it loads: its title, not the blank page the tab was opened on.
+      // The pages frame folds away once it holds more than one page: open it to read the rows.
+      await panel(id, 'click', { label: 'Pages in this chat' });
+      await sleep(300);
+      // The row follows the page as it loads: its title, not the blank page the tab was opened on.
       report.agentChip = await until(
         async () => (await panel(id, 'read')).body.split('\n').find(l => l.startsWith('Effects')),
         line => line !== undefined,
         'the agent’s chip shows its page title',
       );
-      // At a side panel's width, each chip stays one line tall: only the title is cut.
+      // At a side panel's width, each row stays one line tall: only the title is cut.
       const layout = (): Promise<{ innerWidth: number; tabChips: Array<{ text: string; height: number }> }> =>
         chrome.runtime.sendMessage({ nbTest: 'panel', tabId: id, op: 'layout' });
       const { innerWidth } = await layout();
@@ -71,7 +74,7 @@ defineCheck({
       if (visible.id !== view.id) throw new Error('the agent’s tab came to the front');
 
       // Share a tab with @.
-      await panel(id, 'fill', { label: 'Ask anything…', text: '@Fixt' });
+      await panel(id, 'fill', { label: 'Ask anything, or type @ to add a page…', text: '@Fixt' });
       await sleep(400);
       await panel(id, 'click', { label: 'Fixtures' });
       await until(
@@ -86,12 +89,12 @@ defineCheck({
       );
       report.chips = chips.split('\n').filter(l => /Fixtures|Effects/.test(l));
 
-      // Dragged out of the group: unshared, and the chip goes.
+      // Dragged out of the group: unshared, and the row goes.
       await chrome.tabs.ungroup(other.id!);
       await until(
         async () => (await panel(id, 'read')).body,
-        b => !b.split('\n').some(l => l === 'Fixtures'),
-        'chip gone after drag out',
+        b => !b.split('\n').some(l => l.includes('Fixtures')),
+        'row gone after drag out',
       );
 
       // Delete the conversation in Recent tasks and close the agent's tabs.

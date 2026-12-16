@@ -10,6 +10,7 @@ import {
   modelSkills,
   normalizeSite,
   parseSiteScope,
+  siteSkills,
   skillFromMd,
   saveSkill,
   setSkillEnabled,
@@ -105,6 +106,13 @@ describe('skill matching', () => {
     const list = [base, off, notModel, notUser, other];
     expect(modelSkills(list, 'docs.google.com').map(s => s.id)).toEqual(['a', 'd']);
     expect(userSkills(list).map(s => s.id)).toEqual(['a', 'c', 'e']);
+  });
+
+  it('lists every skill for a site, including the ones that are off', () => {
+    const off = { ...base, id: 'b', enabled: false };
+    const notModel = { ...base, id: 'c', modelInvocable: false };
+    const other = { ...base, id: 'e', siteScope: ['other.example'] };
+    expect(siteSkills([base, off, notModel, other], 'docs.google.com').map(s => s.id)).toEqual(['a', 'b', 'c']);
   });
 });
 

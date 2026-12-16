@@ -5,7 +5,7 @@ import type { LoopEnd } from '@src/agent/loop';
 import type { HostPort } from '@src/agent/ports';
 import type { Session, TabsData, UserStepDetails } from '@src/browser-control';
 import { agentSystemPrompt } from '@src/agent/prompt';
-import { runSkillsTool } from '@src/agent/skills';
+import { runSkillsTool, saveProposedSkill } from '@src/agent/skills';
 import { toolsForRun } from '@src/agent/tools';
 import { toDisplay } from '@src/agent/display';
 import {
@@ -60,7 +60,7 @@ import { checkSave } from '@src/agent/save-file';
 import { conversationMarkdown, exportName } from '@src/agent/export';
 import { isBlockedSite, quote, siteOf } from '@src/browser-control';
 import { clearShortcuts, isStartUrl } from '@src/store/shortcuts';
-import { clearSkills, listSkills, modelSkills, summarizeSkills } from '@src/store/skills';
+import { clearSkills, listSkills, modelSkills, siteSkills, summarizeSkills } from '@src/store/skills';
 import { OLD_KEYS, UPGRADE_KEY, deleteOldChats } from '@src/store/legacy';
 import { upgradeFromOldVersion } from './upgrade';
 import { WHATS_NEW_KEY } from '@src/store/whats-new';
@@ -844,7 +844,10 @@ export class RunManager {
 
   async #send(connection: PanelConnection, command: Extract<PanelCommand, { type: 'send' }>): Promise<void> {
     const text = command.text.trim();
-    if (!text && !command.attachments.length && !command.context.some(c => c.kind === 'selection')) return;
+    const skillName = command.skill?.trim();
+    const skillBody = command.skillBody?.trim();
+    const hasSkill = !!skillName && !!skillBody;
+    if (!text && !hasSkill && !command.attachments.length && !command.context.some(c => c.kind === 'selection')) return;
     // A shortcut's start page is a web address on a site the user has not blocked.
     const startUrl = command.startUrl;
     if (startUrl) {
@@ -883,12 +886,12 @@ export class RunManager {
         await this.#shareTab(connection, conversationId, c.tabId, 'user');
     }
     if (this.#runs.has(conversationId)) {
-      // A message sent while the agent works joins the queue.
+      // A message sent while the agent works joins the queue, with a skill's instructions in the same text.
       return this.handle(connection, {
         type: 'queue',
         conversationId,
         id: newId(),
-        text,
+        text: hasSkill ? [skillBody, text].filter(Boolean).join('\n\n') : text,
         attachments: [],
         context: [],
       });
@@ -901,14 +904,24 @@ export class RunManager {
         ? [{ type: 'selection' as const, text: c.text.slice(0, 20_000), url: c.url, title: c.title }]
         : [],
     );
-    if (!text && !files.length && !quotes.length) return;
+    if (!text && !hasSkill && !files.length && !quotes.length) return;
     const entry = await appendEntry(conversationId, {
       type: 'message',
-      message: { role: 'user', parts: [...(text ? [{ type: 'text' as const, text }] : []), ...quotes, ...files] },
+      message: {
+        role: 'user',
+        parts: [
+          ...(hasSkill ? [{ type: 'text' as const, text: skillBody! }] : []),
+          ...(text ? [{ type: 'text' as const, text }] : []),
+          ...quotes,
+          ...files,
+        ],
+      },
+      ...(hasSkill ? { skill: skillName, skillText: text } : {}),
     });
     if (!conversation.title && !conversation.titleByUser) {
+      const visible = hasSkill ? `/${skillName}${text ? ` ${text}` : ''}` : text;
       const updated = await updateConversation(conversationId, {
-        title: titleFrom(text || quotes[0]?.text || files[0]?.name || 'Conversation'),
+        title: titleFrom(visible || quotes[0]?.text || files[0]?.name || 'Conversation'),
       });
       if (updated) this.emit(conversationId, { type: 'conversation', conversation: updated });
     }
@@ -918,6 +931,7 @@ export class RunManager {
         kind: 'user',
         id: entry.id,
         text,
+        ...(hasSkill ? { skill: skillName } : {}),
         ...(files.length
           ? { attachments: files.map(f => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: f.size })) }
           : {}),
@@ -1056,7 +1070,7 @@ export class RunManager {
     signal: AbortSignal,
   ): Promise<{ text: string; isError: boolean }> {
     if (call.toolName === 'skills')
-      return this.#skillsTool(conversationId, (call.input ?? {}) as Record<string, unknown>);
+      return this.#skillsTool(conversationId, (call.input ?? {}) as Record<string, unknown>, signal);
     if (call.toolName !== 'save_file') return { text: `error: ${call.toolName} is not available.`, isError: true };
     const args = (call.input ?? {}) as Record<string, unknown>;
     const check = checkSave(args);
@@ -1126,17 +1140,33 @@ export class RunManager {
   }
 
   /**
-   * The `skills` agent tool: list the skills that apply to the run's site, or load one's body. The gathering is here
-   * (it needs the session's site); the tool itself is pure, in `src/agent/skills.ts`. Nothing it does changes the run's
-   * tools or the user's permissions (spec 005, FR-005/FR-009/FR-010).
+   * The `skills` agent tool: list the skills that apply to the run's site, load one's body, or propose a save or an
+   * update. The gathering is here (it needs the session's site); the tool itself is pure, in `src/agent/skills.ts`, and
+   * a write asks through the host's card before anything is stored. Nothing it does changes the run's tools or the
+   * user's permissions (spec 005 FR-005/FR-009/FR-010; spec 006 FR-001..FR-008).
    */
   async #skillsTool(
     conversationId: string,
     args: Record<string, unknown>,
+    signal: AbortSignal,
   ): Promise<{ text: string; isError: boolean }> {
     const session = this.#sessions.get(conversationId);
     const site = session ? await sessionSite(session) : '';
-    return runSkillsTool(args, modelSkills(await listSkills(), site));
+    const all = await listSkills();
+    if (args.action === 'save' || args.action === 'update')
+      return saveProposedSkill(args, {
+        site,
+        all,
+        confirm: data =>
+          this.broker.open<'save' | 'cancel'>(
+            conversationId,
+            'skill-save',
+            { ...data } as unknown as Record<string, unknown>,
+            signal,
+          ),
+        latest: () => listSkills(),
+      });
+    return runSkillsTool(args, siteSkills(all, site));
   }
 
   /**

@@ -244,6 +244,7 @@ function ItemView({
       <UserMessage
         id={item.id}
         text={item.text}
+        skill={item.skill}
         attachments={item.attachments}
         quotes={item.quotes}
         at={item.at}
@@ -312,6 +313,7 @@ function SavedFile({ name, downloadId, bytes }: { name: string; downloadId: numb
 function UserMessage({
   id,
   text,
+  skill,
   attachments,
   quotes,
   at,
@@ -320,6 +322,8 @@ function UserMessage({
 }: {
   id: string;
   text: string;
+  /** The skill this message runs: shown as a chip with its name, not its instructions. */
+  skill?: string;
   attachments?: AttachmentRef[];
   quotes?: Array<{ text: string; url: string; title: string }>;
   at: string;
@@ -366,7 +370,12 @@ function UserMessage({
             <span className="block truncate text-nb-muted">{q.title || q.url}</span>
           </blockquote>
         ))}
-        {text}
+        {skill ? (
+          <span className="mb-0.5 inline-flex w-fit max-w-full items-center truncate rounded-full border border-nb-border bg-nb-bg px-2 py-0.5 font-mono text-xs text-nb-link">
+            /{skill}
+          </span>
+        ) : null}
+        {skill ? text || null : text}
         <AttachmentChips files={(attachments ?? []).map(ref => ({ ref }))} />
       </div>
       {/* Over the gap below the message, shown on hover or while a button in it has focus; the buttons stay in place

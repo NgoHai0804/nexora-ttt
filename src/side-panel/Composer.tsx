@@ -7,7 +7,7 @@ import type { AttachmentRef } from '@src/ui/protocol';
 import { Recorder, toWav } from '@src/ui/voice';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
-import type { SavedShortcut } from '@src/store/shortcuts';
+import type { LauncherShortcut } from '@src/ui/skills';
 import { MAX_FILES } from '@src/store/attachments';
 import { NoticeCard } from './NoticeCard';
 import { ModeMenu } from '@src/ui/mode-menu';
@@ -35,6 +35,13 @@ export interface PendingFile {
   ref: AttachmentRef;
   /** An object URL for an image's thumbnail. */
   preview?: string;
+}
+
+/** A skill picked in the launcher, waiting for the user's own words before the message is sent. */
+export interface PendingSkill {
+  name: string;
+  /** The skill's instructions, sent with the message alongside the user's words. */
+  body: string;
 }
 
 function size(bytes: number): string {
@@ -77,10 +84,10 @@ export function AttachmentChips({ files, onRemove }: { files: PendingFile[]; onR
 }
 
 export type LauncherItem =
-  { kind: 'shortcut'; shortcut: SavedShortcut } | { kind: 'command'; command: 'new' | 'compact' };
+  { kind: 'shortcut'; shortcut: LauncherShortcut } | { kind: 'command'; command: 'new' | 'compact' };
 
 /** What `/query` offers: pinned shortcuts, the others, then `/new` and `/compact`. */
-export function launcherItems(query: string, shortcuts: SavedShortcut[]): LauncherItem[] {
+export function launcherItems(query: string, shortcuts: LauncherShortcut[]): LauncherItem[] {
   const q = query.toLowerCase();
   const match = (name: string, description = '') => name.includes(q) || description.toLowerCase().includes(q);
   const found = [
@@ -202,7 +209,7 @@ export function Composer({
   /** Text to put back into the input (queued messages returned on Stop). */
   draft?: string;
   onDraftUsed?: () => void;
-  onSend: (text: string) => void;
+  onSend: (text: string, skill?: PendingSkill) => void;
   onStop: () => void;
   onMode: (mode: PermissionMode) => void;
   onModel: (model: ModelRef) => void;
@@ -225,7 +232,7 @@ export function Composer({
   quotes?: Array<{ text: string; url: string; title: string }>;
   onRemoveQuote?: (index: number) => void;
   /** The user's shortcuts, for the `/` launcher. */
-  shortcuts?: SavedShortcut[];
+  shortcuts?: LauncherShortcut[];
   /** A shortcut or a command picked in the launcher. */
   onLaunch?: (item: LauncherItem) => void;
   /** The pages this conversation controls, drawn at the top of the input frame. */
@@ -236,6 +243,8 @@ export function Composer({
   noModel?: boolean;
 }) {
   const [text, setText] = useState('');
+  /** A skill picked in the launcher: it waits here until the user sends it, with or without words of their own. */
+  const [skill, setSkill] = useState<PendingSkill | null>(null);
   const [selected, setSelected] = useState(0);
   const [launcherClosed, setLauncherClosed] = useState(false);
   const [recall, setRecall] = useState<number | null>(null);
@@ -402,9 +411,10 @@ export function Composer({
 
   const send = () => {
     const value = text.trim();
-    if ((!value && !((files.length || quotes.length) && !active)) || !model) return;
-    onSend(value);
+    if ((!value && !skill && !((files.length || quotes.length) && !active)) || !model) return;
+    onSend(value, skill ?? undefined);
     setText('');
+    setSkill(null);
     setRecall(null);
   };
   sendRef.current = send;
@@ -419,8 +429,15 @@ export function Composer({
   const slash = onLaunch && !launcherClosed ? /^\/([a-z0-9-]*)$/i.exec(text) : null;
   const items = slash ? launcherItems(slash[1], shortcuts) : [];
   const pick = (item: LauncherItem) => {
-    setText('');
     setSelected(0);
+    // A skill waits in the composer for the user's own words; a shortcut or a command runs at once, as before.
+    if (item.kind === 'shortcut' && item.shortcut.skill) {
+      setSkill({ name: item.shortcut.name, body: item.shortcut.text });
+      setText('');
+      input.current?.focus();
+      return;
+    }
+    setText('');
     onLaunch?.(item);
   };
   return (
@@ -479,6 +496,20 @@ export function Composer({
       {slash ? <Launcher items={items} selected={Math.min(selected, items.length - 1)} onPick={pick} /> : null}
       <div className="relative flex flex-col rounded-2xl border border-nb-border bg-nb-bg shadow-soft transition-colors focus-within:border-nb-accent/60 focus-within:ring-2 focus-within:ring-nb-accent/20">
         {pages ? <div className="px-2 pt-2">{pages}</div> : null}
+        {skill ? (
+          <div className="px-2 pt-2" data-role="skill-chip">
+            <span className="nb-enter inline-flex max-w-full items-center gap-1.5 rounded-full border border-nb-border bg-nb-bg px-2 py-0.5 font-mono text-xs text-nb-link shadow-sm">
+              <span className="truncate">/{skill.name}</span>
+              <button
+                type="button"
+                aria-label={t('common.remove')}
+                className="shrink-0 rounded p-0.5 text-nb-muted hover:bg-nb-surface hover:text-nb-fg"
+                onClick={() => setSkill(null)}>
+                <CloseIcon size={12} />
+              </button>
+            </span>
+          </div>
+        ) : null}
         {files.length ? (
           <div className="px-2 pt-2">
             <AttachmentChips files={files} onRemove={onRemoveFile} />
@@ -673,7 +704,7 @@ export function Composer({
           ) : (
             <button
               type="button"
-              disabled={(!text.trim() && !files.length && !quotes.length) || !model}
+              disabled={(!text.trim() && !skill && !files.length && !quotes.length) || !model}
               aria-label={t('composer.send')}
               title={t('composer.send')}
               className="flex size-7 shrink-0 items-center justify-center rounded-full bg-nb-accent text-white shadow-sm transition hover:bg-nb-accent-strong active:scale-95 disabled:opacity-40 disabled:shadow-none disabled:hover:bg-nb-accent"

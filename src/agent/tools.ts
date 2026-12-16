@@ -139,8 +139,9 @@ export function kindOf(tool: string, args: Record<string, unknown>): ToolKind {
   if (tool === 'wait') return 'wait';
   if (tool === 'save_file') return 'state';
   if (tool === 'read_attachment') return 'read';
-  // Loading a skill returns guidance, not a page change.
-  if (tool === 'skills') return 'read';
+  // Loading a skill returns guidance, not a page change. Saving one asks the user and writes the store, so it is a
+  // state change: it never runs beside other reads.
+  if (tool === 'skills') return args.action === 'save' || args.action === 'update' ? 'state' : 'read';
   if (tool === 'tabs') return args.action === 'list' ? 'read' : 'mutate';
   const spec = TOOL_SPECS.find(s => s.name === tool);
   if (!spec) return 'mutate';

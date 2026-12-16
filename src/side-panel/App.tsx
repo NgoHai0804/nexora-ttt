@@ -28,8 +28,8 @@ import type { MessageKey } from '@src/ui/i18n';
 import type { PanelCommand } from '@src/ui/protocol';
 import en from '@src/ui/locales/en.json';
 import { installTestHook } from './test-hook';
-import type { SavedShortcut } from '@src/store/shortcuts';
 import { useLauncherShortcuts } from '@src/ui/skills';
+import type { LauncherShortcut } from '@src/ui/skills';
 import { AutoNotice } from '@src/ui/auto-notice';
 import { HistoryIcon, LogoMark, NewChatIcon, SettingsIcon } from '@src/ui/icons';
 import { IconButton } from '@src/ui/kit';
@@ -295,12 +295,20 @@ export function App() {
   };
 
   /**
-   * Sends what the composer holds with `text`. A shortcut adds its start page, mode and model; while the agent works,
-   * the text joins the queue and the start page is not opened.
+   * Sends what the composer holds with `text`. A shortcut adds its start page, mode and model; a skill adds its
+   * instructions, sent with the user's words. While the agent works, the text joins the queue and the start page is not
+   * opened.
    */
   const sendMessage = (
     text: string,
-    extra: { mode?: PermissionMode; model?: ModelRef; startUrl?: string; shortcut?: true } = {},
+    extra: {
+      mode?: PermissionMode;
+      model?: ModelRef;
+      startUrl?: string;
+      shortcut?: true;
+      skill?: string;
+      skillBody?: string;
+    } = {},
   ): void => {
     if (!client) return;
     // `/compact` compacts the conversation now, or at the next turn boundary of a run.
@@ -310,11 +318,13 @@ export function App() {
     }
     if (text.trim() === '/new') return newChat();
     if (active && state.conversationId) {
+      // A skill queued while the agent works goes in as one message: its instructions, then the user's words.
+      const queued = extra.skillBody ? [extra.skillBody, text].filter(Boolean).join('\n\n') : text;
       client.send({
         type: 'queue',
         conversationId: state.conversationId,
         id: crypto.randomUUID(),
-        text,
+        text: queued,
         attachments: [],
         context: [],
       });
@@ -338,12 +348,14 @@ export function App() {
       reasoning,
       ...(extra.startUrl ? { startUrl: extra.startUrl } : {}),
       ...(extra.shortcut ? { shortcut: true as const } : {}),
+      ...(extra.skill ? { skill: extra.skill } : {}),
+      ...(extra.skillBody ? { skillBody: extra.skillBody } : {}),
     });
     setQuotes([]);
     clearFiles();
   };
 
-  const runShortcut = (s: SavedShortcut) => {
+  const runShortcut = (s: LauncherShortcut) => {
     if (!model) return;
     if (!active && s.mode === 'auto' && mode !== 'auto' && !settings.autoNoticeShown) setAutoNotice(true);
     sendMessage(s.text, active ? {} : { mode: s.mode, model: s.model, startUrl: s.startUrl, shortcut: true });
@@ -557,7 +569,9 @@ export function App() {
         }
         draft={draft}
         onDraftUsed={() => setDraft('')}
-        onSend={sendMessage}
+        onSend={(text, picked) =>
+          sendMessage(text, picked ? { skill: picked.name, skillBody: picked.body, shortcut: true as const } : {})
+        }
         shortcuts={shortcuts}
         onLaunch={onLaunch}
         files={files}

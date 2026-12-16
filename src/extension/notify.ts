@@ -14,6 +14,7 @@ const NEEDS: Record<string, (site: string) => string> = {
   'ask-takeover': site => `Nexora needs you to do a step on ${site}.`,
   'ask-input': () => 'Nexora has a question for you.',
   'save-file': () => 'Nexora asks before it saves a file.',
+  'skill-save': () => 'Nexora asks before it saves a skill.',
   confirm: () => 'Nexora has a question for you.',
 };
 

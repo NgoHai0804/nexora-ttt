@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { agentSystemPrompt } from '../prompt';
-import { runSkillsTool, skillBodyBlock, skillsSection } from '../skills';
+import {
+  proposeSkill,
+  runSkillsTool,
+  saveProposedSkill,
+  skillBodyBlock,
+  skillCardData,
+  skillDiff,
+  skillsSection,
+} from '../skills';
 import { kindOf, toolsForRun } from '../tools';
 import type { SavedSkill, SkillSummary } from '@src/store/skills';
 
@@ -59,9 +67,12 @@ describe('a loaded skill body', () => {
 });
 
 describe('the skills tool', () => {
-  it('is in the run and is a read', () => {
+  it('is in the run and is a read, except a save or update, which is a state change', () => {
     expect(toolsForRun({ vision: false }).some(t => t.name === 'skills')).toBe(true);
     expect(kindOf('skills', { action: 'load', name: 'x' })).toBe('read');
+    expect(kindOf('skills', { action: 'list' })).toBe('read');
+    expect(kindOf('skills', { action: 'save', name: 'x' })).toBe('state');
+    expect(kindOf('skills', { action: 'update', name: 'x' })).toBe('state');
   });
 
   it('is fixed: the tool list does not depend on the skills a run has', () => {
@@ -109,10 +120,235 @@ describe('runSkillsTool', () => {
     expect(out.text).toContain('the skill was cut at 20000 characters');
   });
 
+  it('marks a skill the user turned off, and refuses to load it', () => {
+    const off = { ...savedSkill('off', 'Hidden body'), enabled: false };
+    const listed = runSkillsTool({ action: 'list' }, [off]);
+    expect(listed.text).toContain('- off — off does a thing (all sites) — off');
+    const loaded = runSkillsTool({ action: 'load', name: 'off' }, [off]);
+    expect(loaded.isError).toBe(true);
+    expect(loaded.text).toContain('SKILL_OFF');
+  });
+
+  it('marks a skill the agent may not load, with its own refusal', () => {
+    const userOnly = { ...savedSkill('mine', 'User-only body'), modelInvocable: false };
+    const listed = runSkillsTool({ action: 'list' }, [userOnly]);
+    expect(listed.text).toContain('— not for the agent');
+    const loaded = runSkillsTool({ action: 'load', name: 'mine' }, [userOnly]);
+    expect(loaded.isError).toBe(true);
+    expect(loaded.text).toContain('SKILL_NOT_MODEL');
+  });
+
   it('refuses an unknown action', () => {
     expect(runSkillsTool({ action: 'nope' }, [])).toEqual({
       text: 'error INVALID_ARGUMENT (nothing loaded)\nskills needs action "list" or "load".',
       isError: true,
     });
+  });
+});
+
+describe('a proposed skill', () => {
+  const saved = (over: Partial<SavedSkill> = {}): SavedSkill => ({
+    id: 'existing',
+    name: 'existing',
+    description: 'Old description',
+    body: 'Old body',
+    userInvocable: false,
+    modelInvocable: true,
+    siteScope: ['docs.google.com'],
+    enabled: false,
+    source: 'agent',
+    pinned: true,
+    updatedAt: '',
+    ...over,
+  });
+
+  it('defaults a new skill to the current site, both invocation flags, and source agent', () => {
+    const result = proposeSkill(
+      { action: 'save', name: 'tax-form', description: '  Fill  the form ', body: 'Open it.\nFill it.' },
+      'docs.google.com',
+      [],
+    );
+    if (!('proposal' in result)) throw new Error(JSON.stringify(result));
+    expect(result.proposal).toMatchObject({
+      name: 'tax-form',
+      description: 'Fill the form',
+      body: 'Open it.\nFill it.',
+      siteScope: ['docs.google.com'],
+      userInvocable: true,
+      modelInvocable: true,
+      enabled: false,
+      isNew: true,
+    });
+  });
+
+  it('keeps the fields an update did not send, and the state flags', () => {
+    const existing = saved();
+    const result = proposeSkill(
+      { action: 'update', name: 'existing', body: 'New body' },
+      'docs.google.com',
+      [existing],
+      existing,
+    );
+    if (!('proposal' in result)) throw new Error(JSON.stringify(result));
+    expect(result.proposal).toMatchObject({
+      description: 'Old description',
+      body: 'New body',
+      siteScope: ['docs.google.com'],
+      userInvocable: false,
+      modelInvocable: true,
+      enabled: false,
+      isNew: false,
+    });
+    const card = skillCardData(result.proposal);
+    expect(card.isNew).toBe(false);
+    expect(card.diff).toContain('- Old body');
+    expect(card.diff).toContain('+ New body');
+    expect(card.changes).toEqual([]);
+  });
+
+  it('shows the description and site changes an update makes', () => {
+    const existing = saved();
+    const result = proposeSkill(
+      {
+        action: 'update',
+        name: 'existing',
+        description: 'New description',
+        siteScope: ['sheets.google.com'],
+      },
+      'docs.google.com',
+      [existing],
+      existing,
+    );
+    if (!('proposal' in result)) throw new Error(JSON.stringify(result));
+    const card = skillCardData(result.proposal);
+    expect(card.changes).toEqual([
+      { field: 'description', before: 'Old description', after: 'New description' },
+      { field: 'siteScope', before: 'docs.google.com', after: 'sheets.google.com' },
+    ]);
+    expect(card.diff).toBeUndefined();
+  });
+
+  it('refuses a taken name, a missing site, and an update that changes nothing', () => {
+    const taken = saved({ name: 'tax-form' });
+    expect(
+      proposeSkill({ action: 'save', name: 'tax-form', description: 'd', body: 'b' }, 'docs.google.com', [taken]),
+    ).toEqual({ error: 'NAME_TAKEN' });
+    expect(proposeSkill({ action: 'save', name: 'other', description: 'd', body: 'b' }, '', [])).toEqual({
+      error: 'INVALID_ARGUMENT',
+    });
+    const existing = saved();
+    expect(
+      proposeSkill({ action: 'update', name: 'existing', body: 'Old body' }, 'docs.google.com', [existing], existing),
+    ).toEqual({
+      error: 'NO_CHANGE',
+    });
+  });
+
+  it('cuts the body and description at their limits and says so', () => {
+    const result = proposeSkill(
+      {
+        action: 'save',
+        name: 'big',
+        description: 'd'.repeat(1_100),
+        body: 'b'.repeat(20_100),
+      },
+      'docs.google.com',
+      [],
+    );
+    if (!('proposal' in result)) throw new Error(JSON.stringify(result));
+    expect(result.proposal.description).toHaveLength(1_024);
+    expect(result.proposal.body).toHaveLength(20_000);
+    expect(result.proposal.cut).toEqual({ description: true, body: true });
+  });
+
+  it('diffs instructions by line', () => {
+    const diff = skillDiff('a\nb\nc', 'a\nx\nc');
+    expect(diff.lines).toEqual([
+      { kind: 'same', text: 'a' },
+      { kind: 'del', text: 'b' },
+      { kind: 'add', text: 'x' },
+      { kind: 'same', text: 'c' },
+    ]);
+    expect(diff.omitted).toBe(false);
+  });
+
+  it('does not write the store when the user declines', async () => {
+    let card: unknown;
+    const out = await saveProposedSkill(
+      { action: 'save', name: 'declined', description: 'd', body: 'b' },
+      {
+        site: 'docs.google.com',
+        all: [],
+        latest: async () => [],
+        confirm: async data => {
+          card = data;
+          return 'cancel';
+        },
+      },
+    );
+    expect(card).toMatchObject({ name: 'declined', isNew: true, enabled: false });
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain('USER_DECLINED');
+  });
+
+  it('reports a card that closed without an answer as interrupted, not a decline', async () => {
+    const out = await saveProposedSkill(
+      { action: 'save', name: 'stopped', description: 'd', body: 'b' },
+      {
+        site: 'docs.google.com',
+        all: [],
+        latest: async () => [],
+        confirm: async () => 'withdrawn',
+      },
+    );
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain('INTERRUPTED');
+    expect(out.text).not.toContain('USER_DECLINED');
+  });
+
+  it('does not overwrite a skill that changed while the card was open', async () => {
+    const existing = saved();
+    const out = await saveProposedSkill(
+      { action: 'update', name: 'existing', body: 'New body' },
+      {
+        site: 'docs.google.com',
+        all: [existing],
+        latest: async () => [{ ...existing, body: 'Edited meanwhile' }],
+        confirm: async () => 'save',
+      },
+    );
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain('STALE');
+  });
+
+  it('refuses a name that was taken while the card was open', async () => {
+    const out = await saveProposedSkill(
+      { action: 'save', name: 'late', description: 'd', body: 'b' },
+      {
+        site: 'docs.google.com',
+        all: [],
+        latest: async () => [saved({ id: 'late', name: 'late', siteScope: [] })],
+        confirm: async () => 'save',
+      },
+    );
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain('NAME_TAKEN');
+  });
+
+  it('says the save failed when the store cannot be read after approval', async () => {
+    const out = await saveProposedSkill(
+      { action: 'save', name: 'unreadable', description: 'd', body: 'b' },
+      {
+        site: 'docs.google.com',
+        all: [],
+        latest: async () => {
+          throw new Error('store closed');
+        },
+        confirm: async () => 'save',
+      },
+    );
+    expect(out.isError).toBe(true);
+    expect(out.text).toContain('SAVE_FAILED');
+    expect(out.text).toContain('store closed');
   });
 });

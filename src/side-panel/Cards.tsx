@@ -19,6 +19,15 @@ export function plain(text: unknown): string {
   );
 }
 
+/** Text in a block: tabs and line breaks stay, other control and invisible characters do not. */
+function block(text: unknown): string {
+  return String(text ?? '').replace(
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu,
+    ' ',
+  );
+}
+
 function showTab(tabId?: number): void {
   if (tabId !== undefined) void chrome.tabs.update(tabId, { active: true });
 }
@@ -292,6 +301,91 @@ function SaveFileCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unkn
   );
 }
 
+const SKILL_FIELDS: Record<string, MessageKey> = {
+  description: 'card.skill.description',
+  siteScope: 'card.skill.sites',
+};
+
+/**
+ * The agent's proposal to save a skill. It shows what would be stored — name, description, sites, instructions or the
+ * line diff for an update — and never turns the skill on: the user does that in Settings → Skills.
+ */
+function SkillSaveCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
+  const d = prompt.data;
+  const isNew = !!d.isNew;
+  const enabled = !!d.enabled;
+  const scope = Array.isArray(d.siteScope) ? (d.siteScope as string[]) : [];
+  const changes = Array.isArray(d.changes)
+    ? (d.changes as Array<{ field: string; before: string; after: string }>)
+    : [];
+  const cut = (d.cut ?? {}) as { description?: boolean; body?: boolean };
+  const changeValue = (field: string, text: string) =>
+    field === 'siteScope' && !text ? t('card.skill.allSites') : plain(text) || t('card.skill.none');
+  return (
+    <Frame
+      title={
+        isNew
+          ? t('card.skill.title.new', { name: plain(d.name) })
+          : t('card.skill.title.update', { name: plain(d.name) })
+      }
+      tone="write">
+      <Line>{enabled ? t('card.skill.agentWroteOn') : t('card.skill.agentWroteOff')}</Line>
+      <Line muted>
+        {t('card.skill.descriptionLine', { description: plain(d.description) || t('card.skill.none') })}
+      </Line>
+      <Line muted>
+        {t('card.skill.onSites', { sites: scope.length ? scope.join(', ') : t('card.skill.allSites') })}
+      </Line>
+      {changes.map((change, i) => (
+        <Line key={i} muted>
+          {t('card.skill.changed', {
+            field: t(SKILL_FIELDS[change.field] ?? 'card.skill.description'),
+            before: changeValue(change.field, change.before),
+            after: changeValue(change.field, change.after),
+          })}
+        </Line>
+      ))}
+      {isNew ? (
+        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[11px]">
+          {block(d.body)}
+        </pre>
+      ) : d.diff ? (
+        <pre
+          aria-label={t('card.skill.changes')}
+          className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[11px]">
+          {block(d.diff)
+            .split('\n')
+            .map((line, i) => (
+              <div
+                key={i}
+                className={
+                  line.startsWith('+ ')
+                    ? 'text-emerald-700 dark:text-emerald-300'
+                    : line.startsWith('- ')
+                      ? 'text-red-700 dark:text-red-300'
+                      : 'text-nb-muted'
+                }>
+                {line || ' '}
+              </div>
+            ))}
+        </pre>
+      ) : null}
+      {d.diffOmitted ? <Line muted>{t('card.skill.diffCut')}</Line> : null}
+      {cut.body ? <Line muted>{t('card.skill.bodyCut')}</Line> : null}
+      {cut.description ? <Line muted>{t('card.skill.descriptionCut')}</Line> : null}
+      <Line muted>{enabled ? t('card.skill.onNotice') : t('card.skill.offNotice')}</Line>
+      <Buttons>
+        <button type="button" className={primary} onClick={() => answer('save')}>
+          {enabled ? t('card.skill.saveOn') : t('card.skill.saveOff')}
+        </button>
+        <button type="button" className={secondary} onClick={() => answer('cancel')}>
+          {t('common.cancel')}
+        </button>
+      </Buttons>
+    </Frame>
+  );
+}
+
 export function Cards({ prompts, answer }: { prompts: OpenPrompt[]; answer: (id: string, a: unknown) => void }) {
   if (!prompts.length) return null;
   return (
@@ -311,6 +405,8 @@ export function Cards({ prompts, answer }: { prompts: OpenPrompt[]; answer: (id:
             return <ConfirmCard key={p.id} prompt={p} answer={reply} />;
           case 'save-file':
             return <SaveFileCard key={p.id} prompt={p} answer={reply} />;
+          case 'skill-save':
+            return <SkillSaveCard key={p.id} prompt={p} answer={reply} />;
           default:
             return null;
         }

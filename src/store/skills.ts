@@ -171,9 +171,17 @@ export function skillMatchesSite(skill: { siteScope: string[] }, site: string): 
   return skill.siteScope.length === 0 || skill.siteScope.includes(site);
 }
 
+/**
+ * Every skill that applies to a site, whether it is on or off: what the agent lists, so it can propose an update to a
+ * skill the user turned off. Loading still takes only an enabled, model-invocable skill.
+ */
+export function siteSkills(list: SavedSkill[], site: string): SavedSkill[] {
+  return list.filter(s => skillMatchesSite(s, site));
+}
+
 /** The skills a run may load for a site: enabled and model-invocable, and matching the site. */
 export function modelSkills(list: SavedSkill[], site: string): SavedSkill[] {
-  return list.filter(s => s.enabled && s.modelInvocable && skillMatchesSite(s, site));
+  return siteSkills(list, site).filter(s => s.enabled && s.modelInvocable);
 }
 
 /** The skills the `/` launcher offers: enabled and user-invocable. */

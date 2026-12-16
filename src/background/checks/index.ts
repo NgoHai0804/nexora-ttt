@@ -28,6 +28,7 @@ import './voice';
 import './panel-selection';
 import './panel-shortcuts';
 import './panel-skills';
+import './panel-agent-skill';
 import './panel-instructions';
 import './welcome';
 import './upgrade';

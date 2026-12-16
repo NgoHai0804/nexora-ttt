@@ -42,6 +42,10 @@ export type PanelCommand =
       startUrl?: string;
       /** The message is a saved shortcut's, for the usage counts. */
       shortcut?: true;
+      /** The skill the message runs: the panel shows `/name` with the words typed alongside it. */
+      skill?: string;
+      /** The skill's instructions, stored with the user's words as one message for the model. */
+      skillBody?: string;
     }
   | {
       type: 'queue';
@@ -118,6 +122,8 @@ export type DisplayEntry =
       kind: 'user';
       id: string;
       text: string;
+      /** The skill this message runs: the panel shows `/name` with the words typed alongside it. */
+      skill?: string;
       attachments?: AttachmentRef[];
       /** Selections sent with the message. */
       quotes?: Array<{ text: string; url: string; title: string }>;
@@ -144,7 +150,7 @@ export type DisplayEntry =
 
 export interface OpenPrompt {
   id: string;
-  kind: 'write-card' | 'handover' | 'ask-takeover' | 'ask-input' | 'save-file' | 'confirm';
+  kind: 'write-card' | 'handover' | 'ask-takeover' | 'ask-input' | 'save-file' | 'skill-save' | 'confirm';
   conversationId: string;
   tabId?: number;
   /** Everything the card shows; fixed titles and lines are the panel's own strings. */

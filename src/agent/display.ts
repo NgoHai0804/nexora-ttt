@@ -28,7 +28,9 @@ export function userDisplay(entry: EntryOf<'message'>): Extract<DisplayEntry, { 
   return {
     kind: 'user',
     id: entry.id,
-    text: userText(entry),
+    // A skill's message: its instructions stay out of the bubble; the panel shows the name and the user's own words.
+    text: entry.skill ? (entry.skillText ?? '') : userText(entry),
+    ...(entry.skill ? { skill: entry.skill } : {}),
     ...(attachments.length ? { attachments } : {}),
     ...(quotes.length ? { quotes } : {}),
     ...(outline ? { opened: true as const } : {}),

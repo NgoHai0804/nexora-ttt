@@ -87,6 +87,18 @@ describe('activity status line', () => {
     expect(text(html)).toContain('Thinking… 4s');
   });
 
+  it('a message a skill ran shows its name as a chip, with the words typed alongside it', () => {
+    const html = renderToStaticMarkup(
+      <Transcript
+        entries={[{ kind: 'user', id: 'u', text: 'Use the form.', skill: 'panel-run', at: '2026-10-08T10:00:00.000Z' }]}
+        streaming={null}
+      />,
+    );
+    expect(text(html)).toContain('/panel-run');
+    expect(text(html)).toContain('Use the form.');
+    expect(html).toContain('rounded-full border border-nb-border');
+  });
+
   it('no block of a working run shows its answer line, also one a saved file split off', () => {
     const entries: DisplayEntry[] = [
       user('u', '2026-10-08T10:00:00.000Z'),

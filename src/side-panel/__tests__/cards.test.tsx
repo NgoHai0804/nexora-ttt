@@ -72,6 +72,62 @@ describe('cards', () => {
     expect(plain('Pay‮ moc.live​\nnow')).toBe('Pay moc.live now');
   });
 
+  it('a new skill card shows the instructions and says it is saved off', () => {
+    const html = render(
+      card('skill-save', {
+        name: 'fill-form',
+        description: 'Fill the form',
+        siteScope: ['docs.google.com'],
+        isNew: true,
+        enabled: false,
+        body: 'Open the page.\nFill it.',
+        changes: [],
+        cut: {},
+      }),
+    );
+    expect(html).toMatch(/<h2[^>]*>Save \/fill-form as a skill\?<\/h2>/);
+    expect(html).toContain('Fill the form');
+    expect(html).toContain('docs.google.com');
+    expect(html).toContain('Open the page.');
+    expect(html).toContain('The skill stays off');
+    expect(html).toContain('Save (off)');
+  });
+
+  it('an update card shows the diff, and says whether the skill ends on or off', () => {
+    const off = render(
+      card('skill-save', {
+        name: 'fill-form',
+        description: 'Fill the form',
+        siteScope: [],
+        isNew: false,
+        enabled: false,
+        diff: '- Click Save.\n+ Click Publish.',
+        changes: [{ field: 'description', before: 'Old', after: 'Fill the form' }],
+        cut: { body: true },
+      }),
+    );
+    expect(off).toMatch(/<h2[^>]*>Update the skill \/fill-form\?<\/h2>/);
+    expect(off).toContain('- Click Save.');
+    expect(off).toContain('+ Click Publish.');
+    expect(off).toContain('Description: before');
+    expect(off).toContain('stays off');
+    expect(off).toContain('cut to the size limit');
+    const on = render(
+      card('skill-save', {
+        name: 'fill-form',
+        description: 'Fill the form',
+        siteScope: [],
+        isNew: false,
+        enabled: true,
+        changes: [],
+        cut: {},
+      }),
+    );
+    expect(on).toContain('The skill is on');
+    expect(on).toMatch(/>Save</);
+    expect(on).not.toContain('Save (off)');
+  });
+
   it('recognises a card number by the Luhn check', () => {
     expect(containsCardNumber('my card is 4242 4242 4242 4242 thanks')).toBe(true);
     expect(containsCardNumber('order 4242 4242 4242 4241')).toBe(false);

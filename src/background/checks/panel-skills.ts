@@ -1,6 +1,7 @@
-// Skills in the product, end to end. A skill the user may run shows where shortcuts show and, typed as `/name`, sends
-// its instructions as the user's message; a skill that is model-only is not offered to the user; Settings → Skills
-// lists both with their source. The model's own loading of a skill is covered by scenario set S.
+// Skills in the product, end to end. A skill the user may run shows where shortcuts show; typed as `/name` it waits in
+// the composer as a chip until the user sends it with their own words, and its instructions reach the model while the
+// chat shows only the chip; a skill that is model-only is not offered to the user; Settings → Skills lists both with
+// their source. The model's own loading of a skill is covered by scenario set S.
 import { deleteConversation } from '@src/store/conversations';
 import { removeLive } from '@src/store/settings';
 import { deleteSkill, listSkills, saveSkill } from '@src/store/skills';
@@ -28,7 +29,7 @@ defineCheck({
   name: 'panel-skills',
   title: 'Skills',
   description:
-    'A user-invocable skill shows in the new-chat quick start and runs with /name, sending its instructions as the message; a model-only skill is not offered to the user; Settings → Skills lists both with their source.',
+    "A user-invocable skill shows in the new-chat quick start and waits in the composer when run with /name, then sends its instructions to the model with the user's words while the chat shows only the /name chip; a model-only skill is not offered to the user; Settings → Skills lists both with their source.",
   async run() {
     await seedFixtureModel();
     for (const s of await listSkills()) await deleteSkill(s.id);
@@ -68,13 +69,20 @@ defineCheck({
       // The pinned user-invocable skill shows as a quick start; the model-only one never does.
       const quickStart = empty.body.includes('Run the panel skill') && !empty.body.includes('Agent only skill');
 
-      // `/panel-run` picks the skill and sends its instructions as the user's message.
+      // `/panel-run` puts the skill in the composer as a chip and waits; the next message sends it with the user's words.
       await scriptReplies([{ text: 'Kq9Skill.' }]);
       await panel(id, 'type-send', { text: '/panel-run' });
+      await sleep(300);
+      const waiting = await panel(id, 'read');
+      const waitsForUser = waiting.body.includes('/panel-run');
+      await panel(id, 'type-send', { text: 'Use the form.' });
       const after = await waitForText(id, 'Kq9Skill', 20_000);
       const userText = await lastUserText();
       const sentBody = userText.includes(bodyMarker);
+      const typedShown = after.transcript.includes('Use the form.');
       const messageShown = after.transcript.includes('Kq9Skill');
+      const chipShown = after.transcript.includes('/panel-run');
+      const bodyHidden = !after.transcript.includes(bodyMarker);
 
       const settings = await chrome.tabs.create({
         url: chrome.runtime.getURL('/options.html#skills'),
@@ -87,8 +95,12 @@ defineCheck({
 
       const report = {
         quickStart,
+        waitsForUser,
+        typedShown,
         sentBody,
         messageShown,
+        chipShown,
+        bodyHidden,
         settingsListsRunner: settingsPage.includes('/panel-run'),
         settingsListsAgentOnly: settingsPage.includes('/agent-only'),
       };

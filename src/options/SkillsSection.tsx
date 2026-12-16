@@ -52,6 +52,11 @@ export function SkillsSection() {
                       {t('skill.modelBadge')}
                     </span>
                   ) : null}
+                  {s.source === 'agent' && !s.enabled ? (
+                    <span className="rounded-full border border-amber-400 px-1.5 py-0.5 text-[10px] text-amber-700 dark:border-amber-600 dark:text-amber-300">
+                      {t('skill.agentOff')}
+                    </span>
+                  ) : null}
                   <span className="flex-1" />
                   <Switch
                     aria-label={`${t('skill.enabled')} /${s.name}`}

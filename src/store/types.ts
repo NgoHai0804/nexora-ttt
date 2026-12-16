@@ -127,6 +127,10 @@ export type EntryBody =
       result?: unknown;
       /** A note or the page header from the extension; never the user's words. */
       appOwned?: { kind: 'notice' | 'header' };
+      /** The skill whose instructions this user message carries: the panel shows `/name` with the user's words. */
+      skill?: string;
+      /** The words the user typed after choosing the skill; the message also carries the skill's instructions. */
+      skillText?: string;
       meta?: MessageMeta;
     }
   | { type: 'ui'; kind: 'write-card' | 'handover' | 'notice' | 'download'; data: unknown }

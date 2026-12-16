@@ -7,9 +7,10 @@ Skill là **hướng dẫn văn bản** bạn lưu cho agent, để nó tự n�
 ## Hành vi người dùng thấy
 
 - **Agent tự nạp**: ở đầu mỗi lượt chạy, agent thấy **tên và mô tả** của các skill đang bật và phù hợp với site hiện tại. Khi việc khớp mô tả, agent nạp phần **hướng dẫn** của skill rồi làm theo. Phần hướng dẫn không nằm sẵn trong prompt.
-- **Bạn tự chạy**: gõ `/` trong bảng điều khiển. Skill có bật "tôi chạy được bằng /" hiện cùng các shortcut; chạy nó gửi phần hướng dẫn như tin nhắn của bạn.
+- **Bạn tự chạy**: gõ `/` trong bảng điều khiển. Skill có bật "tôi chạy được bằng /" hiện cùng các shortcut. Chọn một skill thì nó nằm trong khung nhập dưới dạng chip `/tên` có viền và **chờ bạn nhập thêm**; khi gửi, phần hướng dẫn đến agent cùng chữ bạn nhập, còn trong khung chat chỉ hiện chip và chữ đó, không hiện toàn bộ nội dung skill.
 - **Theo site**: skill có **site** chỉ được nêu và nạp khi tab đang hoạt động thuộc site đó. Để trống site nghĩa là mọi site.
 - **Settings → Skills**: tạo, sửa, bật/tắt, ghim và xoá skill; chọn skill có cho agent tự nạp và/hoặc bạn chạy bằng `/`; xem skill do bạn hay do agent tạo.
+- **Agent đề xuất skill**: trong lúc làm việc, agent có thể đề xuất lưu một quy trình. Một thẻ xác nhận trong bảng điều khiển hiện tên, mô tả, site và phần hướng dẫn (khi cập nhật: diff trước/sau). Bạn đồng ý thì skill được lưu với nhãn **do agent tạo** và ở trạng thái **tắt**; bạn phải bật trong Settings → Skills thì agent mới nạp. Từ chối thì không có gì được lưu. Agent không bao giờ ghi đè âm thầm, và không đổi được tool hay quyền.
 
 ## Định dạng lưu
 
@@ -33,7 +34,9 @@ Skill lưu trong IndexedDB, mỗi mục là một tệp `SKILL.md` — **cùng �
 
 ## Giới hạn
 
-- Bản này agent **chưa tự viết** skill; việc đó thuộc một bản sau và luôn cần bạn duyệt, mặc định chưa hiệu lực.
+- Skill do agent viết luôn cần bạn duyệt và mặc định **chưa hiệu lực**; nó không tự bật, không tự ghi đè skill của bạn, và không đổi tool/quyền.
+- Nội dung agent gửi vượt hạn mức bị **cắt** (mô tả 1.024 ký tự, hướng dẫn 20.000 ký tự) và thẻ xác nhận nêu rõ.
+- Cập nhật một skill có sẵn giữ nguyên nguồn, trạng thái bật/tắt, ghim và hai cờ gọi; chỉ văn bản thay đổi. Trùng tên thì không ghi đè: agent nhận lỗi và có thể đề xuất `update`.
 
 ## Liên quan
 

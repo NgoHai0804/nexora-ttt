@@ -53,17 +53,22 @@ function asShortcut(s: SavedSkill): SavedShortcut {
   };
 }
 
+/** A launcher entry, marked when it is a skill so the panel shows `/name` instead of the instructions. */
+export interface LauncherShortcut extends SavedShortcut {
+  skill?: true;
+}
+
 /**
  * What the `/` launcher offers: the saved shortcuts plus the skills the user may run. A shortcut and a skill with the
  * same name keep the shortcut, so nothing is listed twice. Pinned first, then by name.
  */
-export function useLauncherShortcuts(): SavedShortcut[] {
+export function useLauncherShortcuts(): LauncherShortcut[] {
   const shortcuts = useShortcuts();
   const skills = useSkills();
   return useMemo(() => {
     const taken = new Set(shortcuts.map(s => s.name));
     const runnable = userSkills(skills)
-      .map(asShortcut)
+      .map((s): LauncherShortcut => ({ ...asShortcut(s), skill: true }))
       .filter(s => !taken.has(s.name));
     return [...shortcuts, ...runnable].sort(
       (a, b) => Number(b.pinned) - Number(a.pinned) || a.name.localeCompare(b.name),

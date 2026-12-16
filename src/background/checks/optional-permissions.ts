@@ -4,8 +4,8 @@
 //   that adds a warning is turned off by Chrome until the user accepts it, so any warning the old version did not have
 //   fails the check. Run it before every release.
 // - `without-permissions`: run in the build with the product's lists (`pnpm autorun --product-permissions`), where
-//   nothing grants the optional permissions, since a grant needs a click. The agent's tabs are still grouped and the
-//   group is found again; a notification is skipped without an error; the Save file card shows in Auto mode, and Save,
+//   nothing grants the optional permissions, since a grant needs a click. A tab the agent opens is in scope and never
+//   grouped; a notification is skipped without an error; the Save file card shows in Auto mode, and Save,
 //   clicked without a user's gesture, is refused by Chrome and leaves the card open; a saved file shows no Open and no
 //   Show in folder; Settings → Permissions and the welcome page's last step offer Allow.
 import { notifyFinished, notifyNeeds } from '@src/extension/notify';
@@ -85,10 +85,10 @@ defineCheck({
   name: 'without-permissions',
   title: 'Features without the optional permissions',
   description:
-    'Tab group without tabGroups, no notification, the Save card in Auto mode refused without a click, no Open on a saved file.',
+    'No tab group, no notification, the Save card in Auto mode refused without a click, no Open on a saved file.',
   async run() {
     const held = await chrome.permissions.contains({ permissions: ['downloads'] });
-    if (held || chrome.tabGroups || chrome.notifications) {
+    if (held || chrome.notifications) {
       throw new Error('the optional permissions are granted: run this check with pnpm autorun --product-permissions');
     }
     const errors: string[] = [];
@@ -110,7 +110,7 @@ defineCheck({
     const report: Record<string, unknown> = {};
     let settings: chrome.tabs.Tab | undefined;
     try {
-      // Tab groups: the agent's tab joins the start tab's group, and a second tab finds the same group again.
+      // No tab groups: the agent opens a tab, and it is in scope like any other, never grouped.
       const open = (path: string, summary: string) => [
         { toolCalls: [{ name: 'tabs', input: { action: 'open', url: `${FIXTURE_ORIGIN}/${path}` } }] },
         { toolCalls: [{ name: 'done', input: { outcome: 'success', summary } }] },
@@ -118,18 +118,12 @@ defineCheck({
       await scriptReplies(open('c-effects.html', 'Opened the effects page.'));
       await panel(id, 'type-send', { text: 'Open the effects page' });
       await waitForText(id, 'Opened the effects page.');
-      const groupId = (await chrome.tabs.get(id)).groupId;
-      const first = await chrome.tabs.query({ groupId });
-      report.grouped = groupId !== -1 && first.some(t => t.url?.includes('c-effects'));
-      await scriptReplies(open('c-states.html', 'Opened the states page.'));
-      await panel(id, 'type-send', { text: 'Open the states page' });
-      await waitForText(id, 'Opened the states page.');
-      const again = await until(
-        () => chrome.tabs.query({ groupId }),
-        tabs => tabs.some(t => t.url?.includes('c-states')),
-        'the second agent tab joins the same group',
+      const opened = await until(
+        async () => (await chrome.tabs.query({})).find(t => t.url?.includes('c-effects')),
+        t => t !== undefined,
+        'the agent opened the effects page',
       );
-      report.groupFoundAgain = again.length === 3;
+      report.opened = opened?.groupId === -1;
 
       // Notifications: nothing is shown and nothing throws.
       const conversationId = await conversationOf(id);
@@ -233,7 +227,7 @@ defineCheck({
       await sleep(600);
       report.welcomeImage = await chrome.tabs.captureVisibleTab(settings.windowId, { format: 'png' });
       // Only errors from the optional APIs count; the layer's own (a debugger detached as a tab closes) are listed.
-      const missing = errors.filter(e => /tabGroups|notifications|downloads|permission/i.test(e));
+      const missing = errors.filter(e => /notifications|downloads|permission/i.test(e));
       report.errors = missing;
       report.otherErrors = errors.filter(e => !missing.includes(e));
       const failed = Object.entries(report).filter(([, v]) => v === false);

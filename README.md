@@ -36,7 +36,7 @@ Nexora is an open-source AI agent that works in your own browser. Tell it a task
 ## 📊 Key Features
 
 - **Chat in the side panel**: say what you need in plain words. The agent reads pages, clicks, types and moves between tabs to get it done.
-- **Several tasks at once**: each task works in its own tab group, so you can run a few side by side and keep browsing.
+- **Every tab, one chat**: the agent can work in any open tab, in any window, with no tab groups. One shared side panel and one conversation control them all; a toggle lets the browser follow the agent from tab to tab.
 - **You choose when it asks**: pick Ask or Auto mode, and set rules for each site (see below).
 - **Your choice of model**: cloud or local. Pick the model, and how hard it thinks, for each chat.
 - **Images and files**: attach images, text files or a screenshot of the current tab. The agent can also upload your files to a page.

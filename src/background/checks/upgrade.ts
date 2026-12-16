@@ -72,7 +72,7 @@ defineCheck({
       await waitForLoad(view.id!);
       // The Allow line shows while any of the optional permissions is missing.
       const allAllowed = await chrome.permissions.contains({
-        permissions: ['tabGroups', 'notifications', 'downloads', 'downloads.open'],
+        permissions: ['notifications', 'downloads', 'downloads.open'],
       });
       // The line comes once the panel has read the permissions, so it is waited for too.
       const card = await until(

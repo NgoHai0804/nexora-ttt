@@ -43,8 +43,9 @@ import type {
 } from '@src/store/types';
 import { EMPTY_GUARDS, UNFINISHED, ZERO_USAGE, addUsage } from '@src/store/types';
 import type { AttachmentRef, PanelCommand, PanelEventBody } from '@src/ui/protocol';
-import { borderCue, createAgentSession, layerPort } from './agent-session';
-import { TabScope } from './bindings';
+import { createAgentSession, layerPort } from './agent-session';
+import { ControlScope } from './bindings';
+import { openPanel } from './panel';
 import { injectBorder, injectCursor, injectFlash, PageBorder, listenForBorder } from './border';
 import { cropToBase64, injectRegion } from './region';
 import type { Region } from './region';
@@ -92,7 +93,7 @@ export class RunManager {
   /** The mode of a conversation with a run, read by the page header each turn (the user may change it). */
   #modes = new Map<string, Conversation['mode']>();
   #records = new Map<string, RunRecord>();
-  readonly scope: TabScope;
+  readonly scope: ControlScope;
   /** The glow on the pages a working run acts on. */
   readonly border: PageBorder;
   /** Messages typed while the agent works: one queue per conversation, in the worker. */
@@ -106,9 +107,11 @@ export class RunManager {
    * until a panel has them, so a second restart before that does not lose them.
    */
   #returned = new Map<string, QueuedMessage[]>();
+  /** The tab auto-switch last followed, so it acts only when the agent moves to another tab. */
+  #lastFollow: number | null = null;
 
   constructor() {
-    this.scope = new TabScope({
+    this.scope = new ControlScope({
       blocked: () => this.permissions.blockedSites(),
       changed: (conversationId, added, removed) => void this.#scopeChanged(conversationId, added, removed),
     });
@@ -167,7 +170,34 @@ export class RunManager {
 
   /** A panel of the conversation is open and the user is on one of its tabs. */
   async #inView(conversationId: string): Promise<boolean> {
-    return this.journal.hasSubscribers(conversationId) && (await this.scope.watching(conversationId));
+    return this.journal.hasSubscribers(conversationId) && (await this.scope.watching());
+  }
+
+  /** The auto-switch setting: while on, the browser follows the tab the agent is acting on. */
+  async #autoSwitch(): Promise<boolean> {
+    return ((await settingsStorage.get()) ?? DEFAULT_SETTINGS).autoSwitch;
+  }
+
+  /**
+   * Auto-switch: when on, the browser follows the tab the agent is acting on — the tab and its window come to the front,
+   * and the panel is asked to open there. Opening outside a user gesture may be refused by Chrome; that is not an error,
+   * and the focus still happens.
+   */
+  async #follow(tabId: number): Promise<void> {
+    if (tabId === this.#lastFollow) return;
+    this.#lastFollow = tabId;
+    const conversationId = await this.scope.liveId();
+    if (conversationId) this.emit(conversationId, { type: 'acting', tabId });
+    if (!(await this.#autoSwitch())) return;
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab) return;
+    await chrome.tabs.update(tabId, { active: true }).catch(() => undefined);
+    await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
+    try {
+      openPanel(tabId);
+    } catch {
+      // Chrome refuses to open the panel outside a user gesture; the tab is still focused.
+    }
   }
 
   #queueWrites: Promise<void> = Promise.resolve();
@@ -277,17 +307,22 @@ export class RunManager {
     const session = createAgentSession(controller, {
       decideWrite: question => this.permissions.decide(this.#modes.get(conversationId) ?? 'ask', question),
       urlPolicy: { allow: [], deny: [], blocked: this.permissions.blockedSites() },
-      // The watching rule: a tab becomes visible only while the user is on the conversation's tabs.
-      reveal: () => this.scope.watching(conversationId),
-      // The agent's cursor is drawn where the layer is about to press, at the press itself.
-      beforePress: borderCue(this.border),
+      // The watching rule: a tab becomes visible while the user is on an in-scope tab, or when auto-switch is on (the
+      // user asked the browser to follow the agent).
+      reveal: async () => (await this.#autoSwitch()) || (await this.scope.watching()),
+      // The agent's cursor is drawn where the layer is about to press, at the press itself; auto-switch follows it.
+      beforePress: ({ tabId, x, y }) => {
+        void this.border.cursor(tabId, { x, y, click: true });
+        void this.#follow(tabId);
+      },
       onTabJoined: (tabId, how) => {
         if (how === 'shared') return;
         void (async () => {
-          const watching = await this.scope.watching(conversationId);
+          const watching = await this.scope.watching();
           await this.scope.add(conversationId, tabId, 'agent');
-          // Chrome brings a page-opened tab forward; out of view, the user's tab goes back on top.
-          if (how === 'page-opened' && !watching) await this.scope.restoreView(tabId);
+          // A tab the layer opens or selects is followed when auto-switch is on; otherwise, out of view, the user's tab
+          // goes back on top.
+          if (how === 'page-opened' && !watching && !(await this.#autoSwitch())) await this.scope.restoreView(tabId);
         })();
       },
     });
@@ -542,17 +577,16 @@ export class RunManager {
       case 'retry':
         return this.#rebranch(connection, command.conversationId, 'retry');
       case 'new-chat': {
-        // The panel asks first when its own conversation works; a panel that shows another one, opened from Recent
-        // tasks, cannot know, so the worker refuses while the tab's conversation works in it.
-        const owner = await this.scope.conversationOf(command.tabId);
-        if (owner && owner !== connection.conversationId && this.#runs.has(owner)) {
+        // There is one conversation: New chat leaves the current one in history and starts fresh. The panel asks first
+        // while it is working; here the worker refuses if a run is still going.
+        if (this.#runs.size) {
           this.journal.direct(connection.conversationId, connection.sink, {
             type: 'error',
             message: 'scope.ownerRunning',
           });
           return;
         }
-        await this.scope.detach(command.tabId);
+        await this.scope.reset();
         return this.#subscribe(connection, command.tabId, null);
       }
       case 'set-mode':
@@ -576,39 +610,18 @@ export class RunManager {
       case 'delete':
         await this.#delete(command.conversationId, !!command.closeAgentTabs);
         return this.#history(connection);
-      case 'share-tab':
-        await this.#shareTab(connection, command.conversationId, command.tabId, 'user');
-        return;
-      case 'unshare-tab': {
-        // The panel's own tab leaves the group and becomes a fresh chat on that tab; any other tab just leaves, and the
-        // conversation (its group and its other tabs) carries on.
-        const keepPanel = connection.tabId === command.tabId;
-        await this.scope.remove(command.conversationId, command.tabId, { keepPanel });
-        if (keepPanel) await this.#subscribe(connection, command.tabId, null);
-        return;
-      }
+      case 'exclude-tab':
+        return this.scope.remove(command.conversationId, command.tabId);
+      case 'include-tab':
+        return this.scope.include(command.tabId);
       case 'open': {
-        // A conversation with tabs of its own is shown there: the panel brings its first tab to the front, and a panel
-        // on that tab that shows another conversation goes back to it. This panel stays as it is.
-        const own = await this.scope.tabsOf(command.conversationId);
-        if (own.length && !own.includes(command.tabId)) {
-          for (const other of [...this.connections]) {
-            if (other.tabId === own[0] && other.conversationId !== command.conversationId)
-              await this.#subscribe(other, own[0], command.conversationId);
-          }
-          return;
+        // A past conversation is shown in this panel (view-only until the user acts); a panel already on it goes back to
+        // it. This panel stays as it is.
+        const live = await this.scope.liveId();
+        if (command.conversationId === live) {
+          return this.#subscribe(connection, command.tabId, command.conversationId);
         }
-        // Otherwise Recent tasks shows the conversation in this panel and leaves the tab, its group and its panel as
-        // they are. The panel keeps Recent tasks closed while the tab's own conversation works; this is the worker's
-        // side of that rule.
-        const owner = await this.scope.conversationOf(command.tabId);
-        if (owner && owner !== command.conversationId && this.#runs.has(owner)) {
-          this.journal.direct(connection.conversationId, connection.sink, {
-            type: 'error',
-            message: 'scope.ownerRunning',
-          });
-          return;
-        }
+        // Otherwise Recent tasks shows the past conversation in this panel until the user takes it up by acting.
         return this.#subscribe(connection, command.tabId, command.conversationId);
       }
       default:
@@ -620,28 +633,11 @@ export class RunManager {
   }
 
   /**
-   * A conversation opened from Recent tasks is only shown until the user takes it up in this panel: then the tab moves
-   * to it from the conversation it belonged to, keeping its panel, and the run has this tab. The tab stays where it is
-   * while that conversation works in it, or when it is on a blocked site. Returns whether the command may go on.
+   * A conversation opened from Recent tasks is only shown until the user takes it up by acting in its panel: then it
+   * becomes the one live conversation. Returns whether the command may go on.
    */
-  async #takeUp(connection: PanelConnection, conversationId: string): Promise<boolean> {
-    const tabId = connection.tabId;
-    if (tabId === null || connection.conversationId !== conversationId) return true;
-    const owner = await this.scope.conversationOf(tabId);
-    if (owner === conversationId) return true;
-    if (owner && this.#runs.has(owner)) {
-      this.journal.direct(conversationId, connection.sink, { type: 'error', message: 'scope.ownerRunning' });
-      return false;
-    }
-    const result = await this.scope.add(conversationId, tabId, 'start', { move: true });
-    if (!result.ok) {
-      // A tab on a blocked site stays out, and the run does not start without it.
-      this.journal.direct(conversationId, connection.sink, {
-        type: 'error',
-        message: result.reason === 'blocked' ? 'scope.blocked' : 'scope.gone',
-      });
-      return false;
-    }
+  async #takeUp(_connection: PanelConnection, conversationId: string): Promise<boolean> {
+    await this.scope.makeLive(conversationId);
     return true;
   }
 
@@ -721,9 +717,11 @@ export class RunManager {
       agentTabs: 0,
       tabs: [] as number[],
     }));
+    const live = await this.scope.liveId();
     for (const item of items) {
-      item.agentTabs = await this.scope.agentTabCount(item.id);
-      item.tabs = await this.scope.tabsOf(item.id);
+      const isLive = item.id === live;
+      item.agentTabs = isLive ? await this.scope.agentTabCount(item.id) : 0;
+      item.tabs = isLive ? await this.scope.tabsOf(item.id) : [];
     }
     this.journal.direct(connection.conversationId, connection.sink, { type: 'history', items });
   }
@@ -1228,23 +1226,7 @@ export class RunManager {
     tabId: number,
     origin: 'user',
   ): Promise<boolean> {
-    let result = await this.scope.add(conversationId, tabId, origin);
-    if (!result.ok && result.reason === 'owned') {
-      const tab = await chrome.tabs.get(tabId).catch(() => null);
-      const answer = await this.broker.open<string>(
-        conversationId,
-        'confirm',
-        { question: 'move-tab', title: tab?.title ?? '' },
-        new AbortController().signal,
-        { tabId },
-      );
-      if (answer !== 'yes') return false;
-      if (result.owner && this.#runs.has(result.owner)) {
-        this.journal.direct(conversationId, connection.sink, { type: 'error', message: 'scope.ownerRunning' });
-        return false;
-      }
-      result = await this.scope.add(conversationId, tabId, origin, { move: true });
-    }
+    const result = await this.scope.add(conversationId, tabId, origin);
     if (!result.ok) {
       this.journal.direct(conversationId, connection.sink, {
         type: 'error',
@@ -1261,6 +1243,7 @@ export class RunManager {
     await putRun(record);
     const conversation = await updateConversation(record.conversationId, { status });
     this.emit(record.conversationId, { type: 'run_status', status, reason, startedAt: record.startedAt });
+    if (status !== 'running') this.emit(record.conversationId, { type: 'acting', tabId: null });
     await this.scope.status(record.conversationId, status, conversation?.title ?? '');
     void this.border.status(record.conversationId, status).catch(() => undefined);
   }
@@ -1336,7 +1319,7 @@ export class RunManager {
           }),
           tools,
           mode: () => this.#modes.get(conversationId) ?? conversation.mode,
-          layer: layerPort(session, this.border),
+          layer: layerPort(session, this.border, tabId => void this.#follow(tabId)),
           host: this.#host(conversationId, session),
           signal: controller.signal,
           emit: event => this.emit(conversationId, event),

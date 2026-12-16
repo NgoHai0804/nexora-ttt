@@ -35,6 +35,7 @@ import './appearance';
 import './languages';
 import './keyboard-a11y';
 import './panel-move-tab';
+import './all-windows';
 import './model-config';
 import './model-picker';
 import './llm-live';

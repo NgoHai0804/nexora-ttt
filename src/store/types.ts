@@ -168,7 +168,7 @@ export interface Conversation {
   /** The current leaf of the active branch. */
   leafId: string | null;
   mode: PermissionMode;
-  /** The tabs of its group at the last run. */
+  /** The tabs in scope at the last run. */
   tabs: number[];
   /** The last run's status, for History's badge. */
   status: RunStatus;

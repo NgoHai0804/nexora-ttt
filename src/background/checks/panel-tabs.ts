@@ -1,5 +1,5 @@
-// Tabs of a conversation, end to end: its group, a tab the agent opens (in the background while the user is elsewhere),
-// a tab shared with @, a tab dragged out, and deleting the conversation.
+// Every open tab is controlled, with no tab groups: a tab the agent opens is in scope at once and never grouped, the
+// pages list shows it, and deleting the conversation closes the tabs the agent opened.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -16,8 +16,8 @@ async function until<T>(read: () => Promise<T>, ok: (v: T) => boolean, what: str
 
 defineCheck({
   name: 'panel-tabs',
-  title: 'Tabs of a conversation',
-  description: 'Group, agent-opened tab in the background, @ sharing, drag out, delete with the agent’s tabs.',
+  title: 'Pages the agent controls',
+  description: 'Every open tab is in scope with no tab group; an agent-opened tab shows in the list; delete closes it.',
   async run() {
     await seedFixtureModel();
     await scriptReplies([
@@ -39,65 +39,24 @@ defineCheck({
     try {
       await panel(id, 'type-send', { text: 'Open the effects page' });
       await waitForText(id, 'Opened the effects page.');
-      const startTab = await chrome.tabs.get(id);
-      if (startTab.groupId === -1) throw new Error('the start tab is not in a group');
-      const group = await chrome.tabGroups.get(startTab.groupId);
-      const inGroup = await chrome.tabs.query({ groupId: startTab.groupId });
-      const agentTab = inGroup.find(t => t.url?.includes('c-effects'));
-      report.group = group.title;
-      report.groupTabs = inGroup.length;
-      if (!agentTab) throw new Error('the agent’s tab is not in the group');
-      // The pages frame folds away once it holds more than one page: open it to read the rows.
+      const agentTab = await until(
+        async () => (await chrome.tabs.query({})).find(t => t.url?.includes('c-effects')),
+        t => t !== undefined,
+        'the agent opened the effects page',
+      );
+      // No tab groups: nothing the extension controls is grouped.
+      report.ungrouped = (await chrome.tabs.query({})).every(t => t.groupId === -1);
+      if (!report.ungrouped) throw new Error('a tab was grouped');
+      // The pages list shows the agent's page (the frame folds once it holds more than one page).
       await panel(id, 'click', { label: 'Pages in this chat' });
       await sleep(300);
-      // The row follows the page as it loads: its title, not the blank page the tab was opened on.
-      report.agentChip = await until(
+      report.agentPage = await until(
         async () => (await panel(id, 'read')).body.split('\n').find(l => l.startsWith('Effects')),
         line => line !== undefined,
-        'the agent’s chip shows its page title',
-      );
-      // At a side panel's width, each row stays one line tall: only the title is cut.
-      const layout = (): Promise<{ innerWidth: number; tabChips: Array<{ text: string; height: number }> }> =>
-        chrome.runtime.sendMessage({ nbTest: 'panel', tabId: id, op: 'layout' });
-      const { innerWidth } = await layout();
-      await chrome.tabs.setZoom(view.id!, Math.max(1, innerWidth / 220));
-      await sleep(400);
-      const narrow = await layout();
-      await chrome.tabs.setZoom(view.id!, 0);
-      const chipHeights = narrow.tabChips.map(c => Math.round(c.height));
-      report.narrowWidth = narrow.innerWidth;
-      report.chipHeights = chipHeights;
-      if (chipHeights.some(h => h > 30)) throw new Error(`a tab chip wraps at ${narrow.innerWidth} px: ${chipHeights}`);
-      // Nobody was watching the conversation's tabs: the visible tab is still the user's.
-      const [visible] = await chrome.tabs.query({ active: true, windowId: view.windowId });
-      report.visibleAfterOpen = visible.id === view.id ? 'user' : visible.url;
-      if (visible.id !== view.id) throw new Error('the agent’s tab came to the front');
-
-      // Share a tab with @.
-      await panel(id, 'fill', { label: 'Ask anything, or type @ to add a page…', text: '@Fixt' });
-      await sleep(400);
-      await panel(id, 'click', { label: 'Fixtures' });
-      await until(
-        async () => (await chrome.tabs.get(other.id!)).groupId,
-        g => g === startTab.groupId,
-        'shared with @',
-      );
-      const chips = await until(
-        async () => (await panel(id, 'read')).body,
-        b => b.includes('Fixtures'),
-        'chip',
-      );
-      report.chips = chips.split('\n').filter(l => /Fixtures|Effects/.test(l));
-
-      // Dragged out of the group: unshared, and the row goes.
-      await chrome.tabs.ungroup(other.id!);
-      await until(
-        async () => (await panel(id, 'read')).body,
-        b => !b.split('\n').some(l => l.includes('Fixtures')),
-        'row gone after drag out',
+        'the agent’s page shows in the list',
       );
 
-      // Delete the conversation in Recent tasks and close the agent's tabs.
+      // Delete the conversation and close the tabs the agent opened.
       await panel(id, 'click', { label: 'History' });
       await sleep(400);
       await panel(id, 'click', { label: 'Delete' });
@@ -106,11 +65,11 @@ defineCheck({
       report.deleteQuestion = ask.split('\n').find(l => l.startsWith('Also close'));
       await panel(id, 'click', { label: 'Close them' });
       await until(
-        async () => (await chrome.tabs.get(agentTab.id!).catch(() => null)) === null,
+        async () => (await chrome.tabs.get(agentTab!.id!).catch(() => null)) === null,
         v => v,
         'agent tab closed',
       );
-      report.startUngrouped = (await chrome.tabs.get(id)).groupId === -1;
+      report.agentTabClosed = true;
       return report;
     } finally {
       for (const t of [view.id, start.id, other.id]) await chrome.tabs.remove(t!).catch(() => undefined);

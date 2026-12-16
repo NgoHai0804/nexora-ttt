@@ -71,7 +71,8 @@ export type PanelCommand =
   | { type: 'delete'; conversationId: string; closeAgentTabs?: boolean }
   /** Export as Markdown: answered with an `export` event to this panel. */
   | { type: 'export'; conversationId: string }
-  | { type: 'share-tab' | 'unshare-tab'; conversationId: string; tabId: number }
+  /** The user opts a tab in or out of the agent's control; it stays open either way. */
+  | { type: 'exclude-tab' | 'include-tab'; conversationId: string; tabId: number }
   /** "Screenshot of this tab": taken through the layer, answered with an `attached` event. */
   | { type: 'screenshot-tab'; tabId: number; conversationId: string | null }
   /** Voice input was used, for the usage counts. */
@@ -168,8 +169,12 @@ export interface ScopeTab {
   title: string;
   url: string;
   favIconUrl?: string;
-  /** The agent opened it, or the user shared it. */
+  /** The agent opened it, or the user did. */
   origin: 'agent' | 'user' | 'start';
+  /** Left out of the agent's control: the user opted out, or its site is blocked. */
+  excluded?: boolean;
+  /** Why it is out, when it is. */
+  excludedReason?: 'user' | 'blocked';
 }
 
 export type AgentEvent =
@@ -218,6 +223,8 @@ export type PanelEventBody =
   | { type: 'usage'; turn: Usage; total: Usage }
   | { type: 'history'; items: ConversationSummary[] }
   | { type: 'tabs'; tabs: ScopeTab[] }
+  /** The tab the agent is acting on now, for the panel's highlight; null when no run is acting. */
+  | { type: 'acting'; tabId: number | null }
   /** Text the user selected with "Ask Nanobrowser about this": a quote chip in the composer. */
   | { type: 'selection'; text: string; url: string; title: string }
   /** A file the worker made for the composer (a screenshot of the tab), with a thumbnail. */

@@ -121,10 +121,20 @@ async function tabsCue(
  * travels the agent's cursor to its target before the layer acts, and the cursor follows an action whose target the
  * press cue did not cover (a field focused for typing).
  */
-export function layerPort(session: Session, border?: Pick<PageBorder, 'around' | 'cursor' | 'flash'>): LayerPort {
+export function layerPort(
+  session: Session,
+  border?: Pick<PageBorder, 'around' | 'cursor' | 'flash'> & Partial<Pick<PageBorder, 'acting'>>,
+  onAct?: (tabId: number) => void,
+): LayerPort {
   return {
     call: async (tool, args, signal) => {
       const run = () => session.call(tool, args, { signal });
+      // The tab this call works on: the border moves to it and, when auto-switch is on, so does the view.
+      const actingTab = screenshotTab(session, args) ?? session.activeTabId;
+      if (actingTab !== null) {
+        void border?.acting?.(actingTab).catch(() => undefined);
+        onAct?.(actingTab);
+      }
       if (tool === 'screenshot' && border) {
         const tabId = screenshotTab(session, args);
         if (tabId !== null && !dialogOpen(session, tabId)) {

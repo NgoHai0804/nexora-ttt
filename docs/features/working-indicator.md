@@ -2,12 +2,12 @@
 
 _Trang này sở hữu: chỉ báo trên trang và công tắc bật/tắt nó._
 
-Khi agent làm việc trong một tab, một **viền sáng** hiện trên những trang nó đang thao tác, để bạn luôn biết agent đang ở đâu.
+Khi agent làm việc trong một tab, một **viền sáng** hiện trên **chính trang agent đang thao tác**, để bạn luôn biết agent đang ở đâu.
 
 ## Hành vi người dùng thấy
 
-- Mở bảng điều khiển và giao việc: viền sáng hiện trên trang mà agent đang làm việc.
-- Viền sáng đi theo agent khi nó chuyển sang trang khác trong cùng công việc.
+- Mở bảng điều khiển và giao việc: viền sáng hiện trên trang agent đang thao tác, **chỉ ở tab đó** (không hiện trên mọi tab trong phạm vi).
+- Viền sáng đi theo agent khi nó chuyển sang tab khác; trong bảng điều khiển, dòng của tab đang thao tác được đánh dấu, và công tắc **tự động chuyển** có thể đưa trình duyệt tới tab đó.
 - Trong **Cài đặt** có công tắc bật/tắt viền sáng này.
 
 ## Giới hạn

@@ -49,6 +49,7 @@ const STARTERS = [
  * called before any await; the conversation's panel is already enabled on its tabs.
  */
 function showTab(tabId: number): void {
+  void chrome.sidePanel.setOptions({ path: 'sidepanel.html', enabled: true });
   chrome.sidePanel.open({ tabId }).catch(() => undefined);
   void chrome.tabs
     .update(tabId, { active: true })
@@ -91,10 +92,6 @@ export function App() {
   const [autoNotice, setAutoNotice] = useState(false);
   /** A message held back because it looks like a card number. */
   const [held, setHeld] = useState<string | null>(null);
-  /** Tabs picked with @ before the conversation exists; shared with the first message. */
-  const [pendingTabs, setPendingTabs] = useState<
-    Array<{ tabId: number; title: string; url?: string; favIconUrl?: string }>
-  >([]);
   const [confirmNewChat, setConfirmNewChat] = useState(false);
   /** Text to put back into the composer: queued messages returned on Stop, or one taken back to edit. */
   const [draft, setDraft] = useState('');
@@ -173,30 +170,9 @@ export function App() {
 
   useEffect(() => {
     let created: PanelClient | null = null;
-    let ownTabId: number | null = null;
-    const onUpdated = (id: number, _info: unknown, tab: chrome.tabs.Tab) => {
-      if (id !== ownTabId) return;
-      setPendingTabs(tabs =>
-        tabs.map(t =>
-          t.tabId === id
-            ? {
-                ...t,
-                title: tab.title ?? t.title,
-                url: tab.url ?? t.url,
-                favIconUrl: tab.favIconUrl,
-              }
-            : t,
-        ),
-      );
-    };
-    chrome.tabs.onUpdated.addListener(onUpdated);
     panelTabId()
-      .then(async tabId => {
-        ownTabId = tabId;
+      .then(tabId => {
         installTestHook(tabId);
-        // The page the panel stands for is in the list by default, before any conversation exists.
-        const tab = await chrome.tabs.get(tabId).catch(() => null);
-        if (tab) setPendingTabs([{ tabId, title: tab.title ?? '', url: tab.url ?? '', favIconUrl: tab.favIconUrl }]);
         created = new PanelClient(tabId);
         created.onEvent(event => {
           // An export arrives as Markdown for this panel, and is saved as a file.
@@ -208,7 +184,6 @@ export function App() {
       })
       .catch(error => setFailure(String(error)));
     return () => {
-      chrome.tabs.onUpdated.removeListener(onUpdated);
       created?.close();
     };
   }, []);
@@ -306,7 +281,6 @@ export function App() {
     setConfirmNewChat(false);
     setDraftMode(null);
     setDraftPair(null);
-    setPendingTabs([]);
     if (client) client.send({ type: 'new-chat', tabId: client.tabId });
   };
 
@@ -348,17 +322,13 @@ export function App() {
       conversationId: state.conversationId,
       text,
       attachments: files.map(f => f.ref),
-      context: [
-        ...pendingTabs.map(p => ({ kind: 'tab' as const, tabId: p.tabId })),
-        ...quotes.map(q => ({ kind: 'selection' as const, ...q })),
-      ],
+      context: [...quotes.map(q => ({ kind: 'selection' as const, ...q }))],
       mode: extra.mode ?? mode,
       model: chosenModel,
       reasoning,
       ...(extra.startUrl ? { startUrl: extra.startUrl } : {}),
       ...(extra.shortcut ? { shortcut: true as const } : {}),
     });
-    setPendingTabs([]);
     setQuotes([]);
     clearFiles();
   };
@@ -587,17 +557,21 @@ export function App() {
         }}
         pages={
           <ControlledPages
-            tabs={
-              state.conversationId
-                ? state.tabs
-                : pendingTabs.map(p => ({ ...p, url: p.url ?? '', origin: 'user' as const }))
-            }
+            tabs={state.tabs}
+            actingTabId={state.actingTabId}
+            autoSwitch={settings.autoSwitch}
             onOpen={showTab}
-            onUnshare={
-              state.conversationId && state.tabs.length >= 2
-                ? tabId => client?.send({ type: 'unshare-tab', conversationId: state.conversationId!, tabId })
+            onExclude={
+              state.conversationId
+                ? tabId => client?.send({ type: 'exclude-tab', conversationId: state.conversationId!, tabId })
                 : undefined
             }
+            onInclude={
+              state.conversationId
+                ? tabId => client?.send({ type: 'include-tab', conversationId: state.conversationId!, tabId })
+                : undefined
+            }
+            onAutoSwitch={on => void settingsStorage.set(s => ({ ...s, autoSwitch: on }))}
           />
         }
         quotes={quotes}
@@ -609,12 +583,6 @@ export function App() {
           client?.send({ type: 'screenshot-tab', tabId: client.tabId, conversationId: state.conversationId })
         }
         shot={shot}
-        sharedTabs={[client?.tabId ?? -1, ...state.tabs.map(x => x.tabId), ...pendingTabs.map(p => p.tabId)]}
-        onShareTab={tab => {
-          if (state.conversationId)
-            client?.send({ type: 'share-tab', conversationId: state.conversationId, tabId: tab.tabId });
-          else setPendingTabs(tabs => [...tabs, tab]);
-        }}
         onStop={() => state.conversationId && client?.send({ type: 'stop', conversationId: state.conversationId })}
         onMode={changeMode}
         reasoning={reasoning}

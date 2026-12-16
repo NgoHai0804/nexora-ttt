@@ -1,24 +1,28 @@
-// TabScope: which conversation each tab belongs to, how it came to be there, and each conversation's tab group. The
-// panel's address carries nothing: the worker keeps the map, in storage.session, since tab IDs do not outlive the
-// browser session. Grouping needs no permission; the group's title and colour need tabGroups, which is optional.
+// ControlScope: the tabs the agent controls. There are no tab groups: every http(s) tab of every window is in scope,
+// except tabs on a blocked site and tabs the user opted out of, which stay open but are left alone. The one conversation
+// and the opted-out tabs live in storage.session, since tab ids do not outlive the browser session. The panel's own page
+// is the one non-http tab the conversation is shown on.
 import { siteOf } from '@src/browser-control';
 import type { RunStatus } from '@src/store/types';
 import type { ScopeTab } from '@src/ui/protocol';
-import { PANEL_PATH } from './panel';
 
 const KEY = 'nexora.scope';
 
 interface ScopeState {
-  tabs: Record<string, { conversationId: string; origin: ScopeTab['origin'] }>;
-  groups: Record<string, { groupId: number; windowId: number }>;
+  /** The one conversation the browser is having; null before the first message. */
+  live: string | null;
+  /** Tabs the agent opened, which ending the conversation may close. */
+  agent: number[];
+  /** Tabs the user opted out of: left open, but the agent does not read or act on them. */
+  excluded: number[];
 }
 
 let cache: ScopeState | null = null;
 
 async function load(): Promise<ScopeState> {
   if (cache) return cache;
-  const stored = (await chrome.storage.session.get(KEY))[KEY] as ScopeState | undefined;
-  cache = stored ?? { tabs: {}, groups: {} };
+  const stored = (await chrome.storage.session.get(KEY))[KEY] as Partial<ScopeState> | undefined;
+  cache = { live: stored?.live ?? null, agent: stored?.agent ?? [], excluded: stored?.excluded ?? [] };
   return cache;
 }
 
@@ -26,34 +30,20 @@ async function save(): Promise<void> {
   if (cache) await chrome.storage.session.set({ [KEY]: cache });
 }
 
-// Never red: a red group reads as an error.
-const COLORS = ['blue', 'purple', 'cyan', 'green', 'orange', 'pink', 'yellow'] as const;
-
-function colorOf(conversationId: string): chrome.tabGroups.Color {
-  let h = 0;
-  for (const c of conversationId) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  // @types/chrome types the colours as an enum of these same strings.
-  return COLORS[h % COLORS.length] as unknown as chrome.tabGroups.Color;
-}
-
-const PREFIX: Partial<Record<RunStatus, string>> = { running: '● ', awaiting_user: '! ' };
-
 export interface ScopeHooks {
   /** The sites the user blocked (a tab on one is not shared). */
   blocked(): string[];
   /**
-   * The scope of a conversation changed: its panels get the new list, its session the new tabs. Called with no tabs
-   * added or removed when a tab's title, address or icon changed.
+   * The scope changed: its panels get the new list, its session the new tabs. Called with no tabs added or removed when
+   * a tab's title, address or icon changed.
    */
   changed(conversationId: string, added: number[], removed: number[]): void;
 }
 
-export class TabScope {
+export class ControlScope {
   /** The tab that was visible before the current one, per window: a page-opened tab is put back behind it (5.3). */
   #previousActive = new Map<number, number>();
   #currentActive = new Map<number, number>();
-  /** Group changes the scope makes itself, so its own listener ignores them. */
-  #grouping = new Set<number>();
 
   constructor(readonly hooks: ScopeHooks) {
     chrome.tabs.onRemoved.addListener(tabId => void this.#forget(tabId));
@@ -63,187 +53,184 @@ export class TabScope {
       this.#currentActive.set(windowId, tabId);
     });
     chrome.tabs.onUpdated.addListener((tabId, info) => {
-      if (info.groupId !== undefined) void this.#groupChanged(tabId, info.groupId);
       // The panels show each tab's title, address and icon, which change as its page loads.
       if (info.title !== undefined || info.url !== undefined || info.favIconUrl !== undefined) void this.#shown(tabId);
     });
+    // A tab opened, closed, moved or dragged between windows changes the list.
+    const refresh = () => void this.#refresh();
+    chrome.tabs.onCreated.addListener(refresh);
+    chrome.tabs.onMoved.addListener(refresh);
+    chrome.tabs.onAttached.addListener(refresh);
+    chrome.tabs.onDetached.addListener(refresh);
+    chrome.windows.onRemoved.addListener(refresh);
   }
 
-  async #shown(tabId: number): Promise<void> {
-    const conversationId = await this.conversationOf(tabId);
-    if (conversationId) this.hooks.changed(conversationId, [], []);
-  }
-
-  async conversationOf(tabId: number): Promise<string | null> {
-    return (await load()).tabs[tabId]?.conversationId ?? null;
-  }
-
-  /**
-   * The conversation a tab belongs to, adopting it into its Chrome group's conversation when it is in one but not bound
-   * yet (a tab the user grouped, a fresh panel opened on a grouped tab, or a binding lost with the worker). So a tab in
-   * a group always continues that group's conversation, and messaging there never starts a new group.
-   */
-  async resolve(tabId: number): Promise<string | null> {
-    const bound = await this.conversationOf(tabId);
-    if (bound) return bound;
-    const tab = await chrome.tabs.get(tabId).catch(() => null);
-    const groupId = tab?.groupId;
-    if (groupId === undefined || groupId < 0) return null;
-    const owner = Object.entries((await load()).groups).find(([, g]) => g.groupId === groupId)?.[0] ?? null;
-    if (!owner) return null;
-    const result = await this.add(owner, tabId, 'user');
-    return result.ok ? owner : null;
-  }
-
-  /** The conversation's tabs: the one it started in first, then the ones the user shared, then the agent's. */
-  async tabsOf(conversationId: string): Promise<number[]> {
+  /** Whether a tab is the conversation's to read and act on: http(s), not opted out, not on a blocked site. */
+  async #eligible(tab: chrome.tabs.Tab): Promise<boolean> {
+    const url = tab.url ?? tab.pendingUrl ?? '';
+    if (!/^https?:/i.test(url)) return false;
     const state = await load();
-    const rank = { start: 0, user: 1, agent: 2 };
-    return Object.entries(state.tabs)
-      .filter(([, b]) => b.conversationId === conversationId)
-      .sort(([, a], [, b]) => rank[a.origin] - rank[b.origin])
-      .map(([tab]) => Number(tab));
+    if (tab.id !== undefined && state.excluded.includes(tab.id)) return false;
+    const site = siteOf(url);
+    return !(site && this.hooks.blocked().includes(site));
   }
 
-  /** Every tab that belongs to a conversation. */
+  /** The tabs the agent controls now: every eligible http(s) tab of every window. */
+  async scopeIds(): Promise<number[]> {
+    const tabs = await chrome.tabs.query({});
+    const out: number[] = [];
+    for (const tab of tabs) if (tab.id !== undefined && (await this.#eligible(tab))) out.push(tab.id);
+    return out;
+  }
+
+  /** The one conversation, if this tab is in scope or is the panel's own page. */
+  async conversationOf(tabId: number): Promise<string | null> {
+    const state = await load();
+    if (!state.live) return null;
+    const tab = await chrome.tabs.get(tabId).catch(() => null);
+    if (!tab) return null;
+    const url = tab.url ?? tab.pendingUrl ?? '';
+    return (await this.#eligible(tab)) || url.startsWith(chrome.runtime.getURL('')) ? state.live : null;
+  }
+
+  /** The conversation a tab belongs to: the one live conversation, when the tab is in scope. */
+  async resolve(tabId: number): Promise<string | null> {
+    return this.conversationOf(tabId);
+  }
+
+  /** The one live conversation, if there is one. */
+  async liveId(): Promise<string | null> {
+    return (await load()).live;
+  }
+
+  /** The conversation's tabs: every tab in scope (there is one conversation, the same for all of them). */
+  async tabsOf(_conversationId: string): Promise<number[]> {
+    return this.scopeIds();
+  }
+
+  /** Every tab in scope: the same set for the one conversation, asked without naming it. */
   async scopedTabs(): Promise<number[]> {
-    return Object.keys((await load()).tabs).map(Number);
+    return this.scopeIds();
   }
 
   async originOf(tabId: number): Promise<ScopeTab['origin'] | null> {
-    return (await load()).tabs[tabId]?.origin ?? null;
+    const state = await load();
+    if (state.excluded.includes(tabId) || !state.live) return null;
+    return state.agent.includes(tabId) ? 'agent' : 'user';
   }
 
-  /** The conversation's tabs as its panels show them. */
-  async scopeTabs(conversationId: string): Promise<ScopeTab[]> {
+  /** The pages the panel lists: every http(s) tab, with the ones left out marked and why. */
+  async scopeTabs(_conversationId: string): Promise<ScopeTab[]> {
     const state = await load();
+    const blocked = this.hooks.blocked();
     const out: ScopeTab[] = [];
-    for (const [id, b] of Object.entries(state.tabs)) {
-      if (b.conversationId !== conversationId) continue;
-      const tab = await chrome.tabs.get(Number(id)).catch(() => null);
-      if (tab)
-        out.push({
-          tabId: tab.id!,
-          title: tab.title ?? '',
-          url: tab.url ?? '',
-          favIconUrl: tab.favIconUrl,
-          origin: b.origin,
-        });
+    for (const tab of await chrome.tabs.query({})) {
+      if (tab.id === undefined) continue;
+      const url = tab.url ?? tab.pendingUrl ?? '';
+      if (!/^https?:/i.test(url)) continue;
+      const site = siteOf(url);
+      const isBlocked = !!site && blocked.includes(site);
+      const optedOut = state.excluded.includes(tab.id);
+      const origin: ScopeTab['origin'] = state.agent.includes(tab.id) ? 'agent' : 'user';
+      out.push({
+        tabId: tab.id,
+        title: tab.title ?? '',
+        url,
+        favIconUrl: tab.favIconUrl,
+        origin,
+        excluded: isBlocked || optedOut,
+        excludedReason: isBlocked ? 'blocked' : optedOut ? 'user' : undefined,
+      });
     }
     return out;
   }
 
   /**
-   * Shares a tab with a conversation, as one operation: the tab joins the conversation's group, the conversation's
-   * panel is enabled on it, and it is bound. A tab on a blocked site stays out; a tab another conversation owns is
-   * refused unless `move` says the user agreed.
+   * Shares a tab with a conversation. With one conversation this mainly clears an opt-out and records the agent's own
+   * tabs. A tab on a blocked site stays out.
    */
   async add(
     conversationId: string,
     tabId: number,
     origin: ScopeTab['origin'],
-    options: { move?: boolean } = {},
+    _options: { move?: boolean } = {},
   ): Promise<{ ok: true } | { ok: false; reason: 'blocked' | 'owned' | 'gone'; owner?: string }> {
     const tab = await chrome.tabs.get(tabId).catch(() => null);
     if (!tab) return { ok: false, reason: 'gone' };
     const site = siteOf(tab.url ?? tab.pendingUrl ?? '');
     if (site && this.hooks.blocked().includes(site)) return { ok: false, reason: 'blocked' };
     const state = await load();
-    const current = state.tabs[tabId];
-    if (current && current.conversationId !== conversationId) {
-      if (!options.move) return { ok: false, reason: 'owned', owner: current.conversationId };
-      // The panel stays: disabling it would close the panel the user is looking at (a conversation from Recent tasks
-      // taken up in this tab), and enabling it again does not reopen it.
-      await this.remove(current.conversationId, tabId, { ungroup: false, keepPanel: true });
-    }
-    if (current?.conversationId === conversationId) return { ok: true };
-    state.tabs[tabId] = { conversationId, origin };
+    state.live = conversationId;
+    state.excluded = state.excluded.filter(id => id !== tabId);
+    if (origin === 'agent' && !state.agent.includes(tabId)) state.agent.push(tabId);
     await save();
-    await this.#group(conversationId, tab);
-    // The panel follows the group: the conversation's panel is enabled on every tab in it.
-    await chrome.sidePanel.setOptions({ tabId, path: PANEL_PATH, enabled: true }).catch(() => undefined);
     this.hooks.changed(conversationId, [tabId], []);
     return { ok: true };
   }
 
-  /** Unshares a tab: it leaves the group, its panel is disabled, and it stays open. */
-  async remove(
-    conversationId: string,
-    tabId: number,
-    options: { ungroup?: boolean; keepPanel?: boolean } = {},
-  ): Promise<void> {
+  /** The user opted a tab out: it stays open, but the agent leaves it alone. */
+  async remove(_conversationId: string, tabId: number): Promise<void> {
     const state = await load();
-    if (state.tabs[tabId]?.conversationId !== conversationId) return;
-    delete state.tabs[tabId];
+    if (!state.excluded.includes(tabId)) state.excluded.push(tabId);
     await save();
-    if (options.ungroup !== false) {
-      this.#grouping.add(tabId);
-      await chrome.tabs.ungroup(tabId).catch(() => undefined);
-      this.#grouping.delete(tabId);
-    }
-    // The group needs two tabs: with one left, it is cancelled and the last tab is ungrouped.
-    const remaining = await this.tabsOf(conversationId);
-    if (remaining.length <= 1 && state.groups[conversationId]) {
-      for (const id of remaining) {
-        this.#grouping.add(id);
-        await chrome.tabs.ungroup(id).catch(() => undefined);
-        this.#grouping.delete(id);
-      }
-      delete state.groups[conversationId];
-      await save();
-    }
-    if (!options.keepPanel) await chrome.sidePanel.setOptions({ tabId, enabled: false }).catch(() => undefined);
-    await chrome.action.setBadgeText({ tabId, text: '' }).catch(() => undefined);
-    this.hooks.changed(conversationId, [], [tabId]);
+    if (state.live) this.hooks.changed(state.live, [], [tabId]);
   }
 
-  /** Moves a tab out of its conversation to none, keeping its panel (New chat on a tab). */
-  async detach(tabId: number): Promise<void> {
-    const owner = await this.conversationOf(tabId);
-    if (owner) await this.remove(owner, tabId, { keepPanel: true });
+  /** Opting a tab back in. */
+  async include(tabId: number): Promise<void> {
+    const state = await load();
+    if (!state.excluded.includes(tabId)) return;
+    state.excluded = state.excluded.filter(id => id !== tabId);
+    await save();
+    if (state.live) this.hooks.changed(state.live, [tabId], []);
+  }
+
+  /** Detaching is the old per-tab idea; with one conversation there is nothing to detach. */
+  async detach(_tabId: number): Promise<void> {}
+
+  /** Makes a conversation the one live one (a past conversation taken up by acting in its panel). */
+  async makeLive(conversationId: string): Promise<void> {
+    const state = await load();
+    if (state.live === conversationId) return;
+    state.live = conversationId;
+    await save();
+    this.hooks.changed(conversationId, [], []);
+  }
+
+  /** New chat: the current conversation is left in history, and the browser starts a fresh one. */
+  async reset(): Promise<void> {
+    const state = await load();
+    const previous = state.live;
+    state.live = null;
+    state.agent = [];
+    state.excluded = [];
+    await save();
+    if (previous) this.hooks.changed(previous, [], []);
   }
 
   /**
-   * The end of a conversation: shared tabs are ungrouped and keep their pages; the tabs the agent opened are closed
-   * when the user said so.
+   * The end of a conversation: the tabs the agent opened are closed when the user said so, and it stops being the live
+   * one.
    */
   async release(conversationId: string, closeAgentTabs: boolean): Promise<void> {
     const state = await load();
-    for (const [id, b] of Object.entries(state.tabs)) {
-      if (b.conversationId !== conversationId) continue;
-      const tabId = Number(id);
-      if (b.origin === 'agent' && closeAgentTabs) {
-        delete state.tabs[tabId];
-        await chrome.tabs.remove(tabId).catch(() => undefined);
-      } else {
-        await this.remove(conversationId, tabId, { keepPanel: b.origin === 'start' });
-      }
+    if (closeAgentTabs) {
+      for (const tabId of state.agent) await chrome.tabs.remove(tabId).catch(() => undefined);
     }
-    delete state.groups[conversationId];
+    state.agent = [];
+    if (state.live === conversationId) state.live = null;
     await save();
   }
 
   async agentTabCount(conversationId: string): Promise<number> {
     const state = await load();
-    return Object.values(state.tabs).filter(b => b.conversationId === conversationId && b.origin === 'agent').length;
+    return state.live === conversationId ? state.agent.length : 0;
   }
 
-  /** The group's title and the toolbar badge on its tabs. */
-  async status(conversationId: string, status: RunStatus, title: string): Promise<void> {
-    const state = await load();
-    const group = state.groups[conversationId];
-    const short = title.length > 24 ? `${title.slice(0, 23)}…` : title;
-    // The title and colour need the tabGroups permission, which the user may not have allowed yet (the badge needs none).
-    if (group && chrome.tabGroups) {
-      await chrome.tabGroups
-        .update(group.groupId, {
-          color: colorOf(conversationId),
-          title: `${PREFIX[status] ?? ''}Nexora · ${short || 'chat'}`,
-        })
-        .catch(() => undefined);
-    }
+  /** The toolbar badge on the conversation's tabs. There is no group title or colour any more. */
+  async status(conversationId: string, status: RunStatus, _title: string): Promise<void> {
     const text = status === 'awaiting_user' || status === 'interrupted' ? '!' : status === 'running' ? '•' : '';
-    for (const tabId of await this.tabsOf(conversationId)) {
+    for (const tabId of await this.scopeIds()) {
       await chrome.action.setBadgeText({ tabId, text }).catch(() => undefined);
       if (text) {
         await chrome.action
@@ -254,16 +241,13 @@ export class TabScope {
   }
 
   /**
-   * The watching rule: the view follows the agent only while the user is on one of the conversation's tabs. Never
-   * focuses a window.
+   * The watching rule: the view follows the agent only while the user is on an in-scope tab. Never focuses a window.
    */
-  async watching(conversationId: string): Promise<boolean> {
-    const tabs = await this.tabsOf(conversationId);
-    if (!tabs.length) return false;
-    const first = await chrome.tabs.get(tabs[0]).catch(() => null);
-    if (!first) return false;
-    const [active] = await chrome.tabs.query({ active: true, windowId: first.windowId });
-    return active?.id !== undefined && tabs.includes(active.id);
+  async watching(): Promise<boolean> {
+    const ids = await this.scopeIds();
+    if (!ids.length) return false;
+    const active = await chrome.tabs.query({ active: true });
+    return active.some(tab => tab.id !== undefined && ids.includes(tab.id));
   }
 
   /** A page opened a tab from a background tab and Chrome brought it forward: the user's tab goes back on top. */
@@ -274,82 +258,27 @@ export class TabScope {
     if (previous !== undefined) await chrome.tabs.update(previous, { active: true }).catch(() => undefined);
   }
 
-  async #group(conversationId: string, tab: chrome.tabs.Tab): Promise<void> {
+  async #shown(tabId: number): Promise<void> {
     const state = await load();
-    const members = await this.tabsOf(conversationId);
-    // A lone tab is not a group: the group appears only when a second tab joins, and goes when one is left.
-    if (members.length < 2) return;
-    const tabId = tab.id!;
-    const touched = new Set<number>([tabId]);
-    try {
-      const group = state.groups[conversationId];
-      // Whether the group still exists is asked of tabs.query, which needs no permission, since tabGroups is optional.
-      const exists = group && (await chrome.tabs.query({ groupId: group.groupId }).catch(() => [])).length > 0;
-      if (group && exists) {
-        if (tab.windowId !== group.windowId) {
-          await chrome.tabs.move(tabId, { windowId: group.windowId, index: -1 }).catch(() => undefined);
-        }
-        await chrome.tabs.group({ groupId: group.groupId, tabIds: [tabId] });
-        // A tab that was alone when the second one joined is not in the group yet: it joins now, so the group holds
-        // every one of the conversation's tabs.
-        for (const id of members) {
-          if (id === tabId) continue;
-          const other = await chrome.tabs.get(id).catch(() => null);
-          if (other && other.windowId === group.windowId && other.groupId !== group.groupId) {
-            touched.add(id);
-            await chrome.tabs.group({ groupId: group.groupId, tabIds: [id] }).catch(() => undefined);
-          }
-        }
-        return;
-      }
-      // A new group: every member in this window joins it, so the conversation's tabs form one group at once.
-      const inWindow: number[] = [];
-      for (const id of members) {
-        const member = await chrome.tabs.get(id).catch(() => null);
-        if (member && member.windowId === tab.windowId) {
-          inWindow.push(id);
-          touched.add(id);
-        }
-      }
-      const groupId = (await chrome.tabs.group({
-        tabIds: inWindow as [number, ...number[]],
-        createProperties: { windowId: tab.windowId },
-      })) as number;
-      // Without the tabGroups permission the group keeps no title and Chrome's default colour.
-      if (chrome.tabGroups) {
-        await chrome.tabGroups
-          .update(groupId, { color: colorOf(conversationId), title: 'Nexora' })
-          .catch(() => undefined);
-      }
-      state.groups[conversationId] = { groupId, windowId: tab.windowId };
-      await save();
-    } catch (error) {
-      console.warn('[scope] grouping failed', error);
-    } finally {
-      for (const id of touched) this.#grouping.delete(id);
-    }
+    if (!state.live) return;
+    if (!(await this.#eligible((await chrome.tabs.get(tabId).catch(() => null)) ?? ({ url: '' } as chrome.tabs.Tab))))
+      return;
+    this.hooks.changed(state.live, [], []);
   }
 
-  /** The user dragged a tab into a group or out of one. */
-  async #groupChanged(tabId: number, groupId: number): Promise<void> {
-    if (this.#grouping.has(tabId)) return;
+  /** A tab list change: the panels get the new list. */
+  async #refresh(): Promise<void> {
     const state = await load();
-    const owner = state.tabs[tabId]?.conversationId;
-    const joined = Object.entries(state.groups).find(([, g]) => g.groupId === groupId)?.[0];
-    if (owner && owner !== joined) await this.remove(owner, tabId, { ungroup: false, keepPanel: !!joined });
-    if (joined && owner !== joined) {
-      const result = await this.add(joined, tabId, 'user', { move: true });
-      // A tab on a blocked site is kept out of the group.
-      if (!result.ok && result.reason === 'blocked') await chrome.tabs.ungroup(tabId).catch(() => undefined);
-    }
+    if (state.live) this.hooks.changed(state.live, [], []);
   }
 
   async #forget(tabId: number): Promise<void> {
     const state = await load();
-    const binding = state.tabs[tabId];
-    if (!binding) return;
-    delete state.tabs[tabId];
-    await save();
-    this.hooks.changed(binding.conversationId, [], [tabId]);
+    const hadAgent = state.agent.includes(tabId);
+    const hadExcluded = state.excluded.includes(tabId);
+    state.agent = state.agent.filter(id => id !== tabId);
+    state.excluded = state.excluded.filter(id => id !== tabId);
+    if (hadAgent || hadExcluded) await save();
+    if (state.live) this.hooks.changed(state.live, [], [tabId]);
   }
 }

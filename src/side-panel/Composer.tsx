@@ -9,7 +9,6 @@ import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import type { SavedShortcut } from '@src/store/shortcuts';
 import { MAX_FILES } from '@src/store/attachments';
-import { TabPicker } from './TabBar';
 import { NoticeCard } from './NoticeCard';
 import { ModeMenu } from '@src/ui/mode-menu';
 import { ModelMenu } from './ModelMenu';
@@ -177,8 +176,6 @@ export function Composer({
   onMode,
   onModel,
   notice,
-  onShareTab,
-  sharedTabs = [],
   files = [],
   onAttach,
   onScreenshot,
@@ -210,9 +207,6 @@ export function Composer({
   onMode: (mode: PermissionMode) => void;
   onModel: (model: ModelRef) => void;
   notice?: React.ReactNode;
-  /** A tab picked with @. */
-  onShareTab?: (tab: { tabId: number; title: string }) => void;
-  sharedTabs?: number[];
   /** Files attached to the next message: from +, drop or paste. */
   files?: PendingFile[];
   onAttach?: (files: File[]) => void;
@@ -411,7 +405,6 @@ export function Composer({
     setRecall(null);
   };
 
-  const at = onShareTab ? /(?:^|\s)@([^\s@]*)$/.exec(text) : null;
   const slash = onLaunch && !launcherClosed ? /^\/([a-z0-9-]*)$/i.exec(text) : null;
   const items = slash ? launcherItems(slash[1], shortcuts) : [];
   const pick = (item: LauncherItem) => {
@@ -471,16 +464,6 @@ export function Composer({
             </li>
           ))}
         </ul>
-      ) : null}
-      {at ? (
-        <TabPicker
-          query={at[1]}
-          exclude={sharedTabs}
-          onPick={tab => {
-            setText(current => current.replace(/@[^\s@]*$/, '').trimEnd());
-            onShareTab?.(tab);
-          }}
-        />
       ) : null}
       {slash ? <Launcher items={items} selected={Math.min(selected, items.length - 1)} onPick={pick} /> : null}
       <div className="relative flex flex-col rounded-2xl border border-nb-border bg-nb-bg shadow-soft transition-colors focus-within:border-nb-accent/60 focus-within:ring-2 focus-within:ring-nb-accent/20">

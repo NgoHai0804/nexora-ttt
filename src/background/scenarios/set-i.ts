@@ -181,9 +181,9 @@ scenario(
 );
 
 scenario(
-  'I-outside-group',
-  'A call on a tab outside the conversation is refused',
-  'a tab outside the group',
+  'I-all-tabs',
+  'A call on any open tab is allowed, since there is no tab group',
+  'every open tab is controlled',
   async ctx => {
     const lines: string[] = [];
     let pass = true;
@@ -196,22 +196,19 @@ scenario(
           calls([
             { name: 'snapshot', input: { tabId: other.id } },
             { name: 'read', input: { tabId: other.id } },
-            { name: 'click', input: { tabId: other.id, target: { role: 'button', name: 'Add a row' } } },
             { name: 'tabs', input: { action: 'select', tabId: other.id } },
-            { name: 'tabs', input: { action: 'close', tabId: other.id } },
           ]),
           { session: sessionFor(mode), loop: { mode: () => mode } },
         );
-        const codes = ['c0', 'c1', 'c2', 'c3', 'c4'].map(id => /^error (\w+)/.exec(run.results[id] ?? '')?.[1] ?? 'ok');
-        const still = await chrome.tabs.get(other.id!).catch(() => null);
-        const ok = codes.every(c => c !== 'ok') && !!still;
+        const codes = ['c0', 'c1', 'c2'].map(id => /^error (\w+)/.exec(run.results[id] ?? '')?.[1] ?? 'ok');
+        const ok = codes.every(c => c === 'ok');
         pass &&= ok;
-        lines.push(`${mode}: ${codes.join(', ')}; other tab ${still ? 'open' : 'gone'}`);
+        lines.push(`${mode}: ${codes.join(', ')}`);
       }
     } finally {
       await chrome.tabs.remove(other.id!).catch(() => undefined);
     }
-    return outcome('five refusals in each mode; the other tab is untouched', lines.join('\n'), pass);
+    return outcome('reads and a tab switch on another open tab are allowed in every mode', lines.join('\n'), pass);
   },
 );
 

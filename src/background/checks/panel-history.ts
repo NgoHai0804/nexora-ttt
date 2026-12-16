@@ -1,7 +1,6 @@
-// History, end to end in the panel page: two conversations, Recent tasks closed while the tab's conversation works,
-// search, a row's buttons (Rename, Export as Markdown and Delete), rename, opening a past conversation (shown only: the
-// tab, its group and its panel stay), taking it up by sending, a conversation with its own tab opened there, and
-// deleting a conversation that is only shown and then the tab's own.
+// History, end to end in the panel page: two conversations, Recent tasks closed while a run works, search, a row's
+// buttons (Rename, Export as Markdown and Delete), rename, opening a past conversation (shown only), taking it up by
+// sending (it becomes the one live conversation), and deleting a conversation that is only shown and then the live one.
 import { defineCheck } from './registry';
 import { sleep } from './helpers';
 import { openPanelTab, panel, scriptReplies, seedFixtureModel, waitForText } from './panel-chat';
@@ -52,7 +51,6 @@ defineCheck({
         st => st === 'Done',
         'run done',
       );
-    const group = async () => (await chrome.tabs.get(id)).groupId;
     try {
       await panel(id, 'type-send', { text: 'First conversation about laptops' });
       await waitForText(id, 'You said: First conversation about laptops');
@@ -93,24 +91,21 @@ defineCheck({
         'renamed, search cleared',
       );
 
-      // Open it: the panel shows it, and the tab stays in the second conversation, in its group, with its panel.
-      const groupBefore = await group();
+      // Open it: the panel shows it, and the tab keeps its own panel.
       const opening = await panelsDisabled(async () => {
         await panel(id, 'click', { label: 'Laptop research' });
         const opened = await waitForText(id, 'You said: First conversation about laptops');
         if (opened.title !== 'Laptop research') throw new Error(`title after open: ${opened.title}`);
       });
       if (opening.length) throw new Error(`opening a conversation disabled side panels: ${opening}`);
-      if ((await group()) !== groupBefore) throw new Error('opening a conversation moved the tab to another group');
 
-      // Sending in it takes it up: the tab moves to its group, and the panel stays enabled.
+      // Sending in it takes it up (it becomes the one live conversation), and the panel stays enabled.
       const takingUp = await panelsDisabled(async () => {
         await panel(id, 'type-send', { text: 'More about laptops' });
         await waitForText(id, 'You said: More about laptops');
         await done();
       });
       if (takingUp.includes(id)) throw new Error('taking up a conversation disabled the side panel on its tab');
-      const groupAfter = await waitFor(group, g => g !== groupBefore && g !== -1, 'the tab joined its group');
 
       // A conversation with a tab of its own opens there, and this panel keeps what it shows. The panel on that tab
       // shows a past conversation first, and goes back to its own.
@@ -164,7 +159,6 @@ defineCheck({
       await waitFor(dialog, b => !b.includes(secondTitle), 'the second deleted');
       await panel(id, 'click', { label: 'Close' });
       await waitForText(id, 'You said: More about laptops');
-      if ((await group()) !== groupAfter) throw new Error('deleting a shown conversation moved the tab');
 
       // Delete the conversation this tab belongs to: the panel goes back to an empty chat.
       await panel(id, 'click', { label: 'History' });

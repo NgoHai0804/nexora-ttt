@@ -38,6 +38,8 @@ export interface Settings {
   analyticsStats: boolean;
   /** A glowing border on the pages a working run acts on. */
   pageBorder: boolean;
+  /** While on, the browser follows the tab the agent is acting on (focus it and open the panel there). */
+  autoSwitch: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -57,6 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   analyticsPing: true,
   analyticsStats: true,
   pageBorder: true,
+  autoSwitch: true,
 };
 
 /** Stored settings over the defaults, so a field added later has its default. */

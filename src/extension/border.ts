@@ -56,6 +56,8 @@ export class PageBorder {
   #hiding = new Map<number, Promise<void>>();
   /** The tabs whose page carries the border right now: the only ones the agent's cursor is drawn on. */
   #shown = new Set<number>();
+  /** The tab the agent is acting on now: the only one that carries the border. */
+  #acting: number | null = null;
 
   constructor(private readonly ports: BorderPorts) {}
 
@@ -68,7 +70,22 @@ export class PageBorder {
   async status(conversationId: string, status: RunStatus): Promise<void> {
     if (status === 'running') this.#running.add(conversationId);
     else this.#running.delete(conversationId);
+    // The border marks the tab the agent is acting on; when a run ends, no tab keeps it.
+    if (status !== 'running') {
+      this.#acting = null;
+      for (const tabId of [...this.#shown]) this.#send(tabId, 'off');
+      return;
+    }
     for (const tabId of await this.ports.tabsOf(conversationId)) await this.#apply(tabId);
+  }
+
+  /** The tab the agent is acting on now: the border moves to it and leaves the one before. */
+  async acting(tabId: number): Promise<void> {
+    if (this.#acting === tabId) return;
+    const previous = this.#acting;
+    this.#acting = tabId;
+    if (previous !== null) await this.#apply(previous);
+    await this.#apply(tabId);
   }
 
   /** Tabs joined or left a conversation. */
@@ -93,12 +110,14 @@ export class PageBorder {
    * injection, which is why the caller bounds its wait.
    */
   async cursor(tabId: number, move: CursorMove): Promise<void> {
+    await this.acting(tabId);
     if (!this.#shown.has(tabId)) return;
     await this.ports.cursor(tabId, move).catch(() => undefined);
   }
 
   /** A brief brand ring around a page that just had a screenshot, a scroll or a navigation. */
   async flash(tabId: number): Promise<void> {
+    await this.acting(tabId);
     if (!this.#shown.has(tabId)) return;
     await this.ports.flash(tabId).catch(() => undefined);
   }
@@ -109,6 +128,7 @@ export class PageBorder {
    * at once while the first is still fading.
    */
   async around<T>(tabId: number, capture: () => Promise<T>): Promise<T> {
+    await this.acting(tabId);
     if (!(await this.#wanted(tabId))) return capture();
     const count = this.#capturing.get(tabId) ?? 0;
     this.#capturing.set(tabId, count + 1);
@@ -137,6 +157,7 @@ export class PageBorder {
   }
 
   async #wanted(tabId: number): Promise<boolean> {
+    if (this.#acting !== tabId) return false;
     const conversationId = await this.ports.conversationOf(tabId);
     return conversationId !== null && this.#running.has(conversationId) && (await this.ports.enabled());
   }

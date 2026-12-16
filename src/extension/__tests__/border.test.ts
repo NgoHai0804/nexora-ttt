@@ -33,50 +33,61 @@ function setup(options: { enabled?: boolean; hide?: () => Promise<void> } = {}) 
 afterEach(() => vi.useRealTimers());
 
 describe('PageBorder', () => {
-  it('draws the border on every tab of a working run, and removes it when the run stops working', async () => {
+  it('draws the border only on the tab the agent is acting on', async () => {
     const { border, sent } = setup();
     await border.status('a', 'running');
+    sent.length = 0;
+    await border.acting(2);
+    expect(sent).toEqual([[2, 'on']]);
+    sent.length = 0;
+    await border.acting(1);
     expect(sent).toEqual([
+      [2, 'off'],
       [1, 'on'],
-      [2, 'on'],
     ]);
+  });
+
+  it('takes the border away when the run stops working', async () => {
+    const { border, sent } = setup();
+    await border.status('a', 'running');
+    await border.acting(1);
     sent.length = 0;
     await border.status('a', 'awaiting_user');
-    expect(sent).toEqual([
-      [1, 'off'],
-      [2, 'off'],
-    ]);
+    expect(sent).toEqual([[1, 'off']]);
   });
 
   it('draws nothing while the setting is off, and follows the setting when it changes', async () => {
     const { border, sent, setEnabled } = setup({ enabled: false });
     await border.status('a', 'running');
+    await border.acting(1);
     expect(sent.every(([, s]) => s === 'off')).toBe(true);
     sent.length = 0;
     setEnabled(true);
     await border.settingChanged();
     expect(sent).toEqual([
       [1, 'on'],
-      [2, 'on'],
+      [2, 'off'],
       [3, 'off'],
     ]);
   });
 
-  it('a tab that joins a working run gets the border; a tab that leaves loses it', async () => {
+  it('keeps the border off a tab that joins unless it is the acting one', async () => {
     const { border, sent, owner } = setup();
     await border.status('a', 'running');
+    await border.acting(2);
     sent.length = 0;
     owner[4] = 'a';
     await border.tabsChanged([4], [2]);
     expect(sent).toEqual([
-      [4, 'on'],
+      [4, 'off'],
       [2, 'off'],
     ]);
   });
 
-  it('a new document of a working tab gets the border; other tabs are left alone', async () => {
+  it('a new document of the acting tab gets the border; other tabs are left alone', async () => {
     const { border, sent } = setup();
     await border.status('a', 'running');
+    await border.acting(1);
     sent.length = 0;
     await border.committed(1, 'doc-1');
     await border.committed(3, 'doc-3');
@@ -96,6 +107,7 @@ describe('PageBorder', () => {
   it('fades the border out for a screenshot and brings it back after', async () => {
     const { border, sent } = setup();
     await border.status('a', 'running');
+    await border.acting(1);
     sent.length = 0;
     const order: string[] = [];
     const result = await border.around(1, async () => {
@@ -112,10 +124,11 @@ describe('PageBorder', () => {
     ]);
   });
 
-  it('a screenshot of a tab with no border is captured at once', async () => {
+  it('captures a tab with no border at once', async () => {
     const { border, sent } = setup();
     expect(await border.around(1, async () => 'image')).toBe('image');
-    expect(sent).toEqual([]);
+    // It is not a working run: the border is only ever turned off.
+    expect(sent.every(([, s]) => s === 'off')).toBe(true);
   });
 
   it('captures anyway when the border does not hide in time', async () => {
@@ -135,6 +148,7 @@ describe('PageBorder', () => {
     let fade!: () => void;
     const { border, sent } = setup({ hide: () => new Promise<void>(resolve => (fade = resolve)) });
     await border.status('a', 'running');
+    await border.acting(1);
     sent.length = 0;
     const captured: string[] = [];
     const first = border.around(1, async () => captured.push('first'));
@@ -155,6 +169,7 @@ describe('PageBorder', () => {
   it('a document that commits during a screenshot gets the border hidden', async () => {
     const { border, sent } = setup();
     await border.status('a', 'running');
+    await border.acting(1);
     sent.length = 0;
     await border.around(1, async () => {
       await border.committed(1, 'doc-2');
@@ -170,12 +185,12 @@ describe('the agent cursor', () => {
   it('is moved only on a tab whose page carries the border', async () => {
     const { border, moved } = setup();
     // No border has been drawn yet: nothing is moved.
-    border.cursor(1, { x: 1, y: 2 });
+    await border.cursor(1, { x: 1, y: 2 });
     await border.status('a', 'running');
-    border.cursor(1, { x: 10, y: 20, click: true });
-    border.cursor(2, { x: 30, y: 40 });
+    await border.cursor(1, { x: 10, y: 20, click: true });
+    await border.cursor(2, { x: 30, y: 40 });
     // Tab 3 belongs to another conversation, whose run is not working.
-    border.cursor(3, { x: 5, y: 6 });
+    await border.cursor(3, { x: 5, y: 6 });
     expect(moved).toEqual([
       [1, { x: 10, y: 20, click: true }],
       [2, { x: 30, y: 40 }],
@@ -185,11 +200,11 @@ describe('the agent cursor', () => {
   it('stops being moved when the run stops working, and is moved again when it resumes', async () => {
     const { border, moved } = setup();
     await border.status('a', 'running');
-    border.cursor(1, { x: 1, y: 1 });
+    await border.cursor(1, { x: 1, y: 1 });
     await border.status('a', 'awaiting_user');
-    border.cursor(1, { x: 2, y: 2 });
+    await border.cursor(1, { x: 2, y: 2 });
     await border.status('a', 'running');
-    border.cursor(1, { x: 3, y: 3 });
+    await border.cursor(1, { x: 3, y: 3 });
     expect(moved).toEqual([
       [1, { x: 1, y: 1 }],
       [1, { x: 3, y: 3 }],
@@ -199,7 +214,7 @@ describe('the agent cursor', () => {
   it('is never moved while the setting is off', async () => {
     const { border, moved } = setup({ enabled: false });
     await border.status('a', 'running');
-    border.cursor(1, { x: 1, y: 1 });
+    await border.cursor(1, { x: 1, y: 1 });
     expect(moved).toEqual([]);
   });
 });

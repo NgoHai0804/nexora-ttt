@@ -29,6 +29,8 @@ export default defineConfig({
     ...permissionLists(productPermissions ? 'product' : 'autorun'),
     action: { default_icon: 'icon-32.png', default_title: '__MSG_actionTitle__' },
     icons: { 128: 'icon-128.png' },
+    // The panel is one shared surface: it is available on every tab, and opened on demand (never by itself).
+    side_panel: { default_path: 'sidepanel.html' },
     commands: {
       'open-panel': { suggested_key: { default: 'Alt+Shift+N' }, description: '__MSG_commandOpenPanel__' },
       'open-test-panel': { description: 'Open the browser control test panel (developers)' },
@@ -48,8 +50,6 @@ export default defineConfig({
     },
     'build:manifestGenerated': (_wxt, manifest) => {
       if (manifest.background) (manifest.background as { type?: string }).type = 'module';
-      // No panel by default: the worker enables it per tab with a path.
-      delete (manifest as { side_panel?: unknown }).side_panel;
     },
   },
   vite: env => ({

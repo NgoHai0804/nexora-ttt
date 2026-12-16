@@ -153,6 +153,9 @@ describe('a request the provider refuses for its size', () => {
     const short = [
       'find',
       'screenshot',
+      'console',
+      'network',
+      'resource',
       'wait',
       'set',
       'type',
@@ -194,7 +197,20 @@ describe('a request the provider refuses for its size', () => {
       undefined,
       true,
     );
-    const short = ['find', 'screenshot', 'wait', 'set', 'type', 'press', 'navigate', 'handle_dialog', 'fill_form'];
+    const short = [
+      'find',
+      'screenshot',
+      'console',
+      'network',
+      'resource',
+      'wait',
+      'set',
+      'type',
+      'press',
+      'navigate',
+      'handle_dialog',
+      'fill_form',
+    ];
     const { loop, model } = loopFor(c.id, fn, flatsLayer(), 65_536, [...short, 'hover', 'scroll', 'tabs', 'upload']);
     const end = await loop.run();
     expect(end).toMatchObject({ status: 'done' });
@@ -306,6 +322,9 @@ describe('the context set', () => {
     const short = [
       'find',
       'screenshot',
+      'console',
+      'network',
+      'resource',
       'wait',
       'set',
       'type',

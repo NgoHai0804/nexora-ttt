@@ -194,6 +194,54 @@ export const AskUserArgsSchema = z.strictObject({
   timeoutMs: z.number().int().min(1000).max(900_000).optional(),
 });
 
+/** The levels a console message can have; `exception` is an uncaught error. */
+export const ConsoleLevelSchema = z.enum(['log', 'info', 'warning', 'error', 'debug', 'exception']);
+
+/**
+ * `console` (read-only): the tab's recent console messages and uncaught exceptions. The buffer is filled from the
+ * moment the tab is attached; it is bounded, and it is dropped when the debugger detaches or the tab closes.
+ */
+export const ConsoleArgsSchema = z.strictObject({
+  ...readCommon,
+  levels: z.array(ConsoleLevelSchema).optional().describe('Only messages of these levels'),
+  since: z.number().int().min(0).optional().describe('Epoch milliseconds; only messages at or after this time'),
+  limit: z.number().int().min(1).max(200).optional().describe('Most recent messages to return (default 50)'),
+});
+
+/**
+ * `network` (read-only): the tab's recent requests, or the text body of one response (view "body"). Sensitive
+ * headers are masked; the address is shown as origin and path, without user information, query or fragment.
+ */
+export const NetworkArgsSchema = z.strictObject({
+  ...readCommon,
+  view: z.enum(['list', 'body']).optional().describe('"list" (default): recent requests; "body": one response body'),
+  requestId: z.string().min(1).max(200).optional().describe('For view "body": the request whose body to read'),
+  filter: z.string().max(500).optional().describe('Only requests whose address contains this text'),
+  resourceType: z
+    .string()
+    .max(64)
+    .optional()
+    .describe('Only this resource type, such as XHR, Fetch, Document or Image'),
+  status: z.number().int().min(100).max(599).optional().describe('Only responses with this status code'),
+  since: z.number().int().min(0).optional().describe('Epoch milliseconds; only requests at or after this time'),
+  limit: z.number().int().min(1).max(200).optional().describe('Most recent requests to return (default 50)'),
+  maxChars: z
+    .number()
+    .int()
+    .min(100)
+    .max(200_000)
+    .optional()
+    .describe('For view "body": the most characters to return'),
+});
+
+/** `resource` (read-only): the page's resource tree, or the text content of one resource by its address. */
+export const ResourceArgsSchema = z.strictObject({
+  ...readCommon,
+  action: z.enum(['tree', 'content']).optional().describe('"tree" (default) lists resources; "content" reads one'),
+  url: z.string().min(1).max(4000).optional().describe('For action "content": the resource address'),
+  maxChars: z.number().int().min(100).max(200_000).optional().describe('For action "content": the most characters'),
+});
+
 export type Target = z.infer<typeof TargetSchema>;
 export type RefTarget = z.infer<typeof RefTargetSchema>;
 export type SemanticTarget = z.infer<typeof SemanticTargetSchema>;
@@ -216,6 +264,10 @@ export type TabsArgs = z.infer<typeof TabsArgsSchema>;
 export type HandleDialogArgs = z.infer<typeof HandleDialogArgsSchema>;
 export type UploadArgs = z.infer<typeof UploadArgsSchema>;
 export type AskUserArgs = z.infer<typeof AskUserArgsSchema>;
+export type ConsoleLevel = z.infer<typeof ConsoleLevelSchema>;
+export type ConsoleArgs = z.infer<typeof ConsoleArgsSchema>;
+export type NetworkArgs = z.infer<typeof NetworkArgsSchema>;
+export type ResourceArgs = z.infer<typeof ResourceArgsSchema>;
 
 export function isRefTarget(target: Target): target is RefTarget {
   return 'ref' in target;

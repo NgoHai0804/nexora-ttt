@@ -62,6 +62,24 @@ export function defuseQuotes(text: string, options: DefuseOptions): string {
   return text.replace(/«[^«»\n]*»/g, fragment => `«${defuse(fragment.slice(1, -1), options)}»`);
 }
 
+/**
+ * A request's URL as the layer prints it: its path, and its origin when that differs from the page's, without user
+ * information, query or fragment, and only the scheme of a URL that is not http or https (a data: URL is its content).
+ * A page's background request can carry what was typed into a masked field (a code sent to `/verify` in its query), and
+ * the result goes to the agent and the audit; that a request was made is the fact.
+ */
+export function requestUrl(url: string, base: string): string {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return `${u.protocol}…`;
+    const sameOrigin = u.origin === new URL(base).origin;
+    const where = sameOrigin ? '' : `${u.protocol}//${u.host}`;
+    return `${where}${u.pathname}${u.search ? '?…' : ''}`;
+  } catch {
+    return '(unreadable URL)';
+  }
+}
+
 /** Where wrapped content came from: a page's site, or a file the user attached. */
 export type ContentSource = { site: string } | { attachment: string };
 

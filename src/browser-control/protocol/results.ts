@@ -1,5 +1,6 @@
 // Result shapes of the protocol. Every result is plain JSON and carries a `text` rendering for a model.
 import type { ProtocolError } from './errors';
+import type { ConsoleLevel } from './schemas';
 
 export type ModalKind = 'dialog' | 'file-chooser' | 'confirmation' | 'user-request';
 
@@ -116,4 +117,70 @@ export interface TabInfo {
 export interface TabsData {
   tabs: TabInfo[];
   activeTabId: number | null;
+}
+
+/** `data` of a console result: the messages, newest last, and how many older ones were left out. */
+export interface ConsoleEntryData {
+  level: ConsoleLevel;
+  text: string;
+  /** Epoch milliseconds. */
+  at: number;
+  url?: string;
+  line?: number;
+}
+
+export interface ConsoleData {
+  entries: ConsoleEntryData[];
+  hidden: number;
+}
+
+/** One request in a network list. Headers are masked and only printed in the `body` view. */
+export interface NetworkEntryData {
+  requestId: string;
+  method: string;
+  /** Origin and path, without user information, query or fragment. */
+  url: string;
+  type?: string;
+  status?: number;
+  statusText?: string;
+  mimeType?: string;
+  /** Epoch milliseconds. */
+  at: number;
+  finished: boolean;
+  failed?: boolean;
+  errorText?: string;
+  requestHeaders?: Record<string, string>;
+  responseHeaders?: Record<string, string>;
+}
+
+export interface NetworkData {
+  requests: NetworkEntryData[];
+  hidden: number;
+}
+
+export interface NetworkBodyData {
+  requestId: string;
+  url: string;
+  mimeType: string;
+  content: string;
+  truncated: boolean;
+}
+
+/** One resource of the page. */
+export interface ResourceEntryData {
+  url: string;
+  type: string;
+  mimeType: string;
+}
+
+export interface ResourceTreeData {
+  resources: ResourceEntryData[];
+  hidden: number;
+}
+
+export interface ResourceContentData {
+  url: string;
+  mimeType: string;
+  content: string;
+  truncated: boolean;
 }

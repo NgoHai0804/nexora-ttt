@@ -74,7 +74,7 @@ Bộ đệm console/network là hữu hạn; khi điều hướng, gỡ debugger
 **Acceptance Scenarios**:
 
 1. **Given** trang phát sinh log/request vượt hạn mức, **When** agent đọc, **Then** bộ đệm vẫn trong hạn mức và kết quả nêu rõ phần bị cắt.
-2. **Given** có dữ liệu trong bộ đệm, **When** tab điều hướng hoặc debugger gỡ, **Then** bộ đệm bị dọn và lần đọc sau bắt đầu từ rỗng.
+2. **Given** có dữ liệu trong bộ đệm, **When** debugger gỡ hoặc tab đóng, **Then** bộ đệm bị dọn và lần đọc sau bắt đầu từ rỗng; điều hướng **không** dọn bộ đệm (để đọc được request của một form POST vừa điều hướng).
 
 ---
 
@@ -104,7 +104,7 @@ Bộ đệm console/network là hữu hạn; khi điều hướng, gỡ debugger
 - **FR-007**: Nội dung trang (log, header, body, tài nguyên) khi tới model MUST nằm trong ranh giới page-content và MUST được defuse như mọi nội dung trang khác.
 - **FR-008**: Mọi tool trong spec này MUST là chỉ-đọc: chụp trạng thái KHÔNG được làm thay đổi trang (bất biến #6).
 - **FR-009**: Bộ đệm console/network MUST hữu hạn theo số mục và số ký tự; khi trả về phần đã cắt, MUST nêu rõ (bất biến #7).
-- **FR-010**: Bộ đệm MUST được dọn sạch khi service worker khởi động lại, debugger gỡ, tab đóng hoặc điều hướng không còn hợp lệ (bất biến #9).
+- **FR-010**: Bộ đệm MUST được dọn sạch khi service worker khởi động lại, debugger gỡ hoặc tab đóng (bất biến #9). Bộ đệm **KHÔNG** bị dọn khi điều hướng: một form POST điều hướng vẫn phải đọc được chính request của nó; bộ đệm vẫn là thứ vứt đi vì có hạn mức và bị dọn khi detach, và mỗi mục mang URL của tài liệu đã phát sinh nó.
 - **FR-011**: Các tool này MUST tuân khóa-mỗi-tab hiện có: không xen vào giữa một hành động đang chạy trên cùng tab.
 - **FR-012**: Các tool này MUST nằm trong tool catalogue của lớp, được đánh dấu chỉ-đọc, và MUST được cung cấp cho phiên agent như mọi tool chỉ-đọc khác.
 - **FR-013**: Spec này MUST NOT thêm quyền Chrome mới; việc thu thập dùng các miền CDP sẵn có trong kênh `chrome.debugger` (không thêm cảnh báo cài đặt).
@@ -153,5 +153,8 @@ Không đổi bất biến nào. Cần chỉnh mô tả để phản ánh năng 
 - Body chỉ đọc khi là text; nội dung nhị phân/stream được nêu rõ là không trả.
 - Header nhạy cảm bị che/không trả; các header khác trả nếu hữu ích cho chẩn đoán.
 - Không có thiết lập riêng để bật/tắt ba tool này (người dùng chọn "có, kèm che secrets" trong phiên làm rõ); việc kiểm soát là ở chỗ agent quyết định gọi.
-- Hạn mức mặc định chốt khi lập plan, theo tinh thần bất biến #8.
+- **Giá trị mặc định** (chốt ở plan, đã hiện thực): console tối đa 500 mục, mỗi mục ≤ 2.000 ký tự, trả 50 mục mới nhất (tối đa 200); network tối đa 500 request, trả 50 (tối đa 200); body và resource content tối đa 20.000 ký tự; resource tree tối đa 200 tài nguyên.
+- **Địa chỉ request** hiển thị dạng origin + path, bỏ query/fragment/userinfo (cùng quy tắc `requestUrl` của evidence).
+- **Header** nhạy cảm (`authorization`, `proxy-authorization`, `cookie`, `set-cookie`, `x-api-key`, `x-auth-token`, `x-csrf-token`, `x-xsrf-token`, `api-key`, `apikey`) bị che; header khác in ở view `body`.
+- **Body/resource nhị phân** (base64) không được trả; nêu rõ lý do bằng lỗi có kiểu `CAPTURE_FAILED`.
 - Ngôn ngữ spec: tiếng Việt, như 001–003.

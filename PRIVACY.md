@@ -14,6 +14,7 @@ Nexora is licensed under the Apache License 2.0. All source code is public in ou
 - Your conversations, attachments, saved shortcuts, custom instructions, site settings and other settings are stored locally in your browser.
 - Your logins and cookies never leave your browser through Nexora.
 - The values of password, payment-card and one-time-code fields are hidden from the AI model.
+- When the agent reads a tab's console messages, network requests and response bodies, addresses are shown without their query, sensitive request and response headers are masked, and any value the page's own fields masked is hidden. Other console and network content can still reach your model provider, as described below.
 
 ## What is sent to the Nexora team
 
@@ -30,7 +31,7 @@ When you remove Nexora, Chrome opens a short optional Google Form that asks why.
 
 To work, Nexora sends data directly from your browser to the AI providers you set up, and only to them:
 
-- **Your model provider** (for example Anthropic, OpenAI, Google, OpenRouter, or a local server such as Ollama): your messages, your attachments, the content of the tabs the agent works in, and, for models that can see images, screenshots of those tabs.
+- **Your model provider** (for example Anthropic, OpenAI, Google, OpenRouter, or a local server such as Ollama): your messages, your attachments, the content of the tabs the agent works in, and, for models that can see images, screenshots of those tabs. If the agent reads them, this also includes the tab's console messages, network request details and text response bodies (with secrets masked as described above).
 - **Your voice model provider** (OpenAI or Google), only if you turn on voice input: the audio of each recording. Recordings are not kept.
 
 How these providers handle your data is governed by their own privacy policies. If you use a local model, the data stays on your computer.

@@ -6,7 +6,7 @@ This file provides guidance to AI coding assistants (e.g., Claude Code, GitHub C
 
 This repository is the next version of Nanobrowser, an AI web automation Chrome extension, rebuilt from the ground up. It has two parts:
 
-- **The browser control layer**: a deterministic layer that observes a page, acts on it, and reports what happened. It is part of the extension, and its client is the extension's own agent, in-process.
+- **The browser control layer**: a deterministic layer that observes a page (its elements and text, and on request its console, network and resources), acts on it, and reports what happened. It is part of the extension, and its client is the extension's own agent, in-process.
 - **The extension** that end users run: the side panel, the one agent that works in it, model providers, and the features around them. It sits on top of the layer.
 
 ## Scope
@@ -63,7 +63,7 @@ For the agent and the extension:
 - `entrypoints/` - Thin WXT entrypoints: background, the product's side panel (`sidepanel/`), options (the settings page), `welcome/` (the first-run page), `permission/` (the microphone page), `offscreen/` (blob URLs for saved files), and the layer's test panel (`testpanel/`, developer-only, opened with the `open-test-panel` command)
 - `src/browser-control/` - The layer
   - `protocol/` - Request and result types, zod schemas, error codes, tool catalogue
-  - `core/` - Controller, sessions, refs, frames, perception, interaction, lifecycle
+  - `core/` - Controller, sessions, refs, frames, perception (including the console and network buffers), interaction, lifecycle
   - `probe/` - The layer's only in-page code; built to a string constant
   - `host/` - Puppeteer connection and frame adapter, `chrome.debugger` session wrapper, `chrome.tabs`
   - `index.ts` - The only entry other code may import

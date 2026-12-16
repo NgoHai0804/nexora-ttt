@@ -9,8 +9,10 @@ import type { ResolvedTarget } from './resolve';
 import type { DialogInfo } from './pointer';
 import { focusedElement } from './preflight';
 import { isSensitiveState } from '../perception/masking';
-import { dialogDetail, quote } from '../text';
+import { dialogDetail, quote, requestUrl } from '../text';
 import { siteOf } from '../site';
+
+export { requestUrl };
 
 /** Settle: poll 100 ms; cap 1.5 s; 500 ms with no evidence and no request. */
 const POLL_MS = 100;
@@ -41,24 +43,6 @@ export interface EvidenceResult {
   downloads?: ActionReceipt['downloads'];
   dialog?: DialogInfo;
   postcondition?: ActionReceipt['postcondition'];
-}
-
-/**
- * A request's URL as evidence prints it: its path, and its origin when that differs from the page's, without user
- * information, query or fragment, and only the scheme of a URL that is not http or https (a data: URL is its content).
- * A page's background request can carry what was typed into a masked field (a code sent to `/verify` in its query), and
- * the receipt goes to the agent and the audit; that a request was made is the evidence.
- */
-export function requestUrl(url: string, base: string): string {
-  try {
-    const u = new URL(url);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return `${u.protocol}…`;
-    const sameOrigin = u.origin === new URL(base).origin;
-    const where = sameOrigin ? '' : `${u.protocol}//${u.host}`;
-    return `${where}${u.pathname}${u.search ? '?…' : ''}`;
-  } catch {
-    return '(unreadable URL)';
-  }
 }
 
 export class Evidence {

@@ -25,6 +25,7 @@ import { siteOf } from './site';
 import { TOOL_HANDLERS } from './tools';
 import { maskSecrets, redactArgs } from './redact';
 import { MASK } from './perception/masking';
+import { Diagnostics } from './perception/diagnostics';
 
 export interface ControllerHost {
   attacher: Attacher;
@@ -115,6 +116,8 @@ export interface TabState {
   guard: NavigationGuard | null;
   /** The probe's isolated worlds in this tab, while attached. */
   probe: ProbeClient | null;
+  /** Bounded console and network buffers, filled from CDP events while attached. */
+  diagnostics: Diagnostics;
   /**
    * The release of a mouse button or key held back while a dialog blocks the page; run once the dialog closes. It
    * resolves with a note when it withheld the release from the page instead of completing it.
@@ -152,6 +155,8 @@ export interface ToolOutcome<T = unknown> {
   pageText?: string;
   /** Tool-generated lines after the page text. */
   notices?: string[];
+  /** The page's address for the content boundary's site label, when no `page` state is returned. */
+  sourceSite?: string;
 }
 
 export interface ToolContext {
@@ -242,6 +247,7 @@ export class Controller {
         pending: [],
         guard: null,
         probe: null,
+        diagnostics: new Diagnostics(),
         pendingRelease: null,
         released: null,
         secrets: new Set(),
@@ -302,6 +308,23 @@ export class Controller {
           state.attachment = attachment;
           state.capture = { enabledSessions: new Set() };
           state.probe = new ProbeClient(attachment.cdp);
+          // Console and network diagnostics: the buffers fill from the moment the tab is attached and are dropped when
+          // it detaches (state is disposable). Read-only: nothing here changes the page.
+          attachment.cdp.on('Log.entryAdded', params => state.diagnostics.addLog(params));
+          attachment.cdp.on('Runtime.consoleAPICalled', params => state.diagnostics.addConsole(params));
+          attachment.cdp.on('Runtime.exceptionThrown', params => state.diagnostics.addException(params));
+          attachment.cdp.on('Network.requestWillBeSent', (params, sessionId) =>
+            state.diagnostics.addRequest(params, sessionId),
+          );
+          attachment.cdp.on('Network.responseReceived', (params, sessionId) =>
+            state.diagnostics.addResponse(params, sessionId),
+          );
+          attachment.cdp.on('Network.loadingFinished', (params, sessionId) =>
+            state.diagnostics.addFinished(params, sessionId),
+          );
+          attachment.cdp.on('Network.loadingFailed', (params, sessionId) =>
+            state.diagnostics.addFailed(params, sessionId),
+          );
           // Any navigation ends the reuse of the last capture.
           attachment.topology.onFrameEvent(event => {
             if (event.type !== 'attached') state.last = undefined;
@@ -341,6 +364,12 @@ export class Controller {
               .send(undefined, 'Page.setInterceptFileChooserDialog', { enabled: true })
               .catch(() => undefined);
           }
+          // The diagnostics domains: best effort, as Puppeteer enables most of them already.
+          await Promise.all([
+            attachment.cdp.send(undefined, 'Log.enable').catch(() => undefined),
+            attachment.cdp.send(undefined, 'Runtime.enable').catch(() => undefined),
+            attachment.cdp.send(undefined, 'Network.enable').catch(() => undefined),
+          ]);
           attachment.cdp.on('Page.javascriptDialogClosed', () => {
             state.dialog = null;
             state.pending = state.pending.filter(m => m.kind !== 'dialog');
@@ -362,6 +391,7 @@ export class Controller {
             state.fileChooser = null;
             state.pendingRelease = null;
             state.released = null;
+            state.diagnostics.reset();
             if (info.reason === 'canceled_by_user') state.detachedByUser = true;
             this.registry.tabDetached(tabId);
           });
@@ -808,7 +838,10 @@ export class Session {
       );
     }
     if (outcome.pageText !== undefined) {
-      const url = outcome.page?.url ?? (tabId !== null ? this.controller.tabState(tabId).last?.observation.url : '');
+      const url =
+        outcome.page?.url ??
+        outcome.sourceSite ??
+        (tabId !== null ? this.controller.tabState(tabId).last?.observation.url : '');
       text.push(untrusted(this.nonce, outcome.pageText, { ...this.#boundary, source: { site: siteOf(url ?? '') } }));
     }
     text.push(...(outcome.notices ?? []));

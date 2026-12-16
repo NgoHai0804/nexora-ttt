@@ -6,7 +6,7 @@ Lớp điều khiển trình duyệt là một lớp **tất định**: nó quan
 
 ## Hành vi
 
-- **Quan sát**: đọc trạng thái của trang (phần tử, khung, văn bản) mà không làm thay đổi trang.
+- **Quan sát**: đọc trạng thái của trang (phần tử, khung, văn bản) mà không làm thay đổi trang. Khi agent hỏi, lớp cũng đọc **console** (log và exception gần đây), **network** (request gần đây và body của một response) và **resource** (cây tài nguyên của trang và nội dung một tài nguyên); đây là dữ liệu chỉ-đọc, có hạn mức, bị dọn khi gỡ debugger hoặc đóng tab.
 - **Thao tác**: gửi thao tác thật tới trang, dựa trên **danh tính của phần tử** mà agent đã được cho xem.
 - **Báo cáo**: nói rõ ba điều tách biệt — thao tác đã được gửi đi chưa, trang có phản ứng không, và trạng thái mong đợi đã đạt được chưa.
 

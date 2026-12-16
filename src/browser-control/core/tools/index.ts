@@ -1,5 +1,6 @@
 import type { ToolHandler } from '../controller';
 import { find, read, screenshot, snapshot } from './observe';
+import { network, readConsole, resource } from './diagnostics';
 import { tabs } from './tabs';
 import { navigate } from './navigate';
 import { click, hover, scroll } from './act';
@@ -16,6 +17,9 @@ export const TOOL_HANDLERS: Record<string, ToolHandler> = {
   find: (ctx, args) => find(ctx, args as never),
   read: (ctx, args) => read(ctx, args as never),
   screenshot: (ctx, args) => screenshot(ctx, args as never),
+  console: (ctx, args) => readConsole(ctx, args as never),
+  network: (ctx, args) => network(ctx, args as never),
+  resource: (ctx, args) => resource(ctx, args as never),
   tabs: (ctx, args) => tabs(ctx, args as never),
   navigate: (ctx, args) => navigate(ctx, args as never),
   click: (ctx, args) => click(ctx, args as never),

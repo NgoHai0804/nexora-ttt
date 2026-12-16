@@ -47,6 +47,7 @@ import './host-connection';
 import './record-ax';
 import './observe-tools';
 import './observe-timing';
+import './diagnostics';
 import './navigation-policy';
 import './scenarios';
 import './probe';

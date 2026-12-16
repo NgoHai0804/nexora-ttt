@@ -3,8 +3,9 @@
 import { AgentLoop, REASONING_DROPPED, STOPPED_BY_USER, STOPPED_NOTE } from '@src/agent/loop';
 import type { LoopEnd } from '@src/agent/loop';
 import type { HostPort } from '@src/agent/ports';
-import type { Session, UserStepDetails } from '@src/browser-control';
+import type { Session, TabsData, UserStepDetails } from '@src/browser-control';
 import { agentSystemPrompt } from '@src/agent/prompt';
+import { runSkillsTool } from '@src/agent/skills';
 import { toolsForRun } from '@src/agent/tools';
 import { toDisplay } from '@src/agent/display';
 import {
@@ -57,8 +58,9 @@ import { thumbnail } from './thumbnail';
 import { isNumberedCopy, saveText } from './downloads';
 import { checkSave } from '@src/agent/save-file';
 import { conversationMarkdown, exportName } from '@src/agent/export';
-import { isBlockedSite, quote } from '@src/browser-control';
+import { isBlockedSite, quote, siteOf } from '@src/browser-control';
 import { clearShortcuts, isStartUrl } from '@src/store/shortcuts';
+import { clearSkills, listSkills, modelSkills, summarizeSkills } from '@src/store/skills';
 import { OLD_KEYS, UPGRADE_KEY, deleteOldChats } from '@src/store/legacy';
 import { upgradeFromOldVersion } from './upgrade';
 import { WHATS_NEW_KEY } from '@src/store/whats-new';
@@ -82,6 +84,17 @@ interface ActiveRun {
   done: Promise<void>;
   /** Set once the loop exists: `/compact` asks it for compaction at the next turn boundary. */
   loop?: AgentLoop;
+}
+
+/**
+ * The site of a session's active tab, as `siteOf` keys it. Empty when the session has no active tab or the tab is not
+ * an ordinary web page. Skills scoped to a site are offered only when it matches this.
+ */
+async function sessionSite(session: Session): Promise<string> {
+  const result = await session.call('tabs', { action: 'list' }).catch(() => null);
+  const data = result?.data as TabsData | undefined;
+  const active = data?.tabs.find(t => t.tabId === data.activeTabId);
+  return active?.url ? siteOf(active.url) : '';
 }
 
 export class RunManager {
@@ -765,6 +778,7 @@ export class RunManager {
       for (const c of await listConversations()) await this.#delete(c.id, false);
       await deleteEverything();
       await clearShortcuts();
+      await clearSkills();
       // The old conversations go first: with them still there and the upgrade record gone, a worker start in between
       // would run the move again.
       await deleteOldChats();
@@ -1041,6 +1055,8 @@ export class RunManager {
     call: ToolCallRequest,
     signal: AbortSignal,
   ): Promise<{ text: string; isError: boolean }> {
+    if (call.toolName === 'skills')
+      return this.#skillsTool(conversationId, (call.input ?? {}) as Record<string, unknown>);
     if (call.toolName !== 'save_file') return { text: `error: ${call.toolName} is not available.`, isError: true };
     const args = (call.input ?? {}) as Record<string, unknown>;
     const check = checkSave(args);
@@ -1107,6 +1123,20 @@ export class RunManager {
       text: `save_file · saved ${quote(saved.name, 120)} (${check.bytes} bytes)${saveAs ? '' : ' in the Downloads folder'}${note}.`,
       isError: false,
     };
+  }
+
+  /**
+   * The `skills` agent tool: list the skills that apply to the run's site, or load one's body. The gathering is here
+   * (it needs the session's site); the tool itself is pure, in `src/agent/skills.ts`. Nothing it does changes the run's
+   * tools or the user's permissions (spec 005, FR-005/FR-009/FR-010).
+   */
+  async #skillsTool(
+    conversationId: string,
+    args: Record<string, unknown>,
+  ): Promise<{ text: string; isError: boolean }> {
+    const session = this.#sessions.get(conversationId);
+    const site = session ? await sessionSite(session) : '';
+    return runSkillsTool(args, modelSkills(await listSkills(), site));
   }
 
   /**
@@ -1179,10 +1209,20 @@ export class RunManager {
       const model = await resolveModel(await livePair(conversationId));
       const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
       const tools = toolsForRun({ vision: model.profile.vision });
+      // The prompt's size depends on the always-visible skills, so they are gathered here too, for the same site.
+      const session = this.#sessions.get(conversationId);
+      const site = session
+        ? await sessionSite(session)
+        : await chrome.tabs
+            .query({ active: true, lastFocusedWindow: true })
+            .then(([tab]) => (tab?.url ? siteOf(tab.url) : ''))
+            .catch(() => '');
+      const skills = summarizeSkills(modelSkills(await listSkills(), site));
       const system = agentSystemPrompt({
         responseLanguage: settings.responseLanguage,
         tools: tools.map(t => t.name),
         customInstructions: settings.customInstructions,
+        skills,
       });
       const unverified = new Set(((await getRun(conversationId))?.debt ?? []).map(d => d.toolCallId));
       const result = await runCompaction({
@@ -1333,6 +1373,8 @@ export class RunManager {
         const session = await this.#openSession(conversationId);
         record.tabs = session.tabIds();
         const tools = toolsForRun({ vision: model.profile.vision });
+        // The always-visible skills: name, description and scope of the skills that match the active tab's site.
+        const skills = summarizeSkills(modelSkills(await listSkills(), await sessionSite(session)));
         const loop = new AgentLoop({
           conversationId,
           runId,
@@ -1342,6 +1384,7 @@ export class RunManager {
             responseLanguage: settings.responseLanguage,
             tools: tools.map(t => t.name),
             customInstructions: settings.customInstructions,
+            skills,
           }),
           tools,
           mode: () => this.#modes.get(conversationId) ?? conversation.mode,

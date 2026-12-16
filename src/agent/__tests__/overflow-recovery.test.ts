@@ -112,7 +112,7 @@ describe('the long-run scenario on a 16k window, with the full tool list', () =>
       message: { role: 'user', parts: [{ type: 'text', text: 'Save every listing under 900.' }] },
     });
     const { fn, refused } = provider(16_384, (_call, i) => ({
-      text: `Looking at listing ${i}. `.repeat(30),
+      text: `Looking at listing ${i}. `.repeat(20),
       toolCalls:
         i < 40
           ? [

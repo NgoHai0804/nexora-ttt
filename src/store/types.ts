@@ -13,7 +13,7 @@ export interface ModelRef {
 }
 
 /**
- * A live conversation's model and effort, kept for the browser session only, under `nttt.live.<conversationId>` in
+ * A live conversation's model and effort, kept for the browser session only, under `nexora.live.<conversationId>` in
  * `chrome.storage.session`. Nothing about either is saved with a conversation.
  */
 export interface LivePair {

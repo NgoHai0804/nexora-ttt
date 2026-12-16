@@ -183,19 +183,19 @@ describe('the move', () => {
     const { data } = fakeLocal(old);
     await upgradeFromOldVersion();
 
-    const providers = data['nttt.providers'] as ProviderConfig[];
+    const providers = data['nexora.providers'] as ProviderConfig[];
     expect(providers.map(p => p.id)).toContain('anthropic');
-    expect(data['nttt.keys']).toMatchObject({ anthropic: 'sk-ant-fake' });
-    expect(data['nttt.settings']).toMatchObject({
+    expect(data['nexora.keys']).toMatchObject({ anthropic: 'sk-ant-fake' });
+    expect(data['nexora.settings']).toMatchObject({
       defaultModel: { providerId: 'anthropic', model: 'claude-opus-5-5' },
       reasoning: 'high',
     });
-    expect(Object.keys(data['nttt.siteRules'] as object).sort()).toEqual([
+    expect(Object.keys(data['nexora.siteRules'] as object).sort()).toEqual([
       'bank.example.com',
       'localhost:3000',
       'shop.example',
     ]);
-    expect(data['nttt.upgrade']).toMatchObject({
+    expect(data['nexora.upgrade']).toMatchObject({
       favorites: 3,
       blockedSites: 3,
       skippedSites: 2,
@@ -205,13 +205,13 @@ describe('the move', () => {
       dismissed: false,
     } satisfies Partial<UpgradeRecord>);
     // The release's What's new card opens with the move.
-    expect(data['nttt.whatsNew']).toEqual({ version: '0.3', dismissed: false });
+    expect(data['nexora.whatsNew']).toEqual({ version: '0.3', dismissed: false });
 
     const names = (await listShortcuts()).map(s => s.name).sort();
     expect(names).toEqual(['daily-news-digest', 'explore-ai-papers', 'prompt-1', 'summarize']);
 
     const left = Object.keys(data)
-      .filter(k => !k.startsWith('nttt.'))
+      .filter(k => !k.startsWith('nexora.'))
       .sort();
     expect(left).toEqual(['chat_agent_step_s1', 'chat_messages_s1', 'chat_messages_s2', 'chat_sessions_meta']);
   });
@@ -231,13 +231,16 @@ describe('the move', () => {
     await upgradeFromOldVersion();
 
     // The user changes everything the move wrote, deletes a moved shortcut and a provider, and closes the card.
-    const providers = (data['nttt.providers'] as ProviderConfig[]).filter(p => p.id !== 'openai');
+    const providers = (data['nexora.providers'] as ProviderConfig[]).filter(p => p.id !== 'openai');
     providers[0] = { ...providers[0], name: 'My Anthropic', models: [{ name: 'claude-haiku-4-5' }] };
-    data['nttt.providers'] = providers;
-    data['nttt.keys'] = { anthropic: 'sk-changed' };
-    data['nttt.settings'] = { defaultModel: { providerId: 'anthropic', model: 'claude-haiku-4-5' }, reasoning: 'none' };
-    data['nttt.siteRules'] = { 'bank.example.com': { rule: 'ask', setAt: 'later' } };
-    data['nttt.upgrade'] = { ...(data['nttt.upgrade'] as UpgradeRecord), dismissed: true };
+    data['nexora.providers'] = providers;
+    data['nexora.keys'] = { anthropic: 'sk-changed' };
+    data['nexora.settings'] = {
+      defaultModel: { providerId: 'anthropic', model: 'claude-haiku-4-5' },
+      reasoning: 'none',
+    };
+    data['nexora.siteRules'] = { 'bank.example.com': { rule: 'ask', setAt: 'later' } };
+    data['nexora.upgrade'] = { ...(data['nexora.upgrade'] as UpgradeRecord), dismissed: true };
     const edited = (await listShortcuts()).find(s => s.id === 'old-favorite-4')!;
     await saveShortcut({ ...edited, text: 'Changed.' });
     await deleteShortcut('old-favorite-5');
@@ -266,7 +269,7 @@ describe('the move', () => {
       if (setting === undefined) delete storage['analytics-settings'];
       const { data } = fakeLocal(storage);
       await upgradeFromOldVersion();
-      expect((data['nttt.upgrade'] as UpgradeRecord).analytics).toBe(expected);
+      expect((data['nexora.upgrade'] as UpgradeRecord).analytics).toBe(expected);
       expect(data).not.toHaveProperty('analytics-settings');
       await closeDb();
       globalThis.indexedDB = new IDBFactory();
@@ -277,16 +280,16 @@ describe('the move', () => {
     const mine: ProviderConfig = { id: 'mine', kind: 'openai', name: 'Mine', models: [{ name: 'gpt-6-luna' }] };
     const { data } = fakeLocal({
       ...old,
-      'nttt.providers': [mine],
-      'nttt.keys': { mine: 'sk-mine', anthropic: 'sk-newer' },
-      'nttt.settings': { defaultModel: { providerId: 'mine', model: 'gpt-6-luna' } },
-      'nttt.siteRules': { 'bank.example.com': { rule: 'ask', setAt: 'before' } },
+      'nexora.providers': [mine],
+      'nexora.keys': { mine: 'sk-mine', anthropic: 'sk-newer' },
+      'nexora.settings': { defaultModel: { providerId: 'mine', model: 'gpt-6-luna' } },
+      'nexora.siteRules': { 'bank.example.com': { rule: 'ask', setAt: 'before' } },
     });
     await upgradeFromOldVersion();
-    expect((data['nttt.providers'] as ProviderConfig[])[0]).toEqual(mine);
-    expect(data['nttt.keys']).toMatchObject({ mine: 'sk-mine', anthropic: 'sk-newer', openai: 'sk-fake-openai' });
-    expect(data['nttt.settings']).toEqual({ defaultModel: { providerId: 'mine', model: 'gpt-6-luna' } });
-    expect((data['nttt.siteRules'] as Record<string, unknown>)['bank.example.com']).toEqual({
+    expect((data['nexora.providers'] as ProviderConfig[])[0]).toEqual(mine);
+    expect(data['nexora.keys']).toMatchObject({ mine: 'sk-mine', anthropic: 'sk-newer', openai: 'sk-fake-openai' });
+    expect(data['nexora.settings']).toEqual({ defaultModel: { providerId: 'mine', model: 'gpt-6-luna' } });
+    expect((data['nexora.siteRules'] as Record<string, unknown>)['bank.example.com']).toEqual({
       rule: 'ask',
       setAt: 'before',
     });
@@ -296,7 +299,7 @@ describe('the move', () => {
     const { data, area } = fakeLocal(old);
     area.set.mockRejectedValueOnce(new Error('worker stopped'));
     await expect(upgradeFromOldVersion()).rejects.toThrow('worker stopped');
-    expect(data['nttt.upgrade']).toBeUndefined();
+    expect(data['nexora.upgrade']).toBeUndefined();
     expect(data['llm-api-keys']).toBeDefined();
 
     // The user edits and pins a moved shortcut before the next start.
@@ -308,7 +311,7 @@ describe('the move', () => {
     const after = (await listShortcuts()).find(s => s.id === 'old-favorite-4')!;
     expect(after).toMatchObject({ text: 'My own words.', pinned: true });
     expect((await listShortcuts()).length).toBe(4);
-    expect(data['nttt.upgrade']).toBeDefined();
+    expect(data['nexora.upgrade']).toBeDefined();
     expect(data['llm-api-keys']).toBeUndefined();
   });
 
@@ -321,16 +324,16 @@ describe('the move', () => {
       allowList: false,
       dismissed: true,
     };
-    const { data } = fakeLocal({ 'nttt.upgrade': record, favorites: old.favorites, 'user-profile': {} });
+    const { data } = fakeLocal({ 'nexora.upgrade': record, favorites: old.favorites, 'user-profile': {} });
     await upgradeFromOldVersion();
-    expect(data).toEqual({ 'nttt.upgrade': record });
+    expect(data).toEqual({ 'nexora.upgrade': record });
     expect(await listShortcuts()).toEqual([]);
   });
 
   it('does nothing on a fresh install', async () => {
-    const { data, area } = fakeLocal({ 'nttt.settings': { onboarded: true } });
+    const { data, area } = fakeLocal({ 'nexora.settings': { onboarded: true } });
     await upgradeFromOldVersion();
-    expect(data).toEqual({ 'nttt.settings': { onboarded: true } });
+    expect(data).toEqual({ 'nexora.settings': { onboarded: true } });
     expect(area.set).not.toHaveBeenCalled();
   });
 });

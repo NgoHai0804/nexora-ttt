@@ -99,6 +99,8 @@ export function App() {
   /** Files attached to the next message, already in the blob store. */
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
+  /** Bumps when a screenshot arrives, to replay the capture flash in the composer. */
+  const [shot, setShot] = useState(0);
   // Selections arrive from the context menu as quote chips for the next message.
   const [quotes, setQuotes] = useState<Array<{ text: string; url: string; title: string }>>([]);
   const quotesTaken = useRef(0);
@@ -112,6 +114,7 @@ export function App() {
   useEffect(() => {
     const fresh = state.attached.slice(taken.current);
     taken.current = state.attached.length;
+    if (fresh.some(f => f.ref.mimeType?.startsWith('image/'))) setShot(n => n + 1);
     // Never past the cap, even when a screenshot arrives after other files filled the message.
     if (fresh.length) setFiles(current => [...current, ...fresh].slice(0, MAX_FILES));
   }, [state.attached]);
@@ -568,6 +571,7 @@ export function App() {
         onScreenshot={() =>
           client?.send({ type: 'screenshot-tab', tabId: client.tabId, conversationId: state.conversationId })
         }
+        shot={shot}
         onRemoveFile={id => {
           setFiles(current => current.filter(f => f.ref.id !== id));
           setAttachError(null);

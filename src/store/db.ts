@@ -12,7 +12,7 @@ export interface NanoDB extends DBSchema {
   shortcuts: { key: string; value: StoredShortcut };
 }
 
-export const DB_NAME = 'nexora-ttt';
+export const DB_NAME = 'nexora';
 export const DB_VERSION = 1;
 
 let opening: Promise<IDBPDatabase<NanoDB>> | null = null;

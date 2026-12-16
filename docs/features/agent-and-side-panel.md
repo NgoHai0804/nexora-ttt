@@ -24,4 +24,4 @@ Bạn giao việc cho agent bằng ngôn ngữ tự nhiên trong bảng điều 
 - [Chế độ quyền](permission-modes.md)
 - [Nhà cung cấp model](model-providers.md)
 - [Ranh giới giữa lớp và agent](../browser-control/agent-boundary.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

@@ -24,5 +24,5 @@ Những tính năng dưới đây **chưa có** trong bản phát hành đầu t
 
 ## Liên quan
 
-- [Tài liệu Nexora TTT](README.md)
+- [Tài liệu Nexora](README.md)
 - [Lớp điều khiển trình duyệt](browser-control/overview.md)

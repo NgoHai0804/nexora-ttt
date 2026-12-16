@@ -259,7 +259,7 @@ export function LogoMark({ size = 20, className = '' }: { size?: number; classNa
       height={size}
       viewBox="0 0 24 24"
       role="img"
-      aria-label="Nexora TTT"
+      aria-label="Nexora"
       className={`shrink-0 ${className}`}>
       <rect x="3" y="4" width="18" height="16" rx="4" fill="currentColor" opacity="0.14" />
       <rect x="3" y="4" width="18" height="16" rx="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
@@ -269,14 +269,14 @@ export function LogoMark({ size = 20, className = '' }: { size?: number; classNa
   );
 }
 
-/** The brand's wordmark: the mark and "Nexora TTT", as text (no image asset needed). */
+/** The brand's wordmark: the mark and "Nexora", as text (no image asset needed). */
 export function Logo({ height = 28, className = '' }: { height?: number; className?: string }) {
   return (
     <span
       className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}
       style={{ fontSize: Math.round(height * 0.62) }}>
       <LogoMark size={height} className="text-nb-accent" />
-      <span>Nexora TTT</span>
+      <span>Nexora</span>
     </span>
   );
 }

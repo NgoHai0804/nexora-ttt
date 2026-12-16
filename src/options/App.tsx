@@ -13,6 +13,7 @@ import { MemorySection } from './MemorySection';
 import { DataSection } from './DataSection';
 import { AboutSection } from './AboutSection';
 import { Logo } from '@src/ui/icons';
+import { SavedHint } from './SavedHint';
 
 const SECTIONS: Array<{ id: string; label: MessageKey; render: () => JSX.Element }> = [
   { id: 'general', label: 'settings.nav.general', render: () => <GeneralSection /> },
@@ -48,9 +49,8 @@ export function App() {
     history.replaceState(null, '', `#${id}`);
   };
   return (
-    // After Claude in Chrome's settings: the brand's logo and "Settings" in the system's serif at the top left, the
-    // sections as a plain list beside the cards with the open one on a filled pill, and the section's name only in
-    // that list.
+    // After Claude in Chrome's settings: the brand's logo and "Settings" at the top left, the sections as a plain list
+    // beside the cards with the open one on a filled pill, and the section's name only in that list.
     <div className="nb-field min-h-full">
       <div className="mx-auto flex min-h-full max-w-6xl flex-col px-3 py-5 sm:px-6 sm:py-8">
         <header className="mb-6 sm:mb-10 sm:px-3">
@@ -58,6 +58,9 @@ export function App() {
             <Logo height={28} />
             <span>{t('settings.title')}</span>
           </h1>
+          <div className="mt-1 h-4 sm:px-3">
+            <SavedHint />
+          </div>
         </header>
         <div className="flex flex-col gap-6 sm:flex-row sm:gap-12">
           <nav

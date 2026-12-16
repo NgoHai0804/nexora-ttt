@@ -6,7 +6,7 @@
 
 ## Summary
 
-Đổi phần giao diện của extension thành một sản phẩm độc lập **"Nexora TTT"**: đổi tên mọi chỗ người dùng thấy, đổi màu chủ đạo sang **cam `#D97757`**, nhúng font **Inter** (đọc đúng tiếng Việt), tách một **UI kit** dùng chung để panel và Cài đặt cùng dùng, gom danh sách **trang đang điều khiển** vào một khung thu gọn, làm **Cài đặt** thân thiện hơn, thêm **hiệu ứng có mục đích** cho thao tác chính, và chuẩn hóa **bộ icon**. Phạm vi đầy đủ — không hoãn mục nào; rủi ro chính là thời gian của một người làm, nên chia thành chuỗi PR nhỏ.
+Đổi phần giao diện của extension thành một sản phẩm độc lập **"Nexora"**: đổi tên mọi chỗ người dùng thấy, đổi màu chủ đạo sang **cam `#D97757`**, nhúng font **Inter** (đọc đúng tiếng Việt), tách một **UI kit** dùng chung để panel và Cài đặt cùng dùng, gom danh sách **trang đang điều khiển** vào một khung thu gọn, làm **Cài đặt** thân thiện hơn, thêm **hiệu ứng có mục đích** cho thao tác chính, và chuẩn hóa **bộ icon**. Phạm vi đầy đủ — không hoãn mục nào; rủi ro chính là thời gian của một người làm, nên chia thành chuỗi PR nhỏ.
 
 Đây là thay đổi **thuần lớp UI**: không đụng `src/browser-control/`, không đổi hành vi agent hay luồng nghiệp vụ.
 
@@ -107,7 +107,7 @@ Thứ tự tối ưu: token/font là nền, làm trước; tên/asset tác độ
 |---|---|---|---|
 | PR-1 | `002a-brand-tokens` | Override Brand cam + token `link` + map Tailwind + `theme-init.js`/`accent-color` + motion token | US1, US6, US7 |
 | PR-2 | `002b-font-inter` | Nhúng Inter, `font-sans`, bỏ serif ở `.nb-answer`, preload | US3 |
-| PR-3 | `002c-rename-nexora-ttt` | Đổi chuỗi 3 catalogue + `public/_locales` + prompt/export + README/PRIVACY/docs | US1 |
+| PR-3 | `002c-rename-nexora` | Đổi chuỗi 3 catalogue + `public/_locales` + prompt/export + README/PRIVACY/docs | US1 |
 | PR-4 | `002d-logo-and-assets` | Logo/mark mới, icon, làm lại `wave`/`panel-wave` | US1 |
 | PR-5 | `002e-ui-kit` | Tạo kit + migrate panel & Cài đặt (giữ hành vi) | US2 |
 | PR-6 | `002f-controlled-pages` | Khung trang thu gọn + gợi ý `@` | US4 |

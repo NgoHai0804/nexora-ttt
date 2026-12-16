@@ -26,7 +26,7 @@ interface StoredModel {
 }
 
 async function storedModels(): Promise<StoredModel[]> {
-  const providers = (await chrome.storage.local.get('nttt.providers'))['nttt.providers'] as Array<{
+  const providers = (await chrome.storage.local.get('nexora.providers'))['nexora.providers'] as Array<{
     models: StoredModel[];
   }>;
   return providers[0].models;
@@ -34,11 +34,11 @@ async function storedModels(): Promise<StoredModel[]> {
 
 /** Sets the user's window on the fixture model's entry. */
 async function setFixtureWindow(contextWindow: number): Promise<void> {
-  const providers = (await chrome.storage.local.get('nttt.providers'))['nttt.providers'] as Array<{
+  const providers = (await chrome.storage.local.get('nexora.providers'))['nexora.providers'] as Array<{
     models: StoredModel[];
   }>;
   providers[0].models[0] = { ...providers[0].models[0], overrides: { contextWindow } };
-  await chrome.storage.local.set({ 'nttt.providers': providers });
+  await chrome.storage.local.set({ 'nexora.providers': providers });
   await sleep(300);
 }
 
@@ -68,9 +68,9 @@ async function until(read: () => Promise<string>, ok: (v: string) => boolean, wh
 /** A fixture page with its panel view, the model entry seeded with what a test learnt. */
 async function openPanel(reasoningSupport?: 'optional') {
   await seedFixtureModel();
-  const settings = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] ?? {};
+  const settings = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] ?? {};
   await chrome.storage.local.set({
-    'nttt.providers': [
+    'nexora.providers': [
       {
         ...FIXTURE_PROVIDER,
         models: [
@@ -82,7 +82,7 @@ async function openPanel(reasoningSupport?: 'optional') {
         ],
       },
     ],
-    'nttt.settings': { ...settings, reasoning: 'low' },
+    'nexora.settings': { ...settings, reasoning: 'low' },
   });
   const page = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/c-text.html`, active: false });
   await waitForLoad(page.id!);
@@ -97,7 +97,7 @@ async function openPanel(reasoningSupport?: 'optional') {
       'end',
     );
   const conversationId = async () => {
-    const scope = (await chrome.storage.session.get('nttt.scope'))['nttt.scope'] as
+    const scope = (await chrome.storage.session.get('nexora.scope'))['nexora.scope'] as
       { tabs: Record<string, { conversationId: string }> } | undefined;
     return scope?.tabs[id]?.conversationId ?? '';
   };
@@ -131,13 +131,13 @@ defineCheck({
           return JSON.stringify(r.messages.slice(0, before.length)) === JSON.stringify(before);
         });
         report.endsWithHeader = sent.every(r => text(r.messages.at(-1)).includes('<browser-state>'));
-        const key = `nttt.live.${await p.conversationId()}`;
+        const key = `nexora.live.${await p.conversationId()}`;
         report.keyWritten = (await chrome.storage.session.get(key))[key];
         // The picker: a model chosen in a conversation is its own and the default.
         await panel(p.id, 'select', { label: 'Model', value: 'fixture:fixture-model-2' });
         await sleep(400);
         const live = (await chrome.storage.session.get(key))[key] as { model: { model: string }; reasoning: string };
-        const settings = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] as {
+        const settings = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] as {
           defaultModel: { model: string };
           reasoning: string;
         };
@@ -152,8 +152,8 @@ defineCheck({
     {
       const p = await openPanel('optional');
       try {
-        const settings = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] ?? {};
-        await chrome.storage.local.set({ 'nttt.settings': { ...settings, reasoning: 'high' } });
+        const settings = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] ?? {};
+        await chrome.storage.local.set({ 'nexora.settings': { ...settings, reasoning: 'high' } });
         await sleep(300);
         await scriptReplies([{ text: 'Held the draft.' }]);
         await panel(p.id, 'type-send', { text: 'Which effort?' });
@@ -198,7 +198,7 @@ defineCheck({
         report.notice = (await panel(p.id, 'read')).transcript.includes(
           'This model did not take the reasoning setting; continuing without it.',
         );
-        const providers = (await chrome.storage.local.get('nttt.providers'))['nttt.providers'] as Array<{
+        const providers = (await chrome.storage.local.get('nexora.providers'))['nexora.providers'] as Array<{
           models: Array<{ name: string; tested?: { reasons?: boolean; acceptsNone?: boolean } }>;
         }>;
         // A refused level is not stored.
@@ -228,7 +228,7 @@ defineCheck({
         await p.status();
         report.outputHalved = JSON.stringify((await requests()).map(r => r.max_tokens)) === '[8192,4096,2048]';
         report.outputNoNotice = !(await panel(p.id, 'read')).transcript.includes('did not take');
-        const providers = (await chrome.storage.local.get('nttt.providers'))['nttt.providers'] as Array<{
+        const providers = (await chrome.storage.local.get('nexora.providers'))['nexora.providers'] as Array<{
           models: Array<{ name: string; tested?: { maxOutput?: number } }>;
         }>;
         report.outputKept = providers[0].models[0].tested?.maxOutput === 2048;

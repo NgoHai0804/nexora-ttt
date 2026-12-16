@@ -24,4 +24,4 @@ Các kiểm tra tự động chạy lớp và phần tiện ích trong một b�
 - [Trang fixture và fixture server](fixtures.md)
 - [Bảng thử (test panel)](test-panel.md)
 - [Ranh giới giữa lớp và agent](../browser-control/agent-boundary.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

@@ -33,4 +33,4 @@ Lớp là **tất định** và **không chứa model**.
 - [Các bảo đảm của lớp](guarantees.md)
 - [Agent và bảng điều khiển bên cạnh](../features/agent-and-side-panel.md)
 - [Chế độ quyền](../features/permission-modes.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

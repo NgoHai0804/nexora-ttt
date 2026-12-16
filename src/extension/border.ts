@@ -185,8 +185,8 @@ export function setBorder(state: BorderState, label?: string): Promise<void> | v
     host.style.cssText =
       'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;display:block;contain:strict';
     const root = host.attachShadow({ mode: 'closed' });
-    const blue = 'rgb(12 74 158 / 0.72)';
-    const deep = 'rgb(4 40 92 / 0.72)';
+    const blue = 'rgb(217 119 87 / 0.85)';
+    const deep = 'rgb(168 78 49 / 0.85)';
     // The cursor's own colour, unlike the border's: it must stand out over both a light and a dark page.
     const accent = '#ff7a1a';
     // The travel time of the cursor, kept short: a slow one is worse than no animation. Matches GLIDE_MS in moveCursor.

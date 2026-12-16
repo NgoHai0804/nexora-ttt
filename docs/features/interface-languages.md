@@ -21,4 +21,4 @@ Giao diện của tiện ích có ba ngôn ngữ, để bạn dùng bằng ngôn
 ## Liên quan
 
 - [Thống kê ẩn danh](usage-analytics.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

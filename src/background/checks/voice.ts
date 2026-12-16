@@ -38,11 +38,11 @@ defineCheck({
     'The microphone button without a voice model, Settings → Providers → Voice input, a recording from the fake microphone transcribed by the fake voice model into the message box, and the microphone page.',
   async run() {
     await seedFixtureModel();
-    const stored = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] ?? {};
+    const stored = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] ?? {};
     await chrome.storage.local.set({
-      'nttt.providers': [FIXTURE_PROVIDER, VOICE_PROVIDER],
-      'nttt.keys': {},
-      'nttt.settings': { ...stored, voiceModel: null, dictationLanguage: 'auto' },
+      'nexora.providers': [FIXTURE_PROVIDER, VOICE_PROVIDER],
+      'nexora.keys': {},
+      'nexora.settings': { ...stored, voiceModel: null, dictationLanguage: 'auto' },
     });
     const report: Record<string, unknown> = {};
 
@@ -63,7 +63,7 @@ defineCheck({
     let page = (await options('read')).body ?? '';
     report.voiceCard = /Voice input/.test(page) && /Voice model/.test(page) && /Detect automatically/.test(page);
     report.needsKeyHint = /Add an OpenAI or Google Gemini provider/.test(page);
-    await chrome.storage.local.set({ 'nttt.keys': { [VOICE_PROVIDER.id]: 'sk-fixture' } });
+    await chrome.storage.local.set({ 'nexora.keys': { [VOICE_PROVIDER.id]: 'sk-fixture' } });
     await sleep(600);
     page = (await options('read')).body ?? '';
     report.offered = page.includes('OpenAI · GPT Transcribe');
@@ -74,7 +74,7 @@ defineCheck({
     await sleep(400);
     report.image = await chrome.tabs.captureVisibleTab(settings.windowId, { format: 'png' });
     await chrome.tabs.remove(settings.id!);
-    const saved = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] as Record<string, unknown> & {
+    const saved = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] as Record<string, unknown> & {
       voiceModel?: { model?: string } | null;
       dictationLanguage?: string;
     };
@@ -113,12 +113,12 @@ defineCheck({
     await waitForLoad(mic.id!);
     await sleep(600);
     const [title] = await chrome.tabs.query({ active: true, currentWindow: true });
-    report.micPage = title?.title === 'Microphone for Nexora TTT';
+    report.micPage = title?.title === 'Microphone for Nexora';
     await chrome.tabs.remove(mic.id!);
 
     await chrome.storage.local.set({
-      'nttt.keys': {},
-      'nttt.settings': { ...saved, voiceModel: null, dictationLanguage: 'auto' },
+      'nexora.keys': {},
+      'nexora.settings': { ...saved, voiceModel: null, dictationLanguage: 'auto' },
     });
     const failed = Object.entries(report).filter(([, v]) => v === false);
     if (failed.length)

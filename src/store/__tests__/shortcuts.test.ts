@@ -28,7 +28,7 @@ const full: Shortcut = {
 };
 
 describe('SKILL.md', () => {
-  it('writes the Agent Skills shape with the Nexora TTT fields under metadata', () => {
+  it('writes the Agent Skills shape with the Nexora fields under metadata', () => {
     expect(toSkillMd(full)).toBe(
       [
         '---',

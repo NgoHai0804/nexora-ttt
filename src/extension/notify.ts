@@ -8,12 +8,12 @@ import type { OpenPrompt } from '@src/ui/protocol';
 const tabOfNotification = new Map<string, number>();
 
 const NEEDS: Record<string, (site: string) => string> = {
-  'write-card': site => `Nexora TTT asks before it changes something on ${site}.`,
-  handover: site => `Nexora TTT needs you: a step on ${site} is yours to do.`,
-  'ask-takeover': site => `Nexora TTT needs you to do a step on ${site}.`,
-  'ask-input': () => 'Nexora TTT has a question for you.',
-  'save-file': () => 'Nexora TTT asks before it saves a file.',
-  confirm: () => 'Nexora TTT has a question for you.',
+  'write-card': site => `Nexora asks before it changes something on ${site}.`,
+  handover: site => `Nexora needs you: a step on ${site} is yours to do.`,
+  'ask-takeover': site => `Nexora needs you to do a step on ${site}.`,
+  'ask-input': () => 'Nexora has a question for you.',
+  'save-file': () => 'Nexora asks before it saves a file.',
+  confirm: () => 'Nexora has a question for you.',
 };
 
 async function siteOfTab(tabId: number | undefined): Promise<string> {
@@ -29,18 +29,14 @@ export async function notifyNeeds(prompt: OpenPrompt, fallbackTab: number | unde
 }
 
 export async function notifyFinished(conversationId: string, ok: boolean, tabId: number | undefined): Promise<void> {
-  await show(
-    `done-${conversationId}`,
-    ok ? 'Nexora TTT finished the task.' : 'Nexora TTT stopped before finishing.',
-    tabId,
-  );
+  await show(`done-${conversationId}`, ok ? 'Nexora finished the task.' : 'Nexora stopped before finishing.', tabId);
 }
 
 async function show(id: string, message: string, tabId: number | undefined): Promise<void> {
   if (!globalThis.chrome?.notifications) return;
   if (tabId !== undefined) tabOfNotification.set(id, tabId);
   await chrome.notifications
-    .create(id, { type: 'basic', iconUrl: chrome.runtime.getURL('/icon-128.png'), title: 'Nexora TTT', message })
+    .create(id, { type: 'basic', iconUrl: chrome.runtime.getURL('/icon-128.png'), title: 'Nexora', message })
     .catch(() => undefined);
 }
 

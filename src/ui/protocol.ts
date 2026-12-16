@@ -233,4 +233,4 @@ export type PanelEvent = PanelEventBody & { seq: number; conversationId: string 
  * Settings → Data deletes everything through the worker, which stops running tasks first:
  * `{ type: DATA_REQUEST, op: 'delete-all' }`, answered with `{ ok: true }`.
  */
-export const DATA_REQUEST = 'nttt.data';
+export const DATA_REQUEST = 'nexora.data';

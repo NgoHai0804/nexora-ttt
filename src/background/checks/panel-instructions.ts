@@ -25,7 +25,7 @@ defineCheck({
     const page = (await options('read')).body ?? '';
     const image = await chrome.tabs.captureVisibleTab(settingsTab.windowId, { format: 'png' });
     await chrome.tabs.remove(settingsTab.id!);
-    const stored = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] as typeof DEFAULT_SETTINGS;
+    const stored = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] as typeof DEFAULT_SETTINGS;
 
     const fixture = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/c-text.html`, active: false });
     await waitForLoad(fixture.id!);
@@ -56,7 +56,7 @@ defineCheck({
       }
       return report;
     } finally {
-      await chrome.storage.local.set({ 'nttt.settings': { ...stored, customInstructions: '' } });
+      await chrome.storage.local.set({ 'nexora.settings': { ...stored, customInstructions: '' } });
       await chrome.tabs.remove(view.id!).catch(() => undefined);
       await chrome.tabs.remove(fixture.id!).catch(() => undefined);
     }

@@ -1,17 +1,17 @@
 {
   "extName": {
-    "message": "Nexora TTT"
+    "message": "Nexora"
   },
   "extDescription": {
     "message": "An AI agent that works in your browser, in a side panel beside the page"
   },
   "actionTitle": {
-    "message": "Open Nexora TTT"
+    "message": "Open Nexora"
   },
   "commandOpenPanel": {
-    "message": "Open the Nexora TTT panel"
+    "message": "Open the Nexora panel"
   },
   "menuAskAboutSelection": {
-    "message": "Ask Nexora TTT about this"
+    "message": "Ask Nexora about this"
   }
 }

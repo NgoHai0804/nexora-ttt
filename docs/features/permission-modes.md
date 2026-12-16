@@ -25,4 +25,4 @@ Bạn quyết định agent được tự thay đổi bao nhiêu, và **không l
 - [Agent và bảng điều khiển bên cạnh](agent-and-side-panel.md)
 - [Các bảo đảm của lớp](../browser-control/guarantees.md)
 - [Viền sáng trên trang agent đang làm việc](working-indicator.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

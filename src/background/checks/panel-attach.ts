@@ -51,7 +51,7 @@ defineCheck({
             : (m.content as Array<{ type: string; text?: string }>).map(p => p.text ?? `[${p.type}]`),
         )
         .join('\n');
-      const scope = (await chrome.storage.session.get('nttt.scope'))['nttt.scope'] as
+      const scope = (await chrome.storage.session.get('nexora.scope'))['nexora.scope'] as
         { tabs: Record<string, { conversationId: string }> } | undefined;
       const conversationBlobs = await listBlobs(scope?.tabs[id]?.conversationId ?? '');
       // Seventeen files at once: sixteen become chips, the last is refused.

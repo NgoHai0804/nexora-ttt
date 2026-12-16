@@ -19,4 +19,4 @@ Khi agent làm việc trong một tab, một **viền sáng** hiện trên nhữ
 
 - [Agent và bảng điều khiển bên cạnh](agent-and-side-panel.md)
 - [Chế độ quyền](permission-modes.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

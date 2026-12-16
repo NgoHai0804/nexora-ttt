@@ -19,4 +19,4 @@ Phím tắt giúp bạn chạy nhanh những việc bạn làm thường xuyên 
 
 - [Agent và bảng điều khiển bên cạnh](agent-and-side-panel.md)
 - [Bảng thử (test panel)](../developer-tooling/test-panel.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

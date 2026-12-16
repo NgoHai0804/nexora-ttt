@@ -17,10 +17,14 @@ export const FIXTURE_PROVIDER = {
 /** The fixture model as the default, and Ask as the default mode, which a check that chose Auto may have left. */
 export async function seedFixtureModel(): Promise<void> {
   await fetch(`${FIXTURES}/__llm/reset`, { method: 'POST' });
-  const stored = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] ?? {};
+  const stored = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] ?? {};
   await chrome.storage.local.set({
-    'nttt.providers': [FIXTURE_PROVIDER],
-    'nttt.settings': { ...stored, defaultMode: 'ask', defaultModel: { providerId: 'fixture', model: 'fixture-model' } },
+    'nexora.providers': [FIXTURE_PROVIDER],
+    'nexora.settings': {
+      ...stored,
+      defaultMode: 'ask',
+      defaultModel: { providerId: 'fixture', model: 'fixture-model' },
+    },
   });
 }
 

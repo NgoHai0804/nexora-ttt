@@ -130,7 +130,7 @@ export async function deleteKeepingChoices(remove: () => Promise<void>): Promise
     await remove();
     await local.remove(ANALYTICS_KEYS);
     // Written whole: the settings store's cache may still hold what was just deleted.
-    await local.set({ 'nttt.settings': { ...DEFAULT_SETTINGS, analyticsPing, analyticsStats } });
+    await local.set({ 'nexora.settings': { ...DEFAULT_SETTINGS, analyticsPing, analyticsStats } });
     const state: AnalyticsState = { installWeek: 'unknown' };
     await local.set({ [ANALYTICS_KEY]: state });
   });

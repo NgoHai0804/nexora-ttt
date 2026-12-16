@@ -3,7 +3,7 @@
 (function () {
   var pref = 'system';
   try {
-    pref = localStorage.getItem('nttt.theme') || 'system';
+    pref = localStorage.getItem('nexora.theme') || 'system';
   } catch (e) {
     // Storage unavailable: follow the system.
   }

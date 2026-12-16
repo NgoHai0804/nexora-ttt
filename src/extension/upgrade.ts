@@ -302,13 +302,13 @@ async function moveShortcuts(favorites: OldFavorite[]): Promise<void> {
 async function moveSettings(stored: Record<string, unknown>, favorites: number): Promise<void> {
   const at = new Date().toISOString();
   const now = await chrome.storage.local.get([
-    'nttt.providers',
-    'nttt.keys',
-    'nttt.settings',
-    'nttt.siteRules',
+    'nexora.providers',
+    'nexora.keys',
+    'nexora.settings',
+    'nexora.siteRules',
     WHATS_NEW_KEY,
   ]);
-  const existing = Array.isArray(now['nttt.providers']) ? (now['nttt.providers'] as ProviderConfig[]) : [];
+  const existing = Array.isArray(now['nexora.providers']) ? (now['nexora.providers'] as ProviderConfig[]) : [];
   const moved = moveProviders(stored['llm-api-keys']);
   const added = moved.providers.filter(p => !existing.some(e => e.id === p.id));
   const def = moveDefaultModel(stored['agent-models'], added);
@@ -316,17 +316,17 @@ async function moveSettings(stored: Record<string, unknown>, favorites: number):
   const sites = moveBlockedSites(stored['firewall-settings'], at);
 
   const items: Record<string, unknown> = {
-    'nttt.providers': [...existing, ...added],
-    'nttt.keys': { ...keys, ...((now['nttt.keys'] as Record<string, string> | undefined) ?? {}) },
-    'nttt.siteRules': {
+    'nexora.providers': [...existing, ...added],
+    'nexora.keys': { ...keys, ...((now['nexora.keys'] as Record<string, string> | undefined) ?? {}) },
+    'nexora.siteRules': {
       ...sites.rules,
-      ...((now['nttt.siteRules'] as Record<string, SiteRuleEntry> | undefined) ?? {}),
+      ...((now['nexora.siteRules'] as Record<string, SiteRuleEntry> | undefined) ?? {}),
     },
   };
-  const settings = mergeSettings(now['nttt.settings']);
+  const settings = mergeSettings(now['nexora.settings']);
   if (def && !settings.defaultModel) {
-    items['nttt.settings'] = {
-      ...((now['nttt.settings'] as object | undefined) ?? {}),
+    items['nexora.settings'] = {
+      ...((now['nexora.settings'] as object | undefined) ?? {}),
       defaultModel: def.model,
       ...(def.reasoning ? { reasoning: def.reasoning } : {}),
     };

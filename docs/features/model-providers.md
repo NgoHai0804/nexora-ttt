@@ -26,4 +26,4 @@ Agent chạy trên model bạn chọn. Bạn có thể dùng model trên đám m
 - [Agent và bảng điều khiển bên cạnh](agent-and-side-panel.md)
 - [Nhập liệu bằng giọng nói](voice-input.md)
 - [PRIVACY.md](../../PRIVACY.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

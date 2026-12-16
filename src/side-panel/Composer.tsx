@@ -54,7 +54,7 @@ export function AttachmentChips({ files, onRemove }: { files: PendingFile[]; onR
       {files.map(f => (
         <li
           key={f.ref.id}
-          className="flex max-w-56 items-center gap-1.5 rounded-lg border border-nb-border bg-nb-bg px-1.5 py-1 text-xs shadow-sm">
+          className="nb-enter flex max-w-56 items-center gap-1.5 rounded-lg border border-nb-border bg-nb-bg px-1.5 py-1 text-xs shadow-sm">
           {f.preview ? (
             <img src={f.preview} alt="" className="size-6 rounded object-cover" />
           ) : (
@@ -182,6 +182,7 @@ export function Composer({
   files = [],
   onAttach,
   onScreenshot,
+  shot,
   onRemoveFile,
   transcribe,
   onOpenSettings,
@@ -216,6 +217,8 @@ export function Composer({
   onAttach?: (files: File[]) => void;
   /** "Screenshot of this tab" in the + menu. */
   onScreenshot?: () => void;
+  /** Bumps when a screenshot is captured, to replay the capture flash in the composer. */
+  shot?: number;
   onRemoveFile?: (id: string) => void;
   /**
    * Voice input: turns a recording into text with the voice model chosen in Settings, or null when none is chosen.
@@ -414,7 +417,7 @@ export function Composer({
   };
   return (
     <div
-      className="flex flex-col gap-2 px-3 pb-3 pt-1"
+      className="relative flex flex-col gap-2 px-3 pb-3 pt-1"
       onDragOver={e => {
         if (canAttach && e.dataTransfer.types.includes('Files')) e.preventDefault();
       }}
@@ -423,6 +426,7 @@ export function Composer({
         e.preventDefault();
         onAttach?.([...e.dataTransfer.files]);
       }}>
+      {shot ? <span key={shot} aria-hidden className="nb-shot pointer-events-none absolute inset-0" /> : null}
       {notice}
       {voiceNotice ? (
         <NoticeCard

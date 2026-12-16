@@ -1,11 +1,11 @@
 // Where analytics keeps its state in chrome.storage.local. Only the worker's analytics module writes these keys.
 
 /** The install week, the day of the last ping and the day a task last started. */
-export const ANALYTICS_KEY = 'nttt.analytics';
+export const ANALYTICS_KEY = 'nexora.analytics';
 /** Today's and past days' usage counts, by UTC day. */
-export const ANALYTICS_COUNTS_KEY = 'nttt.analytics.counts';
+export const ANALYTICS_COUNTS_KEY = 'nexora.analytics.counts';
 /** Events waiting to be sent, with their failed tries. */
-export const ANALYTICS_QUEUE_KEY = 'nttt.analytics.queue';
+export const ANALYTICS_QUEUE_KEY = 'nexora.analytics.queue';
 
 export const ANALYTICS_KEYS = [ANALYTICS_KEY, ANALYTICS_COUNTS_KEY, ANALYTICS_QUEUE_KEY];
 

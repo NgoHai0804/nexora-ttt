@@ -1,8 +1,8 @@
-# Tài liệu Nexora TTT
+# Tài liệu Nexora
 
 _Trang này: điểm vào của thư mục tài liệu. Nó sở hữu mục đích sản phẩm, các nhóm độc giả, ghi chú ngôn ngữ và mục lục._
 
-Nexora TTT là một tiện ích mở rộng Chrome mã nguồn mở: một AI agent làm việc ngay trong trình duyệt của bạn. Bạn giao việc bằng ngôn ngữ tự nhiên trong bảng điều khiển bên cạnh (side panel); agent đọc trang, bấm, gõ và chuyển giữa các tab để hoàn thành công việc. Bạn quyết định mức độ agent được tự thay đổi mọi thứ, và agent hỏi bạn trước khi nộp, gửi, xóa hoặc tải lên bất cứ thứ gì.
+Nexora là một tiện ích mở rộng Chrome mã nguồn mở: một AI agent làm việc ngay trong trình duyệt của bạn. Bạn giao việc bằng ngôn ngữ tự nhiên trong bảng điều khiển bên cạnh (side panel); agent đọc trang, bấm, gõ và chuyển giữa các tab để hoàn thành công việc. Bạn quyết định mức độ agent được tự thay đổi mọi thứ, và agent hỏi bạn trước khi nộp, gửi, xóa hoặc tải lên bất cứ thứ gì.
 
 Kho này gồm hai phần chính:
 

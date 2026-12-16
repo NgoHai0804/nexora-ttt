@@ -16,14 +16,14 @@ const options = (op: string, extra: Record<string, unknown> = {}) =>
   chrome.runtime.sendMessage({ nbTest: 'options', op, ...extra }) as Promise<{ ok: boolean }>;
 const stored = async (name: string) =>
   (
-    (await chrome.storage.local.get('nttt.providers'))['nttt.providers'] as Array<{
+    (await chrome.storage.local.get('nexora.providers'))['nexora.providers'] as Array<{
       models: Array<{ name: string; overrides?: { contextWindow?: number } }>;
     }>
   )[0].models.find(m => m.name === name)?.overrides?.contextWindow;
 const setDefault = async (model: string) => {
-  const settings = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] ?? {};
+  const settings = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] ?? {};
   await chrome.storage.local.set({
-    'nttt.settings': { ...settings, defaultModel: { providerId: PROVIDER.id, model } },
+    'nexora.settings': { ...settings, defaultModel: { providerId: PROVIDER.id, model } },
   });
 };
 
@@ -33,8 +33,8 @@ defineCheck({
   description:
     "Seeds two Claude models with the first as the default; checks that the Context window field reads Auto with the catalogue's window, stores 200,000 on the model's entry, keeps it when the other model becomes the default, refuses 16,383 without storing it, and returns to Auto when emptied. Captures the card.",
   async run() {
-    const saved = await chrome.storage.local.get(['nttt.providers', 'nttt.settings']);
-    await chrome.storage.local.set({ 'nttt.providers': [PROVIDER] });
+    const saved = await chrome.storage.local.get(['nexora.providers', 'nexora.settings']);
+    await chrome.storage.local.set({ 'nexora.providers': [PROVIDER] });
     await setDefault('claude-sonnet-5-5');
     const tab = await chrome.tabs.create({ url: chrome.runtime.getURL('/options.html#providers'), active: true });
     try {
@@ -78,7 +78,7 @@ defineCheck({
       return { image };
     } finally {
       await chrome.tabs.remove(tab.id!);
-      await chrome.storage.local.remove(['nttt.providers', 'nttt.settings']);
+      await chrome.storage.local.remove(['nexora.providers', 'nexora.settings']);
       await chrome.storage.local.set(saved);
     }
   },

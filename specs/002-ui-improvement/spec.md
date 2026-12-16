@@ -6,14 +6,14 @@
 
 **Status**: Draft
 
-**Input**: Yêu cầu người dùng: "Viết spec mới cải thiện UI" với 8 điểm: (1) viết component để dễ kế thừa; (2) sửa font chữ phù hợp nhiều ngôn ngữ, đặc biệt tiếng Việt; (3) đổi tên sang **Nexora TTT**; (4) đổi màu chủ đạo sang màu cam kiểu Claude; (5) thêm hiệu ứng cho một số thao tác (chụp ảnh, di chuột, cuộn…) kèm khuyến nghị cái nào nên và hiệu ứng là gì; (6) sửa UI phần Cài đặt cho thân thiện; (7) phần khung chat: đưa danh sách trang đang điều khiển vào một khung thu gọn được (icon trang, mỗi trang một dòng) và viết lại text ô nhập về `@` để thêm trang; (8) khuyến nghị dùng icon. Tham chiếu bộ quy chuẩn `stack-kit/specs/web`.
+**Input**: Yêu cầu người dùng: "Viết spec mới cải thiện UI" với 8 điểm: (1) viết component để dễ kế thừa; (2) sửa font chữ phù hợp nhiều ngôn ngữ, đặc biệt tiếng Việt; (3) đổi tên sang **Nexora**; (4) đổi màu chủ đạo sang màu cam kiểu Claude; (5) thêm hiệu ứng cho một số thao tác (chụp ảnh, di chuột, cuộn…) kèm khuyến nghị cái nào nên và hiệu ứng là gì; (6) sửa UI phần Cài đặt cho thân thiện; (7) phần khung chat: đưa danh sách trang đang điều khiển vào một khung thu gọn được (icon trang, mỗi trang một dòng) và viết lại text ô nhập về `@` để thêm trang; (8) khuyến nghị dùng icon. Tham chiếu bộ quy chuẩn `stack-kit/specs/web`.
 
 ## Clarifications
 
 ### Session 2026-12-16
 
 - Q: Spec nằm ở đâu và theo định dạng nào? → A: `specs/002-ui-improvement/` theo định dạng speckit (spec.md, rồi plan.md/tasks.md), có User Stories + FR + Success Criteria.
-- Q: Đổi tên "Nexora TTT" áp dụng tới đâu? → A: Toàn bộ sản phẩm — mọi chỗ người dùng thấy "Nanobrowser" (manifest name qua `public/_locales`, chuỗi UI, welcome, Cài đặt/About, README/PRIVACY/docs, logo & brand assets, store listing).
+- Q: Đổi tên "Nexora" áp dụng tới đâu? → A: Toàn bộ sản phẩm — mọi chỗ người dùng thấy "Nanobrowser" (manifest name qua `public/_locales`, chuỗi UI, welcome, Cài đặt/About, README/PRIVACY/docs, logo & brand assets, store listing).
 - Q: Màu cam chủ đạo (kiểu Claude) lấy theo đâu? → A: **Cam Claude `#D97757`** — override token Brand của stack-kit (đang `#2563EB`), kèm Hover/Pressed/Disabled/Light; giữ nguyên cấu trúc token và các màu semantic.
 - Q: Xử lý font tiếng Việt thế nào? → A: **Nhúng font Inter** (đủ dấu Latin Extended/tiếng Việt) làm asset trong extension — hiển thị đồng nhất mọi máy; là asset, không phải dependency npm.
 - Q: Spec viết bằng ngôn ngữ nào? → A: Tiếng Việt (nhất quán với `docs/`).
@@ -22,7 +22,7 @@
 
 ### Session 2026-12-16 (phỏng vấn)
 
-- **Vì sao bây giờ**: chuẩn bị phát hành/demo bản thương hiệu riêng "Nexora TTT".
+- **Vì sao bây giờ**: chuẩn bị phát hành/demo bản thương hiệu riêng "Nexora".
 - **Người dùng**: người dùng cuối tự cài và dùng hằng ngày.
 - **Thành công (kiểm được)**: sạch nhận diện + dùng được + không lỗi.
 - **Ràng buộc**: một người làm, thời gian là rủi ro chính → chia PR nhỏ, làm hết không hoãn.
@@ -37,17 +37,17 @@
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Nhận diện mới: "Nexora TTT" với màu cam (Priority: P1)
+### User Story 1 - Nhận diện mới: "Nexora" với màu cam (Priority: P1)
 
-Người dùng mở tiện ích và thấy sản phẩm đã được đổi tên thành **Nexora TTT** ở mọi nơi họ nhìn thấy (tên extension trên thanh công cụ, tiêu đề và nội dung side panel, trang Welcome, trang Cài đặt/About, tài liệu, logo), và màu chủ đạo là **màu cam** thay vì xanh dương, nhất quán ở chế độ sáng và tối.
+Người dùng mở tiện ích và thấy sản phẩm đã được đổi tên thành **Nexora** ở mọi nơi họ nhìn thấy (tên extension trên thanh công cụ, tiêu đề và nội dung side panel, trang Welcome, trang Cài đặt/About, tài liệu, logo), và màu chủ đạo là **màu cam** thay vì xanh dương, nhất quán ở chế độ sáng và tối.
 
 **Why this priority**: Đây là thay đổi nhận diện bao trùm mọi màn hình; mọi điểm khác (component, hiệu ứng, Cài đặt) đều vẽ trên nền token mới. Nếu không có nó trước, các thay đổi khác sẽ phải làm lại. Nó cũng là kỳ vọng rõ ràng nhất của người dùng.
 
-**Independent Test**: Cài extension đã build và kiểm tra: tên hiển thị và mọi chuỗi thương hiệu đọc "Nexora TTT"; các nút/thành phần nhấn mạnh (nút Gửi, mục đang chọn, focus ring) mang màu cam; đổi giữa light/dark đều giữ đúng sắc cam.
+**Independent Test**: Cài extension đã build và kiểm tra: tên hiển thị và mọi chuỗi thương hiệu đọc "Nexora"; các nút/thành phần nhấn mạnh (nút Gửi, mục đang chọn, focus ring) mang màu cam; đổi giữa light/dark đều giữ đúng sắc cam.
 
 **Acceptance Scenarios**:
 
-1. **Given** extension đã build và nạp, **When** người dùng xem tên extension và mọi bề mặt UI (panel, welcome, cài đặt, About, tài liệu), **Then** không còn chuỗi "Nanobrowser" nào lộ ra cho người dùng, tất cả đọc "Nexora TTT".
+1. **Given** extension đã build và nạp, **When** người dùng xem tên extension và mọi bề mặt UI (panel, welcome, cài đặt, About, tài liệu), **Then** không còn chuỗi "Nanobrowser" nào lộ ra cho người dùng, tất cả đọc "Nexora".
 2. **Given** panel đang mở ở chế độ sáng, **When** người dùng nhìn nút hành động chính (Gửi), mục đang chọn ở nav Cài đặt, và viền focus, **Then** chúng dùng màu cam `#D97757` (và các biến thể hover/pressed/disabled tương ứng).
 3. **Given** người dùng chuyển sang chế độ tối, **When** giao diện vẽ lại, **Then** màu cam và các màu chữ/nền vẫn đạt tương phản đọc được (tối thiểu AA cho chữ thường).
 
@@ -173,8 +173,8 @@ Mọi icon trong panel và Cài đặt theo cùng một hệ: nét mảnh, cùng
 
 **A. Nhận diện và đổi tên (US1)**
 
-- **FR-001**: Sản phẩm MUST hiển thị tên **"Nexora TTT"** ở mọi chỗ người dùng thấy: tên extension (qua `public/_locales/*/messages.json` và `manifest` name/description/action title), tiêu đề panel, trang Welcome, trang Cài đặt và About, chuỗi thương hiệu trong prompt hệ thống và báo cáo người dùng thấy, README/PRIVACY/docs, và listing store. Không được còn chuỗi "Nanobrowser" lộ ra cho người dùng.
-- **FR-002**: Asset thương hiệu (logo ngang, mark, ảnh nền `wave`, `panel-wave`, icon) MUST được cập nhật để mang tên/nhận diện "Nexora TTT" và tông cam; nếu một asset chưa kịp làm lại thì phải nêu rõ trong change, không để logo cũ lẫn vào.
+- **FR-001**: Sản phẩm MUST hiển thị tên **"Nexora"** ở mọi chỗ người dùng thấy: tên extension (qua `public/_locales/*/messages.json` và `manifest` name/description/action title), tiêu đề panel, trang Welcome, trang Cài đặt và About, chuỗi thương hiệu trong prompt hệ thống và báo cáo người dùng thấy, README/PRIVACY/docs, và listing store. Không được còn chuỗi "Nanobrowser" lộ ra cho người dùng.
+- **FR-002**: Asset thương hiệu (logo ngang, mark, ảnh nền `wave`, `panel-wave`, icon) MUST được cập nhật để mang tên/nhận diện "Nexora" và tông cam; nếu một asset chưa kịp làm lại thì phải nêu rõ trong change, không để logo cũ lẫn vào.
 - **FR-003**: Vì đây là **sản phẩm mới, chưa có người dùng**, Feature MUST đổi **sạch cả định danh lưu trữ** — tiền tố khoá `chrome.storage` (`nb.*`), tên IndexedDB và các tên kho lưu (`src/store/db.ts`) — cùng tên hiển thị, **không cần bước di trú**; vẫn phải kiểm không có dữ liệu nào bị mồ côi trong lúc phát triển.
 - **FR-004**: Repo MUST ghi lại rõ cái gì đã đổi (tên hiển thị, định danh lưu trữ, `package.json` name, URL repo, namespace phân tích) để người đọc biết phạm vi đổi tên; URL repo/loại giấy phép không đổi trừ khi người dùng yêu cầu riêng.
 
@@ -281,7 +281,7 @@ Mọi icon trong panel và Cài đặt theo cùng một hệ: nét mảnh, cùng
 
 - **Design Token**: tập biến màu/khoảng cách/bo góc/kiểu chữ/đổ bóng, cấp 1 (Base) và cấp 2 (alias Text/Icon/Stroke/Bg); Brand override sang cam; nguồn duy nhất cho mọi component.
 - **UI Kit component**: thành phần dùng chung có prop/variant (Button, IconButton, Field, Input, Select, Card, Chip, Switch, Menu, Tooltip, Notice, EmptyState, bộ icon); không lộ giá trị cứng.
-- **Brand/Asset**: logo, mark, ảnh nền và icon mang tên "Nexora TTT" và tông cam.
+- **Brand/Asset**: logo, mark, ảnh nền và icon mang tên "Nexora" và tông cam.
 - **ControlledPagesPanel (khung trang)**: khung thu gọn được trong panel; mỗi mục là một tab đang điều khiển (favicon, tiêu đề, tên miền, hành động bỏ chia sẻ); có trạng thái mở/đóng.
 - **Locale catalogue**: ba tệp `en`, `zh_CN`, `zh_TW`; mỗi chuỗi mới phải có ở cả ba.
 
@@ -289,7 +289,7 @@ Mọi icon trong panel và Cài đặt theo cùng một hệ: nét mảnh, cùng
 
 ### Measurable Outcomes
 
-- **SC-001**: 0 chuỗi "Nanobrowser" lộ ra cho người dùng trong bản build; 100% chỗ người dùng thấy đọc "Nexora TTT" (tên extension, panel, welcome, Cài đặt/About, tài liệu, store).
+- **SC-001**: 0 chuỗi "Nanobrowser" lộ ra cho người dùng trong bản build; 100% chỗ người dùng thấy đọc "Nexora" (tên extension, panel, welcome, Cài đặt/About, tài liệu, store).
 - **SC-002**: 100% hành động nhấn mạnh (nút chính, mục đang chọn, focus ring) dùng token Brand cam; không còn nút/điểm nhấn màu xanh dương cũ lẫn vào ở light lẫn dark.
 - **SC-003**: Chữ liên kết và chữ thường đạt tương phản WCAG **AA** trên nền của nó ở cả light và dark (kiểm tra trên bảng token).
 - **SC-004**: Cả hai màn hình (panel và Cài đặt) dùng chung UI kit cho nút/thẻ/switch/nhập liệu; 0 chỗ hard-code hex ngoài token trong component (lint/theo dõi bằng review).

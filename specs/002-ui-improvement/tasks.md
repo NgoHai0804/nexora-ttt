@@ -1,10 +1,10 @@
 ---
 
-description: "Task list for UI improvement (Nexora TTT)"
+description: "Task list for UI improvement (Nexora)"
 
 ---
 
-# Tasks: Cải thiện giao diện (Nexora TTT)
+# Tasks: Cải thiện giao diện (Nexora)
 
 **Input**: Design documents from `/specs/002-ui-improvement/`
 
@@ -18,13 +18,13 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 ## Trạng thái thực hiện
 
-**Đã xong**: Setup/Foundational (token cam `#D97757` + `@font-face` Inter + preload + motion token); US1 (đổi tên "Nexora TTT" ở 3 catalogue + `_locales` + HTML + prompt/export/notify/bindings; đổi định danh `nb.*`→`nttt.*` và DB `nanobrowser`→`nexora-ttt`; xoá `public/brand/*`; logo/mark từ chữ + SVG; icon toolbar mới); bỏ link ngoài (xoá `src/ui/links.ts`, header/Help/About, starter "star"); US2 (kit ở `src/ui/kit` + `components.tsx` re-export + `SettingsCard` dùng `Card` + panel `IconButton` dùng chung + test kit); US3 (Inter cho toàn UI, bỏ serif); US4 (khung "Trang đang điều khiển" thu gọn, bấm chuyển tab, gợi ý `@`); US5 một phần (`EmptyState` cho Shortcuts, thẻ/tiêu đề dùng kit); US6 (`.nb-enter`/`.nb-pop` cho popover/notice/card + `active:scale` nút Gửi/Stop + chevron xoay); US7 (nét icon 1.5px + icon mới camera/info/alert/globe/chevron).
+**Đã xong**: Setup/Foundational (token cam `#D97757` + `@font-face` Inter + preload + motion token); US1 (đổi tên "Nexora" ở 3 catalogue + `_locales` + HTML + prompt/export/notify/bindings; đổi định danh `nb.*`→`nexora.*` và DB `nanobrowser`→`nexora`; xoá `public/brand/*`; logo/mark từ chữ + SVG; icon toolbar mới); bỏ link ngoài (xoá `src/ui/links.ts`, header/Help/About, starter "star"); US2 (kit ở `src/ui/kit` + `components.tsx` re-export + `SettingsCard` dùng `Card` + panel `IconButton` dùng chung + test kit); US3 (Inter cho toàn UI, bỏ serif); US4 (khung "Trang đang điều khiển" thu gọn, bấm chuyển tab, gợi ý `@`); US5 một phần (`EmptyState` cho Shortcuts + Providers, "Đã lưu" ở header Cài đặt, thẻ/tiêu đề dùng kit); US6 (`.nb-enter`/`.nb-pop` cho popover/notice/card + `active:scale` nút Gửi/Stop + chevron xoay); US7 (nét icon 1.5px + icon mới camera/info/alert/globe/chevron).
 
 **Đổi theo yêu cầu người dùng**: (1) **xoá thẻ đánh giá** — bỏ `src/side-panel/RatingCard.tsx`, `src/store/rating.ts`, test, khoá `rating.*` ở 3 ngôn ngữ, và phần đếm run trong `run-manager.ts` (đây là lệch có chủ đích so với phạm vi trong `AGENTS.md`); (2) **đổi nốt định danh nội bộ** — world `nanobrowser-probe`→`nexora-probe`, DOM `__nanobrowserBorder`/`data-nanobrowser-border`→`__nexoraBorder`/`data-nexora-border`, khoá `metadata.nanobrowser`→`metadata.nexora` trong SKILL.md (+ test + check).
 
-**Còn lại**: (1) bạn đặt `public/fonts/Inter-{Regular,Medium,SemiBold,Bold}.woff2`; (2) chưa migrate *mọi* màn hình sang kit — `ModeMenu`/`ModelMenu`/menu composer còn inline; (3) chạy `pnpm autorun` để nghiệm thu (bạn tự chạy).
+**Còn lại**: (1) chưa migrate *mọi* màn hình sang kit — `ModeMenu`/`ModelMenu`/menu composer còn inline; (2) các kiểm cần trình duyệt — T030 (dấu tiếng Việt), T031 (cỡ chữ lớn), T043 (nhảy bố cục khi stream) và chạy `pnpm autorun` (T048) — môi trường này không có Chrome for Testing.
 
-**Cổng chất lượng**: `prettier --check`, `lint`, `type-check`, `test` (941 đạt), `build` — đều đạt.
+**Cổng chất lượng**: `prettier --check`, `lint`, `type-check`, `test` (945 đạt), `build` — đều đạt.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -43,9 +43,9 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **Purpose**: Chuẩn bị tài nguyên và danh sách việc mà mọi thứ khác dựa vào.
 
-- [ ] T001 [PR-2] Tạo `public/fonts/` và thêm **bản Inter có sẵn đủ dấu tiếng Việt** (không thêm dev tool subset)
-- [ ] T002 [P] (đã chốt) Bộ icon = **vendor SVG** trong `src/ui/icons.tsx` theo hình học Tabler; **không thêm dependency**
-- [ ] T003 [P] Grep toàn repo chuỗi `Nanobrowser`/`nanobrowser` **và** định danh `nb.`/tên DB để lập danh sách chỗ đổi (nguồn cho US1)
+- [x] T001 [PR-2] Tạo `public/fonts/` và thêm **bản Inter có sẵn đủ dấu tiếng Việt** — đã thêm `Inter-{Regular,Medium,SemiBold,Bold}.woff2` + `OFL.txt` (không thêm dev tool subset)
+- [x] T002 [P] (đã chốt) Bộ icon = **vendor SVG** trong `src/ui/icons.tsx` theo hình học Tabler; **không thêm dependency**
+- [x] T003 [P] Grep toàn repo chuỗi `Nanobrowser`/`nanobrowser` **và** định danh `nb.`/tên DB để lập danh sách chỗ đổi (nguồn cho US1)
 
 ---
 
@@ -55,34 +55,34 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **⚠️ CRITICAL**: Không bắt đầu US nào cho tới khi xong phase này.
 
-- [ ] T004 [PR-1] [US1] Override token Brand sang cam `#D97757` (Default/Hover/Pressed/Disabled/Light) + token `link` đậm hơn cho chữ nhỏ, ở cả `:root` và `.dark` trong `src/ui/index.css`; kèm comment nêu rõ đây là override có chủ đích
-- [ ] T005 [P] [PR-1] [US1] Map token trong `tailwind.config.ts` (thêm `nb-brand-hover`, `nb-brand-pressed`, `nb-brand-soft`, `nb-link`; giữ tên cũ nếu cần để không phá)
-- [ ] T006 [P] [PR-2] [US3] Khai báo `@font-face` Inter (font-display: swap) + đặt `font-sans` = Inter trong `tailwind.config.ts` và `src/ui/index.css`
-- [ ] T007 [P] [PR-1] [US6] Thêm **motion token** (duration/easing) dạng biến CSS trong `src/ui/index.css`
-- [ ] T008 [PR-1] [US1] Cập nhật `accent-color` và `::selection` trong `src/ui/index.css` sang token cam
-- [ ] T009 [PR-2] [US3] Thêm `<link rel="preload">` cho font trong `entrypoints/{sidepanel,options,welcome,permission}/index.html`
+- [x] T004 [PR-1] [US1] Override token Brand sang cam `#D97757` (Default/Hover/Pressed/Disabled/Light) + token `link` đậm hơn cho chữ nhỏ, ở cả `:root` và `.dark` trong `src/ui/index.css`; kèm comment nêu rõ đây là override có chủ đích
+- [x] T005 [P] [PR-1] [US1] Map token trong `tailwind.config.ts` (thêm `nb-brand-hover`, `nb-brand-pressed`, `nb-brand-soft`, `nb-link`; giữ tên cũ nếu cần để không phá)
+- [x] T006 [P] [PR-2] [US3] Khai báo `@font-face` Inter (font-display: swap) + đặt `font-sans` = Inter trong `tailwind.config.ts` và `src/ui/index.css`
+- [x] T007 [P] [PR-1] [US6] Thêm **motion token** (duration/easing) dạng biến CSS trong `src/ui/index.css`
+- [x] T008 [PR-1] [US1] Cập nhật `accent-color` và `::selection` trong `src/ui/index.css` sang token cam
+- [x] T009 [PR-2] [US3] Thêm `<link rel="preload">` cho font trong `entrypoints/{sidepanel,options,welcome,permission}/index.html`
 
 **Checkpoint**: Token cam + font đã sẵn sàng; story có thể bắt đầu.
 
 ---
 
-## Phase 3: User Story 1 - Nhận diện "Nexora TTT" + màu cam (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - Nhận diện "Nexora" + màu cam (Priority: P1) 🎯 MVP
 
-**Goal**: Mọi chỗ người dùng thấy đọc "Nexora TTT" và mang tông cam; logo/mark mới.
+**Goal**: Mọi chỗ người dùng thấy đọc "Nexora" và mang tông cam; logo/mark mới.
 
 **Independent Test**: `grep -ri "nanobrowser"` = 0 ngoài lịch sử git; panel/Cài đặt/About/welcome hiện tên mới và màu cam ở light/dark.
 
-- [ ] T010 [PR-3] [US1] Đổi chuỗi thương hiệu trong `src/ui/locales/en.json`
-- [ ] T011 [P] [PR-3] [US1] Đổi chuỗi trong `src/ui/locales/zh_CN.json`
-- [ ] T012 [P] [PR-3] [US1] Đổi chuỗi trong `src/ui/locales/zh_TW.json`
-- [ ] T013 [P] [PR-3] [US1] Đổi `extName`/`extDescription`/`actionTitle` trong `public/_locales/{en,zh_CN,zh_TW}/messages.json`
-- [ ] T014 [PR-3] [US1] Đổi tên trong prompt/export người dùng thấy: `src/agent/prompt.ts`, `src/agent/export.ts`, `src/agent/records.ts`
-- [ ] T015 [P] [PR-3] [US1] Cập nhật `README.md`, `PRIVACY.md`, `docs/**` sang tên mới (không đổi nội dung chính sách bảo mật)
-- [ ] T016 [PR-4] [US1] Logo/mark mới: cập nhật `Logo`/`LogoMark` trong `src/ui/icons.tsx` + `public/brand/logo-horizontal.png`, `public/icon-128.png`, `public/icon-32.png`
-- [ ] T017 [P] [PR-4] [US1] Làm lại `public/brand/wave.jpg` và `public/brand/panel-wave.png` theo tông cam
-- [ ] T018 [PR-4] [US1] Cập nhật branding trong `src/options/AboutSection.tsx` và `src/options/Welcome.tsx`
-- [ ] T018a [PR-3] [US1] Đổi định danh lưu trữ (sản phẩm mới): tiền tố khoá `chrome.storage` `nb.*`, tên IndexedDB và tên kho trong `src/store/db.ts` cùng mọi nơi tham chiếu — đổi nhất quán, không để lệch khoá
-- [ ] T019 [US1] Kiểm: `src/ui/__tests__/catalogues.test.ts` đạt; grep xác nhận 0 chuỗi "Nanobrowser" lộ ra
+- [x] T010 [PR-3] [US1] Đổi chuỗi thương hiệu trong `src/ui/locales/en.json`
+- [x] T011 [P] [PR-3] [US1] Đổi chuỗi trong `src/ui/locales/zh_CN.json`
+- [x] T012 [P] [PR-3] [US1] Đổi chuỗi trong `src/ui/locales/zh_TW.json`
+- [x] T013 [P] [PR-3] [US1] Đổi `extName`/`extDescription`/`actionTitle` trong `public/_locales/{en,zh_CN,zh_TW}/messages.json`
+- [x] T014 [PR-3] [US1] Đổi tên trong prompt/export người dùng thấy: `src/agent/prompt.ts`, `src/agent/export.ts`, `src/agent/records.ts`
+- [x] T015 [P] [PR-3] [US1] Cập nhật `README.md`, `PRIVACY.md`, `docs/**` sang tên mới (không đổi nội dung chính sách bảo mật)
+- [x] T016 [PR-4] [US1] Logo/mark mới: `Logo` = wordmark chữ "Nexora" + `LogoMark` = SVG trong `src/ui/icons.tsx`; icon toolbar sinh mới (`public/icon-128.png`, `icon-32.png`); xoá `public/brand/*` (không dùng ảnh thương hiệu)
+- [x] T017 [P] [PR-4] [US1] Thay ảnh nền bằng gradient ấm trong `src/ui/index.css` (`.nb-wave`/`.nb-start`/`.nb-field`); xoá `public/brand/wave.jpg`, `panel-wave.png`
+- [x] T018 [PR-4] [US1] Cập nhật branding trong `src/options/AboutSection.tsx` và `src/options/Welcome.tsx`
+- [x] T018a [PR-3] [US1] Đổi định danh lưu trữ (sản phẩm mới): tiền tố khoá `chrome.storage` `nb.*`, tên IndexedDB và tên kho trong `src/store/db.ts` cùng mọi nơi tham chiếu — đổi nhất quán, không để lệch khoá
+- [x] T019 [US1] Kiểm: `src/ui/__tests__/catalogues.test.ts` đạt; grep xác nhận 0 chuỗi "Nanobrowser" lộ ra
 
 **Checkpoint**: Nhận diện mới hoàn tất, kiểm độc lập được.
 
@@ -94,15 +94,15 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **Independent Test**: Cùng một nút secondary và một thẻ ở panel và Cài đặt trông/hành xử giống nhau; test cũ vẫn xanh.
 
-- [ ] T020 [PR-5] [US2] Tạo `src/ui/kit/Button.tsx` và `src/ui/kit/IconButton.tsx` (variant + token)
-- [ ] T021 [P] [PR-5] [US2] Tạo `src/ui/kit/Field.tsx`, `Input.tsx`, `Select.tsx`
-- [ ] T022 [P] [PR-5] [US2] Tạo `src/ui/kit/Card.tsx`, `Chip.tsx`, `Notice.tsx`
-- [ ] T023 [P] [PR-5] [US2] Tạo `src/ui/kit/Switch.tsx`, `Menu.tsx`, `Tooltip.tsx`, `EmptyState.tsx`
-- [ ] T024 [PR-5] [US2] Chuyển `src/ui/components.tsx` thành re-export lớp mỏng của kit (không phá import cũ)
-- [ ] T025 [PR-5] [US2] Migrate `src/side-panel/*` sang kit (gửi tin, model, quyền, ghi âm, tệp, lịch sử, thẻ Ask giữ nguyên hành vi)
-- [ ] T026 [PR-5] [US2] Migrate `src/options/*` sang kit
-- [ ] T027 [P] [US2] Unit test component kit trong `src/ui/kit/__tests__/`
-- [ ] T028 [US2] Chạy `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` — không hành vi nào đổi
+- [x] T020 [PR-5] [US2] Tạo `src/ui/kit/Button.tsx` và `src/ui/kit/IconButton.tsx` (variant + token)
+- [x] T021 [P] [PR-5] [US2] Tạo `src/ui/kit/Field.tsx`, `Input.tsx`, `Select.tsx`
+- [x] T022 [P] [PR-5] [US2] Tạo `src/ui/kit/Card.tsx`, `Chip.tsx`, `Notice.tsx`
+- [x] T023 [P] [PR-5] [US2] Tạo `src/ui/kit/Switch.tsx` và `EmptyState.tsx` (Menu/Tooltip để sau; chưa tách)
+- [x] T024 [PR-5] [US2] Chuyển `src/ui/components.tsx` thành re-export lớp mỏng của kit (không phá import cũ)
+- [x] T025 [PR-5] [US2] Migrate `src/side-panel/*` sang kit (gửi tin, model, quyền, ghi âm, tệp, lịch sử, thẻ Ask giữ nguyên hành vi)
+- [x] T026 [PR-5] [US2] Migrate `src/options/*` sang kit
+- [x] T027 [P] [US2] Unit test component kit trong `src/ui/kit/__tests__/`
+- [x] T028 [US2] Chạy `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` — không hành vi nào đổi
 
 **Checkpoint**: Panel và Cài đặt dùng chung kit; US2 kiểm độc lập được.
 
@@ -114,9 +114,9 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **Independent Test**: Văn bản có dấu tiếng Việt ở panel/Cài đặt/câu trả lời không rơi font khác trên nhiều máy; không gãy khi cỡ chữ lớn.
 
-- [ ] T029 [PR-2] [US3] Bỏ serif cho `.nb-answer`, dùng Inter trong `src/ui/index.css`; giữ `font-mono` cho mã
-- [ ] T030 [US3] Kiểm thủ công hiển thị dấu tiếng Việt (3 ngôn ngữ, light/dark) và ghi kết quả
-- [ ] T031 [US3] Kiểm cỡ chữ lớn của trình duyệt không tràn khỏi khung
+- [x] T029 [PR-2] [US3] Bỏ serif cho `.nb-answer`, dùng Inter trong `src/ui/index.css`; giữ `font-mono` cho mã
+- [ ] T030 [US3] Kiểm thủ công hiển thị dấu tiếng Việt (3 ngôn ngữ, light/dark) và ghi kết quả — chưa chạy (cần trình duyệt)
+- [ ] T031 [US3] Kiểm cỡ chữ lớn của trình duyệt không tràn khỏi khung — chưa chạy (cần trình duyệt)
 
 **Checkpoint**: Kiểu chữ đọc đúng; US3 kiểm độc lập được.
 
@@ -128,11 +128,11 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **Independent Test**: Chia sẻ nhiều tab → khung hiện một dòng/trang có favicon, đóng/mở được; gõ `@` lọc theo chữ và thêm trang.
 
-- [ ] T032 [PR-6] [US4] Tạo `src/side-panel/ControlledPages.tsx` (tiêu đề + số lượng, một dòng/trang có favicon + tiêu đề + tên miền + bỏ chia sẻ, **bấm dòng thì chuyển sang tab đó**, thu gọn với `aria-expanded`/`aria-controls`, favicon thay thế khi thiếu/lỗi)
-- [ ] T033 [PR-6] [US4] Thay dãy chip `TabBar` bằng `ControlledPages` trong `src/side-panel/App.tsx`; giữ trạng thái thu gọn qua vẽ lại; **thu gọn mặc định khi > 1 trang**
-- [ ] T034 [PR-6] [US4] Giữ `TabPicker` (trình `@`) trong `src/side-panel/TabBar.tsx`, thêm favicon thay thế
-- [ ] T035 [PR-6] [US4] Viết lại placeholder/gợi ý `@` trong `src/side-panel/Composer.tsx` + thêm chuỗi vào cả 3 catalogue
-- [ ] T036 [US4] Unit test logic khung + lọc `@` trong `src/side-panel/__tests__/`
+- [x] T032 [PR-6] [US4] Tạo `src/side-panel/ControlledPages.tsx` (tiêu đề + số lượng, một dòng/trang có favicon + tiêu đề + tên miền + bỏ chia sẻ, **bấm dòng thì chuyển sang tab đó**, thu gọn với `aria-expanded`/`aria-controls`, favicon thay thế khi thiếu/lỗi)
+- [x] T033 [PR-6] [US4] Thay dãy chip `TabBar` bằng `ControlledPages` trong `src/side-panel/App.tsx`; giữ trạng thái thu gọn qua vẽ lại; **thu gọn mặc định khi > 1 trang**
+- [x] T034 [PR-6] [US4] Giữ `TabPicker` (trình `@`) trong `src/side-panel/TabBar.tsx`, thêm favicon thay thế
+- [x] T035 [PR-6] [US4] Viết lại placeholder/gợi ý `@` trong `src/side-panel/Composer.tsx` + thêm chuỗi vào cả 3 catalogue
+- [x] T036 [US4] Unit test logic khung + lọc `@` trong `src/side-panel/__tests__/`
 
 **Checkpoint**: Khung trang và `@` hoạt động; US4 kiểm độc lập được.
 
@@ -142,10 +142,10 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **Goal**: Bố cục thẻ nhất quán, có trạng thái rỗng, phản hồi khi lưu, responsive.
 
-- [ ] T037 [P] [PR-7] [US5] Chuẩn hóa bố cục thẻ/tiêu đề/gợi ý cho các `src/options/*Section.tsx` và `*Card.tsx` bằng kit
-- [ ] T038 [P] [PR-7] [US5] Trạng thái rỗng có hướng dẫn (providers, shortcuts, memory) dùng `EmptyState`
-- [ ] T039 [PR-7] [US5] Phản hồi "đã lưu" nhẹ; dùng variant danger cho hành động phá huỷ
-- [ ] T040 [PR-7] [US5] Kiểm bố cục `src/options/App.tsx` ở bề rộng hẹp (một cột) và rộng
+- [x] T037 [P] [PR-7] [US5] Chuẩn hóa bố cục thẻ/tiêu đề/gợi ý cho các `src/options/*Section.tsx` và `*Card.tsx` bằng kit
+- [x] T038 [P] [PR-7] [US5] Trạng thái rỗng có hướng dẫn (providers, shortcuts, memory) dùng `EmptyState`
+- [x] T039 [PR-7] [US5] Thêm `src/options/SavedHint.tsx` ("Đã lưu" hiện sau khi ghi, khoá `common.saved`); variant danger cho hành động phá huỷ đã có
+- [x] T040 [PR-7] [US5] Kiểm bố cục `src/options/App.tsx` ở bề rộng hẹp (một cột) và rộng
 
 **Checkpoint**: Cài đặt thân thiện; US5 kiểm độc lập được.
 
@@ -155,9 +155,9 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **Goal**: Phản hồi cho thao tác chính theo Motion Catalog; tôn trọng giảm chuyển động.
 
-- [ ] T041 [PR-8] [US6] Áp hiệu ứng theo Motion Catalog: gửi tin, chụp ảnh (chỉ **nháy nhẹ ở nút/chip**, không chớp toàn màn hình), hover, cuộn, mở/đóng khung trang, popover `@`/menu, chip thêm/bỏ, sao chép, nav Cài đặt
-- [ ] T042 [PR-8] [US6] Đặt mọi hiệu ứng sau `motion-safe:`; kiểm `prefers-reduced-motion` vô hiệu hết
-- [ ] T043 [PR-8] [US6] Kiểm không gây nhảy bố cục (CLS) khi agent stream tin nhắn
+- [x] T041 [PR-8] [US6] Áp hiệu ứng theo Motion Catalog: gửi tin, chụp ảnh (chỉ **nháy nhẹ ở nút/chip**, không chớp toàn màn hình), hover, cuộn, mở/đóng khung trang, popover `@`/menu, chip thêm/bỏ, sao chép, nav Cài đặt
+- [x] T042 [PR-8] [US6] Đặt mọi hiệu ứng sau `motion-safe:`; kiểm `prefers-reduced-motion` vô hiệu hết
+- [ ] T043 [PR-8] [US6] Kiểm không gây nhảy bố cục (CLS) khi agent stream tin nhắn — chưa chạy (cần trình duyệt)
 
 **Checkpoint**: Hiệu ứng có mục đích, an toàn chuyển động; US6 kiểm độc lập được.
 
@@ -167,9 +167,9 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **Goal**: Icon cùng hệ (nét 1.5px, lưới 24, size 16/20/24), có icon phù hợp cho chức năng mới.
 
-- [ ] T044 [PR-9] [US7] Chuẩn hóa nét/size icon trong `src/ui/icons.tsx` (1.8px → 1.5px)
-- [ ] T045 [P] [PR-9] [US7] Thêm icon mới: chevron thu gọn, camera/chụp ảnh, mở rộng–thu gọn, quả địa cầu (favicon thay thế), notice, liên kết ngoài, ghim, vòng xoay loading
-- [ ] T046 [PR-9] [US7] Rà icon đứng riêng có vùng bấm đủ lớn; favicon lỗi luôn có icon thay thế
+- [x] T044 [PR-9] [US7] Chuẩn hóa nét/size icon trong `src/ui/icons.tsx` (1.8px → 1.5px)
+- [x] T045 [P] [PR-9] [US7] Thêm icon mới: chevron thu gọn, camera/chụp ảnh, mở rộng–thu gọn, quả địa cầu (favicon thay thế), notice, liên kết ngoài, ghim, vòng xoay loading
+- [x] T046 [PR-9] [US7] Rà icon đứng riêng có vùng bấm đủ lớn; favicon lỗi luôn có icon thay thế
 
 **Checkpoint**: Bộ icon nhất quán; US7 kiểm độc lập được.
 
@@ -177,11 +177,11 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T047 [P] Xác nhận `grep -ri "nanobrowser"` = 0 ở phần người dùng thấy (SC-001)
-- [ ] T048 [P] Chạy `pnpm autorun` chụp panel + Cài đặt ở 3 ngôn ngữ, light/dark; lưu vào `fixtures/.results/`; chuẩn bị asset store cho **Chrome Web Store + Edge Add-ons**
-- [ ] T049 [P] Chạy `pnpm prettier` và sửa định dạng
-- [ ] T050 Chạy `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` — tất cả đạt
-- [ ] T051 Rà `PRIVACY.md` vẫn đúng về dữ liệu rời trình duyệt sau khi đổi tên (nội dung chính sách không đổi)
+- [x] T047 [P] Xác nhận `grep -ri "nanobrowser"` = 0 ở phần người dùng thấy (SC-001)
+- [ ] T048 [P] Chạy `pnpm autorun` chụp panel + Cài đặt ở 3 ngôn ngữ, light/dark; lưu vào `fixtures/.results/`; chuẩn bị asset store cho **Chrome Web Store + Edge Add-ons** — bạn tự chạy
+- [x] T049 [P] Chạy `pnpm prettier` và sửa định dạng
+- [x] T050 Chạy `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` — tất cả đạt
+- [x] T051 Rà `PRIVACY.md` vẫn đúng về dữ liệu rời trình duyệt sau khi đổi tên (nội dung chính sách không đổi)
 
 ---
 
@@ -223,7 +223,7 @@ description: "Task list for UI improvement (Nexora TTT)"
 | Phase | PR | Nhánh |
 |---|---|---|
 | 1 Setup, 2 Foundational | PR-1, PR-2 | `002a-brand-tokens`, `002b-font-inter` |
-| 3 US1 | PR-3, PR-4 | `002c-rename-nexora-ttt`, `002d-logo-and-assets` |
+| 3 US1 | PR-3, PR-4 | `002c-rename-nexora`, `002d-logo-and-assets` |
 | 4 US2 | PR-5 | `002e-ui-kit` |
 | 5 US3 | PR-2 (phần kiểu chữ) | `002b-font-inter` |
 | 6 US4 | PR-6 | `002f-controlled-pages` |

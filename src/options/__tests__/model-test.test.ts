@@ -32,11 +32,11 @@ const provider = (): ProviderConfig => ({
   models: [{ name: 'm', tested: { maxOutput: 2048, contextWindow: 20_000, vision: false, at: 'then' } }],
 });
 
-const tested = (local: Record<string, unknown>) => (local['nttt.providers'] as ProviderConfig[])[0].models[0].tested;
+const tested = (local: Record<string, unknown>) => (local['nexora.providers'] as ProviderConfig[])[0].models[0].tested;
 
 describe('saveTest', () => {
   it('forgets the window and the output limit runs learnt when the whole test ran, and keeps the other answers', async () => {
-    const local = await fakeChrome({ 'nttt.providers': [provider()] });
+    const local = await fakeChrome({ 'nexora.providers': [provider()] });
     await saveTest('p', undefined, 'm', {
       result: { ok: true, toolCalling: true, ms: 1 },
       patch: { noToolCalling: false, tested: { reasons: true } },
@@ -47,13 +47,13 @@ describe('saveTest', () => {
   });
 
   it('forgets it also when the whole test learnt nothing new', async () => {
-    const local = await fakeChrome({ 'nttt.providers': [provider()] });
+    const local = await fakeChrome({ 'nexora.providers': [provider()] });
     await saveTest('p', undefined, 'm', { result: { ok: true, toolCalling: true, ms: 1 }, patch: {} });
     expect(tested(local)).toEqual({ vision: false, at: 'then' });
   });
 
   it('keeps it when only the API was read', async () => {
-    const local = await fakeChrome({ 'nttt.providers': [provider()] });
+    const local = await fakeChrome({ 'nexora.providers': [provider()] });
     await saveTest('p', undefined, 'm', { patch: { fromApi: undefined } });
     expect(tested(local)).toMatchObject({ maxOutput: 2048, contextWindow: 20_000 });
   });

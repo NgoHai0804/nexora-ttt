@@ -19,4 +19,4 @@ Các trang fixture là những trang web tĩnh dựng sẵn để kiểm thử l
 
 - [Các kiểm tra tự động](automated-checks.md)
 - [Bảng thử (test panel)](test-panel.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

@@ -23,6 +23,7 @@ import type { ModelEntry, ProviderConfig } from '@src/store/settings';
 import type { ModelRef } from '@src/store/types';
 import { newId } from '@src/store/conversations';
 import { Button, Input, Notice, Select } from '@src/ui/components';
+import { EmptyState } from '@src/ui/kit';
 import { SettingsCard } from './SettingsCard';
 import { VoiceCard } from './VoiceCard';
 import { listProblem, saveTest, testModel, wholeTestOnAdd } from './model-test';
@@ -205,7 +206,9 @@ export function ProvidersSection() {
               <ProviderItem key={p.id} provider={p} />
             ))}
           </ul>
-        ) : null}
+        ) : (
+          <EmptyState title={t('providers.empty')} description={t('providers.emptyHint')} />
+        )}
         <AddProvider onAdd={choice => void add(choice)} />
       </SettingsCard>
     </section>

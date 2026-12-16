@@ -51,7 +51,7 @@ defineCheck({
           typeof m.content === 'string' ? [m.content] : (m.content as Array<{ text?: string }>).map(p => p.text ?? ''),
         )
         .join('\n');
-      const scope = (await chrome.storage.session.get('nttt.scope'))['nttt.scope'] as
+      const scope = (await chrome.storage.session.get('nexora.scope'))['nexora.scope'] as
         { tabs: Record<string, { conversationId: string }> } | undefined;
       const conversationId = scope?.tabs[id]?.conversationId ?? '';
       // A worker's own messages do not reach its listeners, so the export is built here as the worker builds it.

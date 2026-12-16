@@ -21,4 +21,4 @@ Bạn có thể đưa thêm ảnh và văn bản cho agent, và để agent tả
 - [Chế độ quyền](permission-modes.md)
 - [Nhà cung cấp model](model-providers.md)
 - [Tệp đã lưu](saved-files.md)
-- [Tài liệu Nexora TTT](../README.md)
+- [Tài liệu Nexora](../README.md)

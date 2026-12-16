@@ -1,5 +1,5 @@
 // Shortcuts: saved prompts the user starts with `/`. Each is stored as the text of an Agent Skills file (`SKILL.md`):
-// YAML front matter with `name` and `description`, the Nexora TTT fields under `metadata.nexora`, then the
+// YAML front matter with `name` and `description`, the Nexora fields under `metadata.nexora`, then the
 // prompt. Only this module writes the files, so the parser reads the subset it writes: scalars, nested maps by
 // indentation, and quoted strings.
 import { db } from './db';

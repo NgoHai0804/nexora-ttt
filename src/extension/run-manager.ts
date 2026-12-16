@@ -738,10 +738,10 @@ export class RunManager {
       // would run the move again.
       await deleteOldChats();
       await chrome.storage.local.remove([
-        'nttt.settings',
-        'nttt.providers',
-        'nttt.keys',
-        'nttt.siteRules',
+        'nexora.settings',
+        'nexora.providers',
+        'nexora.keys',
+        'nexora.siteRules',
         UPGRADE_KEY,
         WHATS_NEW_KEY,
         ...OLD_KEYS,

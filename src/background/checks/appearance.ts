@@ -12,8 +12,8 @@ type Theme = 'light' | 'dark';
 const THEMES: Theme[] = ['light', 'dark'];
 
 async function setTheme(theme: Theme | 'system'): Promise<void> {
-  const stored = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] ?? {};
-  await chrome.storage.local.set({ 'nttt.settings': { ...stored, theme } });
+  const stored = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] ?? {};
+  await chrome.storage.local.set({ 'nexora.settings': { ...stored, theme } });
   await sleep(400);
 }
 
@@ -26,7 +26,8 @@ defineCheck({
   title: 'The brand in light and dark',
   description: 'Screenshots of the panel, a write card, Recent tasks, Settings and the welcome page in both themes.',
   async run() {
-    const stored = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] as { theme?: Theme } | undefined;
+    const stored = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] as
+      { theme?: Theme } | undefined;
     const before = stored?.theme ?? 'system';
     await seedFixtureModel();
     await scriptReplies([

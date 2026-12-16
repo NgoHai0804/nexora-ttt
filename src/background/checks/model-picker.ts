@@ -11,7 +11,7 @@ const LLM = 'http://localhost:8787/__llm';
 const options = (op: string, extra: Record<string, unknown> = {}) =>
   chrome.runtime.sendMessage({ nbTest: 'options', op, ...extra }) as Promise<{ ok: boolean }>;
 const settings = async () =>
-  (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] as {
+  (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] as {
     reasoning: string;
     defaultModel: { model: string };
   };
@@ -24,9 +24,9 @@ defineCheck({
     'The effort row per capability, a pill and a model writing the pair and the settings, the button, the line during a run, and the effort on Settings → Providers.',
   async run() {
     await seedFixtureModel();
-    const stored = (await chrome.storage.local.get('nttt.settings'))['nttt.settings'] ?? {};
+    const stored = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] ?? {};
     await chrome.storage.local.set({
-      'nttt.providers': [
+      'nexora.providers': [
         {
           ...FIXTURE_PROVIDER,
           models: [
@@ -36,7 +36,7 @@ defineCheck({
           ],
         },
       ],
-      'nttt.settings': { ...stored, reasoning: 'low' },
+      'nexora.settings': { ...stored, reasoning: 'low' },
     });
     const page = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/c-text.html`, active: false });
     await waitForLoad(page.id!);
@@ -111,9 +111,9 @@ defineCheck({
       await sleep(500);
       await pick('medium');
       await sleep(400);
-      const scope = (await chrome.storage.session.get('nttt.scope'))['nttt.scope'] as
+      const scope = (await chrome.storage.session.get('nexora.scope'))['nexora.scope'] as
         { tabs: Record<string, { conversationId: string }> } | undefined;
-      const key = `nttt.live.${scope?.tabs[id]?.conversationId}`;
+      const key = `nexora.live.${scope?.tabs[id]?.conversationId}`;
       const live = (await chrome.storage.session.get(key))[key] as { reasoning: string } | undefined;
       report.pillWritesPair = live?.reasoning === 'medium' && (await settings()).reasoning === 'medium';
       // Escape stops a run when the focus is outside a menu, even with the + menu left open.

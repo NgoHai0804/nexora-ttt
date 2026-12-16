@@ -37,7 +37,7 @@
 }
 
 /*
- * The brand (Nexora TTT). Primary #D97757 — a warm coral, close to Claude's — on a warm-neutral canvas in light; a warm
+ * The brand (Nexora). Primary #D97757 — a warm coral, close to Claude's — on a warm-neutral canvas in light; a warm
  * dark canvas in dark. These Brand tokens override the stack-kit web design system's blue on purpose: do not "fix" them
  * back to #2563EB. Text colours meet WCAG AA on the canvas, the surfaces and the cards (the link colour is a darker
  * shade than the brand fill so small text passes). Type is Inter (latin + Vietnamese), not the system's serif.
@@ -165,6 +165,28 @@ h3 {
 }
 .nb-pop {
   animation: nb-pop 0.12s ease-out both;
+}
+
+/* A one-shot flash for a screenshot of the page: an orange ring that widens and fades, plus a soft fill, over about
+   0.7s. It is local to the composer (never a full-screen white flash) and is reduced to nothing by the rule below. */
+@keyframes nb-shot {
+  0% {
+    opacity: 1;
+    box-shadow:
+      0 0 0 0 rgb(var(--nb-accent) / 0.55),
+      inset 0 0 0 2px rgb(var(--nb-accent) / 0.9);
+  }
+  100% {
+    opacity: 0;
+    box-shadow:
+      0 0 0 16px rgb(var(--nb-accent) / 0),
+      inset 0 0 0 2px rgb(var(--nb-accent) / 0);
+  }
+}
+.nb-shot {
+  border-radius: 16px;
+  background: rgb(var(--nb-accent) / 0.06);
+  animation: nb-shot 0.7s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {

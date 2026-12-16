@@ -2,7 +2,7 @@
 // public/theme-init.js applies the stored choice before first paint; this module keeps it current.
 export type ThemePreference = 'system' | 'light' | 'dark';
 
-const KEY = 'nttt.theme';
+const KEY = 'nexora.theme';
 const media = () => matchMedia('(prefers-color-scheme: dark)');
 
 export function storedTheme(): ThemePreference {

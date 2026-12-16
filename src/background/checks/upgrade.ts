@@ -19,8 +19,8 @@ import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 import { panel } from './panel-chat';
 
-const NB_KEYS = ['nttt.providers', 'nttt.keys', 'nttt.settings', 'nttt.siteRules', UPGRADE_KEY, WHATS_NEW_KEY];
-const CARD = "What's new in Nexora TTT 0.3";
+const NB_KEYS = ['nexora.providers', 'nexora.keys', 'nexora.settings', 'nexora.siteRules', UPGRADE_KEY, WHATS_NEW_KEY];
+const CARD = "What's new in Nexora 0.3";
 // The quick start's first fixed starter.
 const STARTER = 'Summarize this page';
 
@@ -164,9 +164,9 @@ defineCheck({
       return {
         record,
         shortcuts,
-        siteRules: Object.keys(afterSecond['nttt.siteRules'] as object),
-        providers: (afterSecond['nttt.providers'] as Array<{ id: string }>).map(p => p.id),
-        defaultModel: (afterSecond['nttt.settings'] as { defaultModel?: unknown }).defaultModel,
+        siteRules: Object.keys(afterSecond['nexora.siteRules'] as object),
+        providers: (afterSecond['nexora.providers'] as Array<{ id: string }>).map(p => p.id),
+        defaultModel: (afterSecond['nexora.settings'] as { defaultModel?: unknown }).defaultModel,
         download: download?.filename ?? (canSeeDownloads ? null : 'not checked without the downloads permission'),
         allowLine: !allAllowed,
         images: { card: cardImage },

@@ -1,0 +1,121 @@
+// The agent cursor's wiring: a pointer action starts the cursor on its way to where the layer is about to act, the
+// layer's press cue draws the click at the press itself, and the cursor follows an action the cue did not cover; a
+// screenshot fades the border out instead.
+import { describe, expect, it } from 'vitest';
+import type { Result, Session } from '@src/browser-control';
+import { borderCue, layerPort } from '../agent-session';
+import type { CursorMove, PageBorder } from '../border';
+
+type Inspected = { ok: true; point: { x: number; y: number } } | { ok: false };
+
+function fakeSession(
+  result: Result,
+  refs: Record<string, number> = {},
+  activeTabId: number | null = 1,
+  inspected: Inspected = { ok: true, point: { x: 0, y: 0 } },
+) {
+  return {
+    activeTabId,
+    call: async () => result,
+    hasTab: () => true,
+    inspectTarget: async () => inspected,
+    controller: {
+      registry: { get: (ref: string) => (ref in refs ? { tabId: refs[ref] } : undefined) },
+      tabState: () => ({ rev: 1, pending: [] }),
+    },
+  } as unknown as Session;
+}
+
+function fakeBorder() {
+  const moves: Array<{ tabId: number; move: CursorMove }> = [];
+  const captures: number[] = [];
+  const border: Pick<PageBorder, 'around' | 'cursor'> = {
+    around: async (tabId, run) => {
+      captures.push(tabId);
+      return run();
+    },
+    cursor: async (tabId, move) => {
+      moves.push({ tabId, move });
+    },
+  };
+  return { moves, captures, border };
+}
+
+function click(point: { x: number; y: number }): Result {
+  return {
+    ok: true,
+    text: '',
+    receipt: {
+      action: 'click',
+      target: '[e5] button "Buy"',
+      mechanism: 'pointer',
+      dispatched: true,
+      effect: { verdict: 'changed', signals: [] },
+    },
+    data: { point },
+  };
+}
+
+describe('the agent cursor', () => {
+  it('is moved to the point a click reported, on the tab the call named', async () => {
+    const { moves, border } = fakeBorder();
+    await layerPort(fakeSession(click({ x: 12, y: 34 }), { e5: 7 }), border).call('click', { ref: 'e5' });
+    expect(moves).toEqual([{ tabId: 7, move: { x: 12, y: 34 } }]);
+  });
+
+  it('is moved without a ripple for an action that clicked nowhere, such as a hover', async () => {
+    const { moves, border } = fakeBorder();
+    const hover: Result = {
+      ok: true,
+      text: '',
+      receipt: {
+        action: 'hover',
+        mechanism: 'pointer',
+        dispatched: true,
+        effect: { verdict: 'none', signals: [] },
+      },
+      data: { point: { x: 4, y: 5 } },
+    };
+    await layerPort(fakeSession(hover, {}, 9), border).call('hover', {});
+    expect(moves).toEqual([{ tabId: 9, move: { x: 4, y: 5 } }]);
+  });
+
+  it('draws the click at the press itself, on the point the layer names', async () => {
+    const { moves, border } = fakeBorder();
+    const cue = borderCue(border);
+    cue?.({ tabId: 4, x: 7, y: 8 });
+    expect(moves).toEqual([{ tabId: 4, move: { x: 7, y: 8, click: true } }]);
+    expect(borderCue(undefined)).toBeUndefined();
+  });
+
+  it('is not moved for a tool that reported no point, nor for a ref the session does not know', async () => {
+    const { moves, border } = fakeBorder();
+    await layerPort(fakeSession({ ok: true, text: '' }), border).call('snapshot', {});
+    await layerPort(fakeSession(click({ x: 1, y: 2 }), {}), border).call('click', { ref: 'e9' });
+    expect(moves).toEqual([]);
+  });
+
+  it('is not moved for a screenshot, which fades the border out instead', async () => {
+    const { moves, captures, border } = fakeBorder();
+    await layerPort(fakeSession({ ok: true, text: '' }, {}, 3), border).call('screenshot', {});
+    expect(captures).toEqual([3]);
+    expect(moves).toEqual([]);
+  });
+
+  it('starts towards its target before the layer acts, and follows the action where the cue did not draw it', async () => {
+    const { moves, border } = fakeBorder();
+    const session = fakeSession(click({ x: 12, y: 34 }), { e5: 7 }, 7, { ok: true, point: { x: 40, y: 50 } });
+    await layerPort(session, border).call('click', { target: { ref: 'e5' } });
+    expect(moves).toEqual([
+      { tabId: 7, move: { x: 40, y: 50 } },
+      { tabId: 7, move: { x: 12, y: 34 } },
+    ]);
+  });
+
+  it('goes ahead without a cursor for a target the layer cannot resolve', async () => {
+    const { moves, border } = fakeBorder();
+    const session = fakeSession(click({ x: 1, y: 2 }), {}, 5, { ok: false });
+    await layerPort(session, border).call('click', { target: { ref: 'e1' } });
+    expect(moves).toEqual([{ tabId: 5, move: { x: 1, y: 2 } }]);
+  });
+});

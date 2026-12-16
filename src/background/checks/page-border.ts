@@ -40,7 +40,7 @@ async function go(tabId: number, way: 'back' | 'forward', page: string, border: 
   return until(() => hasBorder(tabId), border);
 }
 
-/** How blue the image's left edge is, halfway down: the border is blue and violet over a white page. */
+/** How blue the image's left edge is, halfway down: the border is deep blue over a white page. */
 async function edgeBlue(base64: string): Promise<number> {
   const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);

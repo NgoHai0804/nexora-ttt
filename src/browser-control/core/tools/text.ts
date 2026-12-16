@@ -81,7 +81,7 @@ async function focusForText(ctx: ToolContext, target: ResolvedTarget, timeoutMs?
   const actionable = await waitForActionable(ctx, target, { pointer: true, editable: true, budgetMs: timeoutMs });
   const state = await stateOf(ctx, target);
   if (!state.focused) {
-    const click = await dispatchClick(ctx, target, actionable.point, {});
+    const click = await dispatchClick(ctx, target, actionable.point, { cue: false });
     if (click.dialog) {
       recordDialog(ctx, click.dialog);
       throw new LayerError('MODAL_PENDING', 'A dialog opened when the field was focused; nothing was typed.', {

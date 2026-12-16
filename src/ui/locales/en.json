@@ -10,7 +10,7 @@
   "general.language": "Language",
   "general.appearance": "Appearance",
   "general.pageBorder": "Show page border",
-  "general.pageBorderHint": "A glowing border around the page shows that the agent is working there.",
+  "general.pageBorderHint": "A glowing border around the page shows that the agent is working there, and a cursor where it clicks.",
   "general.keyboard": "Keyboard shortcut",
   "general.keyboardHint": "The keyboard shortcut that opens Nanobrowser in the side panel.",
   "general.openPanel": "Open side panel",

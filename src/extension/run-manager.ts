@@ -43,9 +43,9 @@ import type {
 } from '@src/store/types';
 import { EMPTY_GUARDS, UNFINISHED, ZERO_USAGE, addUsage } from '@src/store/types';
 import type { AttachmentRef, PanelCommand, PanelEventBody } from '@src/ui/protocol';
-import { createAgentSession, layerPort } from './agent-session';
+import { borderCue, createAgentSession, layerPort } from './agent-session';
 import { TabScope } from './bindings';
-import { PageBorder, injectBorder, listenForBorder } from './border';
+import { injectBorder, injectCursor, PageBorder, listenForBorder } from './border';
 import { addPromptRoute, controllerReady } from './layer';
 import { Permissions } from './permissions';
 import { PromptBroker } from './prompt-broker';
@@ -118,6 +118,7 @@ export class RunManager {
       scopedTabs: () => this.scope.scopedTabs(),
       enabled: async () => ((await settingsStorage.get()) ?? DEFAULT_SETTINGS).pageBorder,
       inject: injectBorder,
+      cursor: injectCursor,
     });
     listenForBorder(this.border);
     // A worker that stopped during a run leaves its pages with a border, and the extension id they check is still
@@ -277,6 +278,8 @@ export class RunManager {
       urlPolicy: { allow: [], deny: [], blocked: this.permissions.blockedSites() },
       // The watching rule: a tab becomes visible only while the user is on the conversation's tabs.
       reveal: () => this.scope.watching(conversationId),
+      // The agent's cursor is drawn where the layer is about to press, at the press itself.
+      beforePress: borderCue(this.border),
       onTabJoined: (tabId, how) => {
         if (how === 'shared') return;
         void (async () => {

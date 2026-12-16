@@ -10,7 +10,7 @@
   "general.language": "語言",
   "general.appearance": "外觀",
   "general.pageBorder": "顯示頁面邊框",
-  "general.pageBorderHint": "頁面四周的發光邊框表示代理程式正在這個頁面上工作。",
+  "general.pageBorderHint": "頁面四周的發光邊框表示代理程式正在這個頁面上工作，游標顯示它點擊的位置。",
   "general.keyboard": "鍵盤快速鍵",
   "general.keyboardHint": "在側邊面板中開啟 Nanobrowser 的鍵盤快速鍵。",
   "general.openPanel": "開啟側邊面板",

@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@src/browser-control';
 import { HIDE_WAIT_MS, PageBorder } from '../border';
-import type { BorderState } from '../border';
+import type { BorderState, CursorMove } from '../border';
 import { screenshotTab } from '../agent-session';
 
 /** Two conversations: a with tabs 1 and 2, b with tab 3. */
 function setup(options: { enabled?: boolean; hide?: () => Promise<void> } = {}) {
   const sent: Array<[number, BorderState, string?]> = [];
+  const moved: Array<[number, CursorMove]> = [];
   const owner: Record<number, string> = { 1: 'a', 2: 'a', 3: 'b' };
   let enabled = options.enabled ?? true;
   const border = new PageBorder({
@@ -21,8 +22,11 @@ function setup(options: { enabled?: boolean; hide?: () => Promise<void> } = {}) 
       sent.push(documentId ? [tabId, state, documentId] : [tabId, state]);
       if (state === 'hidden' && options.hide) await options.hide();
     },
+    cursor: async (tabId, move) => {
+      moved.push([tabId, move]);
+    },
   });
-  return { border, sent, owner, setEnabled: (on: boolean) => (enabled = on) };
+  return { border, sent, moved, owner, setEnabled: (on: boolean) => (enabled = on) };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -158,6 +162,44 @@ describe('PageBorder', () => {
       [1, 'hidden'],
       [1, 'hidden', 'doc-2'],
     ]);
+  });
+});
+
+describe('the agent cursor', () => {
+  it('is moved only on a tab whose page carries the border', async () => {
+    const { border, moved } = setup();
+    // No border has been drawn yet: nothing is moved.
+    border.cursor(1, { x: 1, y: 2 });
+    await border.status('a', 'running');
+    border.cursor(1, { x: 10, y: 20, click: true });
+    border.cursor(2, { x: 30, y: 40 });
+    // Tab 3 belongs to another conversation, whose run is not working.
+    border.cursor(3, { x: 5, y: 6 });
+    expect(moved).toEqual([
+      [1, { x: 10, y: 20, click: true }],
+      [2, { x: 30, y: 40 }],
+    ]);
+  });
+
+  it('stops being moved when the run stops working, and is moved again when it resumes', async () => {
+    const { border, moved } = setup();
+    await border.status('a', 'running');
+    border.cursor(1, { x: 1, y: 1 });
+    await border.status('a', 'awaiting_user');
+    border.cursor(1, { x: 2, y: 2 });
+    await border.status('a', 'running');
+    border.cursor(1, { x: 3, y: 3 });
+    expect(moved).toEqual([
+      [1, { x: 1, y: 1 }],
+      [1, { x: 3, y: 3 }],
+    ]);
+  });
+
+  it('is never moved while the setting is off', async () => {
+    const { border, moved } = setup({ enabled: false });
+    await border.status('a', 'running');
+    border.cursor(1, { x: 1, y: 1 });
+    expect(moved).toEqual([]);
   });
 });
 

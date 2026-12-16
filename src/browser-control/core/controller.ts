@@ -73,6 +73,12 @@ export interface SessionConfig {
   /** A tab joined the session: the host places it (its group) and keeps it out of view as it sees fit. */
   onTabJoined?: (tabId: number, how: 'shared' | 'opened' | 'page-opened') => void;
   /**
+   * The host is told the point a pointer press is about to go to, right before it is sent. It draws its own cue there
+   * (the extension's agent cursor and the ripple of a click), so the page reacts with the pointer already on it. Not
+   * waited for, and not a reason to fail a click: the host's cue is decoration.
+   */
+  beforePress?: (point: { tabId: number; x: number; y: number }) => void;
+  /**
    * Where `upload` may take files from, set by the host and absent from the protocol: local paths, bytes given with the
    * call, or both (the default). The extension's agent sessions take bytes only, so a model cannot name a file on the
    * user's disk.
@@ -464,10 +470,18 @@ export class Session {
   readonly config: Required<
     Omit<
       SessionConfig,
-      'capabilities' | 'urlPolicy' | 'confirm' | 'boundary' | 'handover' | 'decideWrite' | 'reveal' | 'onTabJoined'
+      | 'capabilities'
+      | 'urlPolicy'
+      | 'confirm'
+      | 'boundary'
+      | 'handover'
+      | 'decideWrite'
+      | 'reveal'
+      | 'onTabJoined'
+      | 'beforePress'
     >
   >;
-  readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined'>;
+  readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined' | 'beforePress'>;
   readonly decideWrite: SessionConfig['decideWrite'];
   /** Fixed when the session is made: a session never gains or loses its hand-over policy. */
   readonly handover: boolean;
@@ -486,7 +500,7 @@ export class Session {
   ) {
     this.handover = config.handover ?? false;
     this.decideWrite = config.decideWrite;
-    this.hooks = { reveal: config.reveal, onTabJoined: config.onTabJoined };
+    this.hooks = { reveal: config.reveal, onTabJoined: config.onTabJoined, beforePress: config.beforePress };
     this.capabilities = new Set(this.#allowed(config.capabilities ?? []));
     this.config = {
       observeDefault: config.observeDefault ?? 'none',

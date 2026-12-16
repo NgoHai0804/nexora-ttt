@@ -10,7 +10,7 @@
   "general.language": "语言",
   "general.appearance": "外观",
   "general.pageBorder": "显示页面边框",
-  "general.pageBorderHint": "页面四周的发光边框表示智能体正在这个页面上工作。",
+  "general.pageBorderHint": "页面四周的发光边框表示智能体正在这个页面上工作，光标显示它点击的位置。",
   "general.keyboard": "键盘快捷键",
   "general.keyboardHint": "在侧边栏中打开 Nanobrowser 的键盘快捷键。",
   "general.openPanel": "打开侧边栏",

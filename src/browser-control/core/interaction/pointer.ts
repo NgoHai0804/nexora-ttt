@@ -100,6 +100,11 @@ export interface ClickOptions {
   count?: number;
   modifiers?: string[];
   /**
+   * Whether the host is told the point the press goes to, so it can put its cursor and a click's ripple there. Off for
+   * the click that only focuses a field: what the user is watching for is the typing, not the focus.
+   */
+  cue?: boolean;
+  /**
    * The gate's result, for a click the gate judged: the click is then classified again before every press and release.
    * Without it only the target's identity is checked (a click that focuses a field or toggles a control).
    */
@@ -204,6 +209,17 @@ async function releaseHeld(
   return `The click on ${target.description} that opened the dialog was not completed: ${changed} Its release was withheld from the page.`;
 }
 
+/** Tells the host a press is about to go to a point, so its own cursor and click cue are there when the page reacts. */
+function cuePoint(ctx: ToolContext, point: Point): void {
+  const tabId = ctx.tabId;
+  if (tabId === null) return;
+  try {
+    ctx.session.hooks.beforePress?.({ tabId, x: point.x, y: point.y });
+  } catch {
+    // The host's cue is decoration: it is not a reason to fail a click.
+  }
+}
+
 /**
  * Moves to the point and presses: the press and release of each click are raced against a dialog, and the target is
  * checked again before each of them (stillJudged).
@@ -244,6 +260,9 @@ export async function dispatchClick(
           delivered: true,
         });
       }
+      // After the gate, before the press: the host's cue marks the click the page is about to take, and a press the gate
+      // withheld leaves no cue behind.
+      if (options.cue ?? true) cuePoint(ctx, point);
       const press = await sendRaced(cdp, { ...base, type: 'mousePressed', clickCount }, dialog.opened);
       dispatched = true;
       const release = () =>

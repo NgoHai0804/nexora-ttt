@@ -1,15 +1,21 @@
 // A conversation's layer session as the extension makes it: the hand-over policy, the agent's own labels for the
 // boundary, `human` for ask_user, no clock on write cards, 15 minutes for ask_user, and the host's write policy,
 // blocked sites and tab placement passed in.
-import type { Controller, Session, SessionConfig, TabsData } from '@src/browser-control';
+import type { Controller, Result, Session, SessionConfig, TabsData, Target } from '@src/browser-control';
 import type { LayerPort } from '@src/agent/ports';
-import type { PageBorder } from './border';
+import type { CursorMove, PageBorder } from './border';
 
 /** The extension's labels, defused wherever page text holds them. */
 export const AGENT_LABELS = ['[Nanobrowser note', 'browser-state', 'agent-notes', 'custom-instructions'];
 
 /** ask_user waits 15 minutes in agent sessions: a person may be in another window. */
 export const ASK_TIMEOUT_MS = 15 * 60_000;
+
+/** The tools whose target the cursor travels to before the layer acts. */
+const POINTER_TOOLS = new Set(['click', 'hover']);
+
+/** How long a target may take to resolve before an action goes ahead without its cursor: a slow target is not worth it. */
+const PRE_MOVE_BUDGET_MS = 250;
 
 export function createAgentSession(controller: Controller, config: SessionConfig = {}): Session {
   return controller.createSession({
@@ -25,8 +31,9 @@ export function createAgentSession(controller: Controller, config: SessionConfig
 }
 
 /**
- * The tab a `screenshot` captures, found as the session finds it: a ref names its own tab, then `tabId`, then the
- * session's active tab. Null for a ref the session does not know: the call fails, and nothing needs hiding.
+ * The tab a call names, found as the session finds it: a ref names its own tab, then `tabId`, then the session's active
+ * tab. A screenshot captures it; the agent's cursor is drawn on it. Null for a ref the session does not know: the call
+ * fails, and nothing needs hiding or drawing.
  */
 export function screenshotTab(session: Session, args: Record<string, unknown>): number | null {
   if (typeof args.ref === 'string') return session.controller.registry.get(args.ref)?.tabId ?? null;
@@ -34,20 +41,70 @@ export function screenshotTab(session: Session, args: Record<string, unknown>): 
   return session.activeTabId;
 }
 
+/** The point a pointer action reported acting at, in top-level viewport CSS pixels: click and hover report one. */
+function actedAt(result: Result): { x: number; y: number } | undefined {
+  const point = (result.data as { point?: { x?: unknown; y?: unknown } } | undefined)?.point;
+  const x = point?.x;
+  const y = point?.y;
+  return typeof x === 'number' && typeof y === 'number' ? { x, y } : undefined;
+}
+
+/**
+ * Starts the agent's cursor on its way to where a pointer action is about to act. Read-only: it resolves and checks the
+ * target the way the action will, dispatching nothing. Started and not waited for, so the action is never held up: the
+ * cursor travels while the layer resolves the target for real, and the press cue draws the click where it lands.
+ */
+async function cursorAhead(
+  session: Session,
+  border: Pick<PageBorder, 'cursor'>,
+  args: Record<string, unknown>,
+): Promise<void> {
+  const target = args.target as Target | undefined;
+  if (!target) return;
+  const tabId = screenshotTab(session, args);
+  if (tabId === null) return;
+  const seen = await session
+    .inspectTarget(target, { pointer: true, budgetMs: PRE_MOVE_BUDGET_MS })
+    .catch(() => null);
+  if (!seen?.ok) return;
+  void border.cursor(tabId, { x: seen.point.x, y: seen.point.y } satisfies CursorMove);
+}
+
 /** A page dialog blocks the page: a script put into it would wait until the dialog is closed. */
 function dialogOpen(session: Session, tabId: number): boolean {
   return session.hasTab(tabId) && session.controller.tabState(tabId).pending.some(m => m.kind === 'dialog');
 }
 
-/** The loop's view of a session (src/agent/ports.ts). A screenshot fades the page border out first. */
-export function layerPort(session: Session, border?: Pick<PageBorder, 'around'>): LayerPort {
+/**
+ * The host's cue for a pointer press (SessionConfig.beforePress): the extension's cursor goes to the point the layer is
+ * about to press, and a click ripples there at the press itself, not after its receipt. Started and not waited for.
+ */
+export function borderCue(border?: Pick<PageBorder, 'cursor'>): SessionConfig['beforePress'] {
+  if (!border) return undefined;
+  return ({ tabId, x, y }) => void border.cursor(tabId, { x, y, click: true } satisfies CursorMove);
+}
+
+/**
+ * The loop's view of a session (src/agent/ports.ts). A screenshot fades the page border out first, a pointer action
+ * travels the agent's cursor to its target before the layer acts, and the cursor follows an action whose target the
+ * press cue did not cover (a field focused for typing).
+ */
+export function layerPort(session: Session, border?: Pick<PageBorder, 'around' | 'cursor'>): LayerPort {
   return {
-    call: (tool, args, signal) => {
+    call: async (tool, args, signal) => {
       const run = () => session.call(tool, args, { signal });
-      if (tool !== 'screenshot' || !border) return run();
-      const tabId = screenshotTab(session, args);
-      if (tabId === null || dialogOpen(session, tabId)) return run();
-      return border.around(tabId, run);
+      if (tool === 'screenshot' && border) {
+        const tabId = screenshotTab(session, args);
+        if (tabId !== null && !dialogOpen(session, tabId)) return border.around(tabId, run);
+      }
+      if (border && POINTER_TOOLS.has(tool)) await cursorAhead(session, border, args);
+      const result = await run();
+      if (border) {
+        const point = actedAt(result);
+        const tabId = screenshotTab(session, args);
+        if (point && tabId !== null) void border.cursor(tabId, { x: point.x, y: point.y } satisfies CursorMove);
+      }
+      return result;
     },
     async tabs() {
       const result = await session.call('tabs', { action: 'list' });

@@ -138,6 +138,35 @@ h3 {
   scrollbar-color: rgb(var(--nb-border)) transparent;
 }
 
+/* Motion: a short enter for messages and cards, and a softer pop for menus and pickers. The reduced-motion rule below
+   reduces every animation to nothing, so these are safe by default. */
+@keyframes nb-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes nb-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.nb-enter {
+  animation: nb-enter 0.16s ease-out both;
+}
+.nb-pop {
+  animation: nb-pop 0.12s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

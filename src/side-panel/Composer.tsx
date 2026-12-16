@@ -15,7 +15,17 @@ import { ModeMenu } from '@src/ui/mode-menu';
 import { ModelMenu } from './ModelMenu';
 import type { ModelChoice } from './ModelMenu';
 import type { ReasoningEffort } from '@src/llm/catalogue';
-import { CloseIcon, FileIcon, MicIcon, PlusIcon, SendIcon, SpinnerIcon, StarIcon, StopIcon } from '@src/ui/icons';
+import {
+  CameraIcon,
+  CloseIcon,
+  FileIcon,
+  MicIcon,
+  PlusIcon,
+  SendIcon,
+  SpinnerIcon,
+  StarIcon,
+  StopIcon,
+} from '@src/ui/icons';
 
 type VoicePhase = 'idle' | 'starting' | 'recording' | 'transcribing';
 
@@ -100,7 +110,7 @@ function Launcher({
       id="nb-launcher"
       role="listbox"
       aria-label={t('launcher.label')}
-      className="flex max-h-60 flex-col overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
+      className="nb-pop flex max-h-60 flex-col overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
       {items.length === 0 ? <li className="px-3 py-1.5 text-nb-muted">{t('launcher.none')}</li> : null}
       {items.map((item, i) => (
         // The input keeps focus and handles the keys (aria-activedescendant); a click picks too.
@@ -554,26 +564,28 @@ export function Composer({
                       e.stopPropagation();
                       setMenu(false);
                     }}
-                    className="absolute bottom-9 left-0 z-10 flex w-52 flex-col rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
+                    className="nb-pop absolute bottom-9 left-0 z-10 flex w-52 flex-col rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
                     <button
                       type="button"
                       role="menuitem"
-                      className="rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
+                      className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
                       onClick={() => {
                         setMenu(false);
                         picker.current?.click();
                       }}>
+                      <FileIcon size={14} className="text-nb-muted" />
                       {t('composer.attach')}
                     </button>
                     {onScreenshot ? (
                       <button
                         type="button"
                         role="menuitem"
-                        className="rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
+                        className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
                         onClick={() => {
                           setMenu(false);
                           onScreenshot();
                         }}>
+                        <CameraIcon size={14} className="text-nb-muted" />
                         {t('composer.screenshot')}
                       </button>
                     ) : null}
@@ -646,7 +658,7 @@ export function Composer({
           {active ? (
             <button
               type="button"
-              className="flex shrink-0 items-center gap-1 rounded-full bg-red-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm hover:bg-red-700"
+              className="flex shrink-0 items-center gap-1 rounded-full bg-red-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-red-700 active:scale-95"
               onClick={onStop}>
               <StopIcon size={13} />
               <span className="max-[279px]:sr-only">{t('composer.stop')}</span>
@@ -657,7 +669,7 @@ export function Composer({
               disabled={(!text.trim() && !files.length && !quotes.length) || !model}
               aria-label={t('composer.send')}
               title={t('composer.send')}
-              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-nb-accent text-white shadow-sm transition-colors hover:bg-nb-accent-strong disabled:opacity-40 disabled:shadow-none disabled:hover:bg-nb-accent"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-nb-accent text-white shadow-sm transition hover:bg-nb-accent-strong active:scale-95 disabled:opacity-40 disabled:shadow-none disabled:hover:bg-nb-accent"
               onClick={send}>
               <SendIcon size={14} />
             </button>

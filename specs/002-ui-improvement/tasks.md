@@ -16,6 +16,16 @@ description: "Task list for UI improvement (Nexora TTT)"
 
 **Organization**: Nhóm theo user story (US1–US7) để làm và kiểm độc lập. `[P]` = tệp khác nhau, không phụ thuộc.
 
+## Trạng thái thực hiện
+
+**Đã xong**: Setup/Foundational (token cam `#D97757` + `@font-face` Inter + preload + motion token); US1 (đổi tên "Nexora TTT" ở 3 catalogue + `_locales` + HTML + prompt/export/notify/bindings; đổi định danh `nb.*`→`nttt.*` và DB `nanobrowser`→`nexora-ttt`; xoá `public/brand/*`; logo/mark từ chữ + SVG; icon toolbar mới); bỏ link ngoài (xoá `src/ui/links.ts`, header/Help/About, starter "star"); US2 (kit ở `src/ui/kit` + `components.tsx` re-export + `SettingsCard` dùng `Card` + panel `IconButton` dùng chung + test kit); US3 (Inter cho toàn UI, bỏ serif); US4 (khung "Trang đang điều khiển" thu gọn, bấm chuyển tab, gợi ý `@`); US5 một phần (`EmptyState` cho Shortcuts, thẻ/tiêu đề dùng kit); US6 (`.nb-enter`/`.nb-pop` cho popover/notice/card + `active:scale` nút Gửi/Stop + chevron xoay); US7 (nét icon 1.5px + icon mới camera/info/alert/globe/chevron).
+
+**Đổi theo yêu cầu người dùng**: (1) **xoá thẻ đánh giá** — bỏ `src/side-panel/RatingCard.tsx`, `src/store/rating.ts`, test, khoá `rating.*` ở 3 ngôn ngữ, và phần đếm run trong `run-manager.ts` (đây là lệch có chủ đích so với phạm vi trong `AGENTS.md`); (2) **đổi nốt định danh nội bộ** — world `nanobrowser-probe`→`nexora-probe`, DOM `__nanobrowserBorder`/`data-nanobrowser-border`→`__nexoraBorder`/`data-nexora-border`, khoá `metadata.nanobrowser`→`metadata.nexora` trong SKILL.md (+ test + check).
+
+**Còn lại**: (1) bạn đặt `public/fonts/Inter-{Regular,Medium,SemiBold,Bold}.woff2`; (2) chưa migrate *mọi* màn hình sang kit — `ModeMenu`/`ModelMenu`/menu composer còn inline; (3) chạy `pnpm autorun` để nghiệm thu (bạn tự chạy).
+
+**Cổng chất lượng**: `prettier --check`, `lint`, `type-check`, `test` (941 đạt), `build` — đều đạt.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: Chạy song song được (khác tệp, không phụ thuộc)

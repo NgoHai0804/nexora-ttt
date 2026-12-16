@@ -30,7 +30,7 @@ export function TabPicker({
     <div
       role="listbox"
       aria-label={t('tabs.pick')}
-      className="max-h-48 overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
+      className="nb-pop max-h-48 overflow-y-auto rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
       {shown.length === 0 ? <p className="p-2 text-nb-muted">{t('tabs.none')}</p> : null}
       {shown.map(tab => (
         <button

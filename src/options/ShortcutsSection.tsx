@@ -8,6 +8,7 @@ import { Button } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { t } from '@src/ui/i18n';
 import { CloseIcon, PencilIcon, StarIcon, TrashIcon } from '@src/ui/icons';
+import { EmptyState } from '@src/ui/kit';
 import { ShortcutEditor, useShortcuts } from '@src/ui/shortcuts';
 import type { ModelOption, ShortcutDraft } from '@src/ui/shortcuts';
 import { SettingsCard } from './SettingsCard';
@@ -92,7 +93,9 @@ export function ShortcutsSection() {
               </li>
             ))}
           </ul>
-        ) : null}
+        ) : (
+          <EmptyState title={t('shortcuts.empty')} description={t('shortcuts.emptyHint')} />
+        )}
       </SettingsCard>
       <Dialog.Root open={editing !== null} onOpenChange={open => !open && setEditing(null)}>
         <Dialog.Portal>

@@ -59,14 +59,12 @@ import { clearShortcuts, isStartUrl } from '@src/store/shortcuts';
 import { OLD_KEYS, UPGRADE_KEY, deleteOldChats } from '@src/store/legacy';
 import { upgradeFromOldVersion } from './upgrade';
 import { WHATS_NEW_KEY } from '@src/store/whats-new';
-import { RATING_ANSWER_KEY, RATING_KEY, afterFinishedRun, ratingStorage } from '@src/store/rating';
 import type { ToolCallRequest } from '@src/llm';
 import type { DebtEntry } from '@src/agent/completion';
 import { Journal } from './journal';
 import type { Sink } from './journal';
 import { livePair, ModelUnavailable, resolveModel } from './models';
 import { count, deleteKeepingChoices, noteActivity, observe, runEnded, runModel, runStarted } from './analytics';
-import { endOf } from './analytics-payload';
 
 export interface PanelConnection {
   tabId: number | null;
@@ -746,8 +744,6 @@ export class RunManager {
         'nttt.siteRules',
         UPGRADE_KEY,
         WHATS_NEW_KEY,
-        RATING_KEY,
-        RATING_ANSWER_KEY,
         ...OLD_KEYS,
       ]);
     });
@@ -1355,10 +1351,6 @@ export class RunManager {
         await this.#setStatus(record, 'failed', message);
       } finally {
         runEnded(record, end ?? {});
-        // A run that finished well counts towards the card that asks for a store rating.
-        if (endOf(record.status, record.outcome) === 'success') {
-          void ratingStorage.set(u => afterFinishedRun(u, new Date(), conversationId)).catch(() => undefined);
-        }
         this.#runs.delete(conversationId);
         this.#records.delete(conversationId);
         this.broker.withdrawAll(conversationId);

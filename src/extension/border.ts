@@ -152,7 +152,7 @@ export class PageBorder {
  * cannot see, so later calls find it (a closed shadow root cannot be reached from its host).
  */
 export function setBorder(state: BorderState, label?: string): Promise<void> | void {
-  const KEY = '__nanobrowserBorder';
+  const KEY = '__nexoraBorder';
   type Border = {
     host: HTMLElement;
     glow: HTMLElement;
@@ -181,7 +181,7 @@ export function setBorder(state: BorderState, label?: string): Promise<void> | v
     remove();
     const host = document.createElement('div');
     host.setAttribute('aria-hidden', 'true');
-    host.setAttribute('data-nanobrowser-border', '');
+    host.setAttribute('data-nexora-border', '');
     host.style.cssText =
       'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;display:block;contain:strict';
     const root = host.attachShadow({ mode: 'closed' });
@@ -283,7 +283,7 @@ export async function injectBorder(tabId: number, state: BorderState, documentId
  * cursor lands rather than when the move is asked for: the pointer arrives before the page reacts.
  */
 export async function moveCursor(move: CursorMove): Promise<void> {
-  const KEY = '__nanobrowserBorder';
+  const KEY = '__nexoraBorder';
   // Must match the transform transition in setBorder's stylesheet: the click's ripple lands when the glide does.
   const GLIDE_MS = 120;
   type Border = {

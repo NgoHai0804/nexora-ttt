@@ -25,7 +25,7 @@ export function NoticeCard({
     <section
       role={alert ? 'alert' : undefined}
       aria-label={title}
-      className="flex flex-col gap-1.5 rounded-2xl border border-nb-border bg-nb-bg p-3.5 text-sm shadow-soft">
+      className="nb-enter flex flex-col gap-1.5 rounded-2xl border border-nb-border bg-nb-bg p-3.5 text-sm shadow-soft">
       <div className="flex items-start gap-2">
         <h2 className="min-w-0 flex-1 font-semibold text-nb-fg">{title}</h2>
         {onClose ? (

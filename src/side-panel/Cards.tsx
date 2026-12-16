@@ -49,7 +49,7 @@ function Frame({
       tabIndex={0}
       aria-label={title}
       onKeyDown={onKeyDown}
-      className={`flex flex-col gap-2 rounded-2xl border-2 ${border} bg-nb-bg p-3.5 text-sm shadow-pop focus:outline-none focus:ring-2 focus:ring-nb-accent/40`}>
+      className={`nb-enter flex flex-col gap-2 rounded-2xl border-2 ${border} bg-nb-bg p-3.5 text-sm shadow-pop focus:outline-none focus:ring-2 focus:ring-nb-accent/40`}>
       <div className="flex items-center gap-2">
         <span aria-hidden className={`h-4 w-1 shrink-0 rounded-full ${bar}`} />
         <h2 className="font-semibold">{title}</h2>

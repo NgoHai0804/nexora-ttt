@@ -2,6 +2,7 @@
 // title and description above the card's contents.
 import { Children, cloneElement, isValidElement, useId } from 'react';
 import type { ReactNode } from 'react';
+import { Card } from '@src/ui/kit';
 
 export function SettingsCard({
   title,
@@ -15,7 +16,7 @@ export function SettingsCard({
   className?: string;
 }) {
   return (
-    <section className="rounded-xl border border-nb-border bg-nb-bg p-5 sm:px-8 sm:py-7">
+    <Card plain>
       {title ? (
         <div className={`flex flex-col gap-1.5 ${children ? 'mb-6' : ''}`}>
           <h3 className="text-xl font-semibold">{title}</h3>
@@ -23,7 +24,7 @@ export function SettingsCard({
         </div>
       ) : null}
       {children ? <div className={className}>{children}</div> : null}
-    </section>
+    </Card>
   );
 }
 

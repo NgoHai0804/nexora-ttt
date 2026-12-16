@@ -1,0 +1,42 @@
+# Skill
+
+_Trang này sở hữu: hệ thống skill (hướng dẫn agent tự nạp)._
+
+Skill là **hướng dẫn văn bản** bạn lưu cho agent, để nó tự nạp khi gặp việc phù hợp — hoặc để bạn tự chạy bằng `/`. Một skill có thể chỉ áp cho vài site (ví dụ `docs.google.com`).
+
+## Hành vi người dùng thấy
+
+- **Agent tự nạp**: ở đầu mỗi lượt chạy, agent thấy **tên và mô tả** của các skill đang bật và phù hợp với site hiện tại. Khi việc khớp mô tả, agent nạp phần **hướng dẫn** của skill rồi làm theo. Phần hướng dẫn không nằm sẵn trong prompt.
+- **Bạn tự chạy**: gõ `/` trong bảng điều khiển. Skill có bật "tôi chạy được bằng /" hiện cùng các shortcut; chạy nó gửi phần hướng dẫn như tin nhắn của bạn.
+- **Theo site**: skill có **site** chỉ được nêu và nạp khi tab đang hoạt động thuộc site đó. Để trống site nghĩa là mọi site.
+- **Settings → Skills**: tạo, sửa, bật/tắt, ghim và xoá skill; chọn skill có cho agent tự nạp và/hoặc bạn chạy bằng `/`; xem skill do bạn hay do agent tạo.
+
+## Định dạng lưu
+
+Skill lưu trong IndexedDB, mỗi mục là một tệp `SKILL.md` — **cùng định dạng với shortcut**:
+
+- Front matter: `name`, `description`, `user-invocable`, `disable-model-invocation`, `site-scope` (danh sách hostname phân tách bằng dấu phẩy), và `metadata.nexora` cho trang bắt đầu, chế độ, model.
+- Site dùng **cùng cách khoá với quy tắc Allow/Ask/Block** (bỏ `www.`, kèm port khi khác mặc định); một skill khớp khi tab đang hoạt động có đúng khoá đó.
+- Tên: chữ thường, chữ số và dấu gạch nối, tối đa 64 ký tự.
+
+## Hạn mức (nêu rõ khi vượt)
+
+- Phần luôn-hiện: tối đa **20** skill và **6.000** ký tự; phần bị lược được nêu rõ.
+- Mô tả trong prompt cắt ở **200** ký tự.
+- Phần hướng dẫn khi nạp cắt ở **20.000** ký tự; phần bị cắt được nêu rõ.
+
+## Skill không đổi gì ngoài hướng dẫn
+
+- Skill **không** đổi danh sách tool của lượt chạy (giữ cache prompt), **không** đổi chế độ quyền, và **không** chạy script. Nó chỉ là văn xuôi.
+- Phần hướng dẫn vào context trong khối `<skill>…</skill>`, ngang mức custom instructions, tách biệt với nội dung trang (dữ liệu).
+- Nạp một skill đã bị xoá giữa lượt chạy trả lỗi có kiểu, không lỗi thầm.
+
+## Giới hạn
+
+- Bản này agent **chưa tự viết** skill; việc đó thuộc một bản sau và luôn cần bạn duyệt, mặc định chưa hiệu lực.
+
+## Liên quan
+
+- [Phím tắt và prompt đã lưu](shortcuts.md)
+- [Agent và bảng điều khiển bên cạnh](agent-and-side-panel.md)
+- [Tài liệu Nexora](../README.md)

@@ -6,7 +6,6 @@ Những tính năng dưới đây **chưa có** trong bản phát hành đầu t
 
 ## Bị hoãn khỏi bản đầu tiên
 
-- **Skills mà model tự nạp** — các hướng dẫn bổ sung do model chọn nạp theo tình huống.
 - **Ghi chú theo trang web** — ghi chú lưu cho từng site.
 - **Bộ nhớ lưu lại** — thông tin agent ghi nhớ dài hạn giữa các phiên.
 - **Nút Stop nằm trong trang** — nút dừng hiển thị ngay trên trang web.

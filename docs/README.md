@@ -27,6 +27,7 @@ Thư mục tài liệu này viết bằng **tiếng Việt**. Các trang gốc c
 - [Nhà cung cấp model](features/model-providers.md)
 - [Chế độ quyền](features/permission-modes.md)
 - [Phím tắt](features/shortcuts.md)
+- [Skill](features/skills.md)
 - [Tệp đính kèm và tải lên trang](features/attachments-and-uploads.md)
 - [Tệp đã lưu](features/saved-files.md)
 - [Nhập liệu bằng giọng nói](features/voice-input.md)

@@ -4,6 +4,7 @@
 import { siteOf } from '@src/browser-control';
 import { db } from './db';
 import { newId } from './conversations';
+import { BUILTIN_SKILLS } from './default-skills';
 import { isStartUrl, parseFrontmatter, scalar, str, NAME_MAX } from './shortcuts';
 import type { Yaml } from './shortcuts';
 import type { ModelRef, PermissionMode, SkillSource, StoredSkill } from './types';
@@ -164,6 +165,36 @@ function order(list: SavedSkill[]): SavedSkill[] {
 export async function listSkills(): Promise<SavedSkill[]> {
   const all = await (await db()).getAll('skills');
   return order(all.map(read).filter((s): s is SavedSkill => !!s));
+}
+
+/**
+ * Seeds the skills the extension ships, once each: a builtin skill is written only when the store holds no skill with
+ * that name, so a user's or agent's skill is never overwritten and a builtin the user turned off stays off. The read and
+ * the writes run in one `readwrite` transaction, so two overlapping calls cannot seed the same name twice. Idempotent;
+ * returns the names it seeded. Called from the product's run path, never from an entrypoint.
+ */
+export async function ensureBuiltinSkills(): Promise<string[]> {
+  const database = await db();
+  const tx = database.transaction('skills', 'readwrite');
+  const store = tx.objectStore('skills');
+  const taken = new Set((await store.getAll()).map(s => skillFromMd(s.text)?.name ?? ''));
+  const seeded: string[] = [];
+  for (const skill of BUILTIN_SKILLS) {
+    if (taken.has(skill.name)) continue;
+    taken.add(skill.name);
+    await store.put({
+      id: newId(),
+      text: skillToMd(skill),
+      enabled: true,
+      source: 'builtin',
+      pinned: false,
+      updatedAt: new Date().toISOString(),
+    });
+    seeded.push(skill.name);
+  }
+  await tx.done;
+  if (seeded.length) notify();
+  return seeded;
 }
 
 /** Whether a skill applies to a site: no scope means every site. */

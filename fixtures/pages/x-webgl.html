@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Drawn board (WebGL)</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<h1>Drawn board (WebGL)</h1>
+<p>A WebGL surface with no DOM node per shape and no readout. A click records the point and the nearest shape.</p>
+<canvas id="board" width="360" height="220"
+  style="display:block;border:1px solid #94a3b8;background:#f8fafc"></canvas>
+<script>
+  const canvas = document.getElementById('board');
+  const gl = canvas.getContext('webgl');
+  if (gl) {
+    gl.clearColor(0.95, 0.96, 0.98, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  // The shapes are conceptual (WebGL needs shaders to draw); the hit test uses the same coordinates as the 2D board.
+  const SHAPES = [
+    { name: 'Ridge', x: 90, y: 60, r: 40 },
+    { name: 'Ridges', x: 260, y: 60, r: 40 },
+  ];
+  window.hits = [];
+  window.selected = null;
+  canvas.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.round(e.clientX - r.left);
+    const y = Math.round(e.clientY - r.top);
+    let picked = null;
+    for (const s of SHAPES) if (Math.hypot(s.x - x, s.y - y) <= s.r) picked = s.name;
+    window.hits.push({ x, y, picked });
+    if (picked) window.selected = picked;
+  });
+</script>
+</body>
+</html>

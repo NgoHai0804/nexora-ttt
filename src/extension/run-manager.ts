@@ -60,7 +60,14 @@ import { checkSave } from '@src/agent/save-file';
 import { conversationMarkdown, exportName } from '@src/agent/export';
 import { isBlockedSite, quote, siteOf } from '@src/browser-control';
 import { clearShortcuts, isStartUrl } from '@src/store/shortcuts';
-import { clearSkills, listSkills, modelSkills, siteSkills, summarizeSkills } from '@src/store/skills';
+import {
+  clearSkills,
+  ensureBuiltinSkills,
+  listSkills,
+  modelSkills,
+  siteSkills,
+  summarizeSkills,
+} from '@src/store/skills';
 import { OLD_KEYS, UPGRADE_KEY, deleteOldChats } from '@src/store/legacy';
 import { upgradeFromOldVersion } from './upgrade';
 import { WHATS_NEW_KEY } from '@src/store/whats-new';
@@ -592,12 +599,18 @@ export class RunManager {
       }
       case 'continue':
         if (!(await this.#takeUp(connection, command.conversationId))) return;
-        return this.#continue(command.conversationId, 'capped', 'the user pressed Continue; go on with the task.');
+        // Continue picks up a run the turn cap stopped, or one a provider error failed: the branch is kept and the model
+        // reads a note, rather than Retry, which drops the branch back to the last user message and starts over.
+        return this.#continue(
+          command.conversationId,
+          ['capped', 'failed'],
+          'the user pressed Continue; go on with the task.',
+        );
       case 'resume':
         if (!(await this.#takeUp(connection, command.conversationId))) return;
         return this.#continue(
           command.conversationId,
-          'interrupted',
+          ['interrupted'],
           'the user resumed the run; observe before acting.',
         );
       case 'answer':
@@ -1176,6 +1189,7 @@ export class RunManager {
   ): Promise<{ text: string; isError: boolean }> {
     const session = this.#sessions.get(conversationId);
     const site = session ? await sessionSite(session) : '';
+    await ensureBuiltinSkills();
     const all = await listSkills();
     if (args.action === 'save' || args.action === 'update')
       return saveProposedSkill(args, {
@@ -1271,6 +1285,7 @@ export class RunManager {
             .query({ active: true, lastFocusedWindow: true })
             .then(([tab]) => (tab?.url ? siteOf(tab.url) : ''))
             .catch(() => '');
+      await ensureBuiltinSkills();
       const skills = summarizeSkills(modelSkills(await listSkills(), site));
       const system = agentSystemPrompt({
         responseLanguage: settings.responseLanguage,
@@ -1369,10 +1384,10 @@ export class RunManager {
   }
 
   /** Continue and Resume: a new run on the same context, opened by a note. */
-  async #continue(conversationId: string, from: RunStatus, note: string): Promise<void> {
+  async #continue(conversationId: string, from: RunStatus[], note: string): Promise<void> {
     if (this.#runs.has(conversationId)) return;
     const previous = await getRun(conversationId);
-    if (previous?.status !== from) return;
+    if (!previous || !from.includes(previous.status)) return;
     await this.#start(conversationId, { note, restore: previous });
   }
 
@@ -1436,6 +1451,7 @@ export class RunManager {
         record.tabs = session.tabIds();
         const tools = toolsForRun({ vision: model.profile.vision });
         // The always-visible skills: name, description and scope of the skills that match the active tab's site.
+        await ensureBuiltinSkills();
         const skills = summarizeSkills(modelSkills(await listSkills(), await sessionSite(session)));
         const loop = new AgentLoop({
           conversationId,

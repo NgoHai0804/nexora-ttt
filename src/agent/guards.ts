@@ -3,12 +3,15 @@
 import type { Result } from '@src/browser-control';
 import type { GuardState } from '@src/store/types';
 import { EMPTY_GUARDS } from '@src/store/types';
+import type { ToolKind } from './tools';
 
 export const REPEAT_WINDOW = 6;
 export const REPEAT_LIMIT = 3;
 export const NO_EFFECT_NUDGE = 2;
 export const NO_EFFECT_STOP = 3;
 export const ERROR_STOP = 5;
+/** Reads of one unchanged page revision that earn a nudge to batch reads and stop re-observing. */
+export const READ_REPEAT_NUDGE = 4;
 
 export interface GuardVerdict {
   nudge?: string;
@@ -50,7 +53,13 @@ export class Guards {
   }
 
   /** Records one call's outcome and says whether to nudge or stop. */
-  record(tool: string, args: Record<string, unknown>, result: Result | undefined, isError: boolean): GuardVerdict {
+  record(
+    tool: string,
+    args: Record<string, unknown>,
+    result: Result | undefined,
+    isError: boolean,
+    kind: ToolKind,
+  ): GuardVerdict {
     const s = this.state;
     const sig = signature(tool, args, result, isError);
     s.recent = [...s.recent, sig].slice(-REPEAT_WINDOW);
@@ -74,6 +83,23 @@ export class Guards {
           nudge: `${tool} on this target had no effect ${count} times (${signals}). Try another way, or ask the user.`,
         };
       }
+    }
+    // A page read that repeats on the same revision, whatever the read tool, is an observation the model already has:
+    // independent reads belong together in one reply, and a fresh read is only needed after the page changes. Any
+    // other call (an action, or a read with no page of its own) starts the count over.
+    const rev = result?.page?.rev;
+    if (kind === 'read' && rev !== undefined) {
+      const readKey = `${result?.page?.tabId ?? ''}@${rev}`;
+      s.repeatReads = readKey === s.readKey ? (s.repeatReads ?? 0) + 1 : 1;
+      s.readKey = readKey;
+      if (s.repeatReads === READ_REPEAT_NUDGE) {
+        return {
+          nudge: `you have read tab ${result?.page?.tabId ?? ''} at rev ${rev} ${s.repeatReads} times and it has not changed. A new read adds nothing: put reads together in one reply, act on what you have, or read again only after the page changes.`,
+        };
+      }
+    } else {
+      s.repeatReads = 0;
+      s.readKey = null;
     }
     const repeats = s.recent.filter(r => r === sig).length;
     if (repeats >= REPEAT_LIMIT) {

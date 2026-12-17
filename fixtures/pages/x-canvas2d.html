@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Drawn board (2D)</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<h1>Drawn board</h1>
+<p>A canvas with no DOM node per shape and no readout: two near-identical labels, and two shapes overlapping. A click
+selects the shape under the point; an overlay with no pointer events sits over the lower half.</p>
+<canvas id="board" width="360" height="220"
+  style="display:block;border:1px solid #94a3b8;background:#f8fafc"></canvas>
+<script>
+  const SHAPES = [
+    { name: 'Ridge', x: 90, y: 60, r: 40 },
+    { name: 'Ridges', x: 260, y: 60, r: 40 },
+    { name: 'Over', x: 150, y: 160, r: 45 },
+    { name: 'Under', x: 200, y: 160, r: 45 },
+  ];
+  let selected = null;
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  function draw() {
+    ctx.clearRect(0, 0, 360, 220);
+    for (const s of SHAPES) {
+      ctx.fillStyle = s.name === selected ? '#bfdbfe' : '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = s.name === selected ? '#2563eb' : '#94a3b8';
+      ctx.lineWidth = s.name === selected ? 3 : 1;
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(s.name, s.x - 16, s.y + 4);
+    }
+    ctx.lineWidth = 1;
+  }
+  function pick(x, y) {
+    // The topmost shape whose centre is nearest the point, within its radius; later shapes win ties (drawn on top).
+    let best = null;
+    let bestD = Infinity;
+    for (const s of SHAPES) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d <= s.r && d <= bestD) { best = s; bestD = d; }
+    }
+    return best?.name ?? null;
+  }
+  window.hits = [];
+  canvas.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.round(e.clientX - r.left);
+    const y = Math.round(e.clientY - r.top);
+    const name = pick(x, y);
+    window.hits.push({ x, y, picked: name });
+    if (name) { selected = name; window.selected = name; draw(); }
+  });
+  draw();
+</script>
+</body>
+</html>

@@ -119,3 +119,16 @@
 - Skill kèm sẵn là **hướng dẫn**, không đổi tool/quyền; tên/hạn mức theo `data-model.md`.
 - Mọi nhãn mới ở **bốn** catalogue; không thêm phụ thuộc npm.
 - Fixtures chỉ đặt dưới `fixtures/pages/`; không đụng file bị file-guard chặn.
+
+## Kết quả thực thi (2026-12-17)
+
+Làm cục bộ trên nhánh `master` theo yêu cầu (không PR). Kiểm tra tự động đều đạt:
+
+- **Hướng dẫn (T003–T008)**: `src/agent/prompt.ts` (quan sát lại trước khi lặp; không lặp call y hệt; canvas dùng DOM khi có; bullet `screenshot` có điều kiện), `src/browser-control/protocol/catalogue.ts` (mô tả `screenshot`/`click`). Trần prompt nâng có chủ đích cho 012: **base 6.622 ≤ 6.800**, đầy đủ **15.319 ≤ 15.600**; test `request.test.ts` cập nhật.
+- **Seed (T009–T016)**: `SkillSource` thêm `'builtin'`; `DB_VERSION` 3; `src/store/default-skills.ts` (**4** skill: `google-sheets-read`/`-write`/`-advanced`, `google-colab`); `ensureBuiltinSkills()` gieo một lần, bật sẵn, không ghi đè; gọi từ `src/extension/run-manager.ts`; nhãn `skill.sourceBuiltin` ở **4** catalogue + `SkillsSection.tsx`. Test `skills.test.ts`.
+- **Fixtures & scenarios (T017–T032, phần code)**: `fixtures/pages/x-sheets.html`, `x-colab.html`, `x-hybrid.html`, `x-canvas2d.html`, `x-webgl.html`; `src/background/scenarios/set-x.ts` (5 scenario lớp: DOM list; point 2D; chồng nhau; WebGL; ảnh cũ) + đăng ký `set-x` và `FixtureSet` thêm `'X'`.
+- **Bộ đo (T033–T035, T044 phần code)**: `RunFacts` thêm `images`/`actions`/`repeats`; `eval.ts` tính và báo; thêm task `sheets-b12`, `sheets-loop` (chống lặp), `colab-cell`, `hybrid-list`, `canvas2d`, `canvas-webgl`; helper `repeatedCalls`.
+- **Docs (T037–T039)**: `docs/features/skills.md`, `agent-and-side-panel.md`, `browser-control/overview.md`.
+- **Kiểm tra (T041)**: `tsc --noEmit` sạch; `eslint` sạch; `vitest run` **1097 đạt / 6 bỏ qua**; `wxt build` đạt. Node 24.20.0 nên chạy qua `pnpm exec` (bỏ qua cổng engine).
+
+**Chưa làm (còn lại của Phase 2):** `/speckit.converge`; `review-code` (bắt buộc trước PR); chạy tay `pnpm autorun set-x`/`set-w --scale 2` và `pnpm autorun eval` trên model thật (T036); biến thể eval **ảnh cũ/focus sai/từ chối quyền/dừng giữa** (T042) và ca **SC-007** (T043) — đã có scenario lớp liên quan nhưng chưa bổ sung đủ biến thể eval.

@@ -196,9 +196,20 @@ export interface GuardState {
   /** Plain-text endings after a mutation, and refusals of done(success) in a row. */
   plainEndings: number;
   doneRefusals: number;
+  /** Consecutive reads of one page revision, and the "tab@rev" key they repeat on. */
+  repeatReads: number;
+  readKey: string | null;
 }
 
-export const EMPTY_GUARDS: GuardState = { recent: [], noEffect: {}, errorsInRow: 0, plainEndings: 0, doneRefusals: 0 };
+export const EMPTY_GUARDS: GuardState = {
+  recent: [],
+  noEffect: {},
+  errorsInRow: 0,
+  plainEndings: 0,
+  doneRefusals: 0,
+  repeatReads: 0,
+  readKey: null,
+};
 
 export interface DebtItem {
   toolCallId: string;
@@ -267,8 +278,8 @@ export interface StoredShortcut {
   updatedAt: string;
 }
 
-/** Who wrote a skill: the user in Settings, or the agent (spec 006). */
-export type SkillSource = 'user' | 'agent';
+/** Who wrote a skill: the user in Settings, the agent (spec 006), or the extension (a seeded skill, spec 012). */
+export type SkillSource = 'user' | 'agent' | 'builtin';
 
 /** A skill: its SKILL.md text and its store flags, which the settings page shows and the run reads. */
 export interface StoredSkill {

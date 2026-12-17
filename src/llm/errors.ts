@@ -68,6 +68,25 @@ export function isRetryable(error: unknown): boolean {
   return unwrapped instanceof TypeError;
 }
 
+/**
+ * The wordings a provider uses when it stops a reply on a malformed tool call, so the protocol's control text never
+ * reached the client. Best effort: the text is the provider's, not ours, so only these markers are matched.
+ */
+const CUT_REPLY = /malformed tool call|incomplete tool call|invalid tool call|protocol control text/i;
+
+/**
+ * A reply the provider cut on a malformed tool call, before any of it reached the client. There is no HTTP status to
+ * describe it, so `isRetryable` cannot see it; sending the same request again is the only recovery the client has. It
+ * is narrow on purpose: an ordinary no-status error is left alone, since only this cut says the reply never arrived.
+ */
+export function isCutStream(error: unknown): boolean {
+  const unwrapped = unwrapError(error);
+  if (unwrapped instanceof Error && unwrapped.name === 'AbortError') return false;
+  if (APICallError.isInstance(unwrapped)) return false;
+  const message = unwrapped instanceof Error ? unwrapped.message : String(unwrapped);
+  return CUT_REPLY.test(message);
+}
+
 /** The delay a `Retry-After` (seconds or a date) or `retry-after-ms` header asks for, in milliseconds. */
 export function retryAfterMs(error: unknown, now = Date.now()): number | undefined {
   const unwrapped = unwrapError(error);

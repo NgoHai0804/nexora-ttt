@@ -103,6 +103,7 @@ describe('the tool guidance', () => {
     ['network', '- network reads'],
     ['resource', '- resource lists'],
     ['script', '- script runs'],
+    ['screenshot', '- a picture target is pressed'],
   ] as const;
 
   it('describes each new tool with when to use it, only when the run has that tool', () => {
@@ -134,6 +135,19 @@ describe('the tool guidance', () => {
     expect(p).not.toContain('point');
     expect(p).toContain('## Language');
   });
+
+  it('bids the agent look again before repeating, and read a drawn surface from the DOM when it can', () => {
+    const p = agentSystemPrompt({ tools: allToolNames });
+    expect(p).toContain('never repeat the same call');
+    expect(p).toContain('hand the step over');
+    expect(p).toContain('draw its whole interface on one surface');
+  });
+
+  it('bids the agent read a page once and put independent reads in one reply', () => {
+    const p = agentSystemPrompt({ tools: allToolNames });
+    expect(p).toContain('Read a page once');
+    expect(p).toContain('run together in one reply, in parallel');
+  });
 });
 
 describe('the prompt length limits', () => {
@@ -143,7 +157,7 @@ describe('the prompt length limits', () => {
     const withTools = agentSystemPrompt({ tools: allToolNames });
     // Base = ROLE + CONTRACT + PERMISSIONS + toolGuide, without the Language section (plan §4).
     const base = withTools.slice(0, withTools.indexOf('## Language')).trimEnd().length;
-    expect(base).toBeLessThanOrEqual(6_000);
+    expect(base).toBeLessThanOrEqual(6_800);
 
     // The worst-case Skills section: 64-char names, 200-char descriptions and site scopes that drive the
     // summaries to SUMMARY_CHARS_MAX, filling SKILLS_MAX entries (plan §4).
@@ -167,7 +181,7 @@ describe('the prompt length limits', () => {
       skills: summary,
       customInstructions: 'c'.repeat(1_500),
     });
-    expect(full.length).toBeLessThanOrEqual(15_000);
+    expect(full.length).toBeLessThanOrEqual(15_600);
     // A cut list is stated, never silent (FR-005).
     expect(full).toContain('were left out');
     expect(full).toContain('cut short');

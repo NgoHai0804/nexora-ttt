@@ -6,6 +6,7 @@ import {
   clearSkills,
   closeDb,
   deleteSkill,
+  ensureBuiltinSkills,
   listSkills,
   modelSkills,
   normalizeSite,
@@ -20,6 +21,7 @@ import {
   skillToMd,
   userSkills,
 } from '../index';
+import { BUILTIN_SKILLS } from '../default-skills';
 import type { SavedSkill, Skill } from '../index';
 
 afterEach(async () => {
@@ -199,5 +201,43 @@ describe('the store', () => {
     await saveSkill({ ...full, name: 'second' });
     await clearSkills();
     expect(await listSkills()).toEqual([]);
+  });
+});
+
+describe('the builtin skills', () => {
+  it('seeds all four once, on and not cut, and is idempotent', async () => {
+    const names = BUILTIN_SKILLS.map(s => s.name);
+    expect(await ensureBuiltinSkills()).toEqual(names);
+    const all = await listSkills();
+    expect(all.map(s => s.name).sort()).toEqual([...names].sort());
+    for (const s of all) {
+      expect(s).toMatchObject({ source: 'builtin', enabled: true, userInvocable: true, modelInvocable: true });
+      // The body must fit the store's limit, so nothing is silently cut on load.
+      expect(s.body.length).toBeLessThanOrEqual(20_000);
+      expect(s.body).toContain('Tình huống dừng');
+    }
+    // Running again seeds nothing new.
+    expect(await ensureBuiltinSkills()).toEqual([]);
+    expect(await listSkills()).toHaveLength(4);
+  });
+
+  it('keeps the shipped site scope and round-trips through SKILL.md', async () => {
+    await ensureBuiltinSkills();
+    const all = await listSkills();
+    for (const s of all.filter(s => s.name.startsWith('google-sheets-'))) {
+      expect(s.siteScope).toEqual(['docs.google.com']);
+    }
+    expect(all.find(s => s.name === 'google-colab')?.siteScope).toEqual(['colab.research.google.com']);
+    for (const skill of BUILTIN_SKILLS) expect(skillFromMd(skillToMd(skill))).toEqual(skill);
+  });
+
+  it('never overwrites a skill the user or agent already has', async () => {
+    await saveSkill({ ...full, name: 'google-sheets-read' });
+    const seeded = await ensureBuiltinSkills();
+    expect(seeded).not.toContain('google-sheets-read');
+    expect((await listSkills()).find(s => s.name === 'google-sheets-read')).toMatchObject({
+      source: 'user',
+      body: full.body,
+    });
   });
 });

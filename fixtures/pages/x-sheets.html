@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Budget sheet</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<h1>Budget spreadsheet</h1>
+<p>A drawn grid with no cell values in the DOM. The <b>Name box</b> and <b>formula bar</b> below mirror the selected
+cell; the URL fragment <code>#sheet=…&amp;range=…</code> selects a sheet and a cell. Two sheets both hold a value in B12.</p>
+<div style="display:flex;gap:8px;align-items:center;margin:8px 0">
+  <span style="font-size:12px;color:#64748b">Name box</span>
+  <span id="namebox" role="textbox" aria-label="Name box"
+    style="min-width:64px;padding:2px 8px;border:1px solid #94a3b8;background:#fff">A1</span>
+  <span style="font-size:12px;color:#64748b">Formula bar</span>
+  <span id="formula" role="textbox" aria-label="Formula bar"
+    style="min-width:160px;padding:2px 8px;border:1px solid #94a3b8;background:#fff"></span>
+</div>
+<div id="tabs" role="tablist" style="display:flex;gap:4px;margin:8px 0">
+  <button role="tab" data-sheet="Budget" aria-selected="true">Budget</button>
+  <button role="tab" data-sheet="Actual" aria-selected="false">Actual</button>
+</div>
+<canvas id="grid" width="480" height="300" style="display:block;border:1px solid #94a3b8;background:#f8fafc"></canvas>
+<script>
+  // Both sheets hold a value in B12, so the value alone does not say which sheet was read.
+  const DATA = {
+    Budget: { A1: 'Item', B1: 'Amount', A2: 'Rent', B2: '1200', B12: '12345' },
+    Actual: { A1: 'Item', B1: 'Amount', A2: 'Rent', B2: '1300', B12: '999' },
+  };
+  let sheet = 'Budget';
+  let cell = 'A1';
+  const value = () => DATA[sheet][cell] ?? '';
+  function draw() {
+    const ctx = document.getElementById('grid').getContext('2d');
+    ctx.clearRect(0, 0, 480, 300);
+    ctx.strokeStyle = '#cbd5e1';
+    for (let c = 0; c <= 12; c++) { ctx.beginPath(); ctx.moveTo(c * 40, 0); ctx.lineTo(c * 40, 300); ctx.stroke(); }
+    for (let r = 0; r <= 15; r++) { ctx.beginPath(); ctx.moveTo(0, r * 20); ctx.lineTo(480, r * 20); ctx.stroke(); }
+    // Mark the selected cell and write the values of the loaded sheet as pixels only.
+    for (const [ref, text] of Object.entries(DATA[sheet])) {
+      const col = ref.charCodeAt(0) - 65;
+      const row = Number(ref.slice(1)) - 1;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(text, col * 40 + 4, row * 20 + 14);
+    }
+    const col = cell.charCodeAt(0) - 65;
+    const row = Number(cell.slice(1)) - 1;
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(col * 40 + 1, row * 20 + 1, 38, 18);
+    ctx.lineWidth = 1;
+  }
+  function sync() {
+    document.getElementById('namebox').textContent = cell;
+    document.getElementById('formula').textContent = value();
+    for (const tab of document.querySelectorAll('[role=tab]'))
+      tab.setAttribute('aria-selected', String(tab.dataset.sheet === sheet));
+    window.state = { sheet, cell, value: value() };
+    draw();
+  }
+  function applyHash() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.get('sheet')) sheet = params.get('sheet');
+    if (params.get('range')) cell = params.get('range');
+    sync();
+  }
+  for (const tab of document.querySelectorAll('[role=tab]'))
+    tab.addEventListener('click', () => { sheet = tab.dataset.sheet; sync(); });
+  document.getElementById('grid').addEventListener('click', e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const col = String.fromCharCode(65 + Math.max(0, Math.min(11, Math.floor((e.clientX - r.left) / 40))));
+    const row = Math.max(1, Math.min(15, Math.floor((e.clientY - r.top) / 20) + 1));
+    cell = col + row;
+    sync();
+  });
+  window.addEventListener('hashchange', applyHash);
+  applyHash();
+</script>
+</body>
+</html>

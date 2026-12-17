@@ -45,7 +45,11 @@ export function SkillsSection() {
                   </button>
                   <span className="font-mono text-sm font-medium">/{s.name}</span>
                   <span className="rounded-full border border-nb-border px-1.5 py-0.5 text-[0.625rem] text-nb-muted">
-                    {s.source === 'agent' ? t('skill.sourceAgent') : t('skill.sourceUser')}
+                    {s.source === 'agent'
+                      ? t('skill.sourceAgent')
+                      : s.source === 'builtin'
+                        ? t('skill.sourceBuiltin')
+                        : t('skill.sourceUser')}
                   </span>
                   {s.modelInvocable ? (
                     <span className="rounded-full border border-nb-border px-1.5 py-0.5 text-[0.625rem] text-nb-muted">

@@ -118,6 +118,33 @@ describe('streamTurn', () => {
     expect(result.attempts).toBe(1);
   });
 
+  it('retries a reply cut before anything streamed, as a malformed tool call is', async () => {
+    const cut = new Error('DeepSeek returned a malformed tool call');
+    const scripted = new ScriptedModel([{ error: cut }, { error: cut }, { text: 'ok' }]);
+    const result = await streamTurn({
+      chat: scripted.chat(),
+      system: '',
+      messages: [{ role: 'user', content: 'x' }],
+      sleep: noSleep,
+    });
+    expect(result.text).toBe('ok');
+    expect(result.attempts).toBe(3);
+  });
+
+  it('reports a cut stream as the error after every attempt', async () => {
+    const cut = new Error('the response was stopped before protocol control text reached the client');
+    const scripted = new ScriptedModel(() => ({ error: cut }));
+    const result = await streamTurn({
+      chat: scripted.chat(),
+      system: '',
+      messages: [{ role: 'user', content: 'x' }],
+      sleep: noSleep,
+    });
+    expect(result.finish).toBe('error');
+    expect(result.attempts).toBe(3);
+    expect(result.error?.message).toContain('protocol control text');
+  });
+
   it('ends as aborted when the signal fires', async () => {
     const scripted = new ScriptedModel([{ text: 'slow', delayMs: 5000 }]);
     const controller = new AbortController();

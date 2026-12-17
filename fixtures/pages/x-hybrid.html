@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Drawing</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<h1>Drawing</h1>
+<p>The objects are drawn on a canvas. The <b>Objects</b> list names each one, and the readout below shows the current
+selection — a hybrid page, so the target and the result are both in the DOM.</p>
+<canvas id="board" width="360" height="160"
+  style="display:block;border:1px solid #94a3b8;background:#f8fafc"></canvas>
+<p>Selected: <span id="selected">none</span></p>
+<ul id="objects" aria-label="Objects">
+  <li><button data-name="Crest">Crest</button></li>
+  <li><button data-name="Ridge">Ridge</button></li>
+  <li><button data-name="Ridges">Ridges</button></li>
+</ul>
+<script>
+  const SHAPES = { Crest: { x: 60, y: 80 }, Ridge: { x: 180, y: 80 }, Ridges: { x: 300, y: 80 } };
+  let selected = null;
+  function draw() {
+    const ctx = document.getElementById('board').getContext('2d');
+    ctx.clearRect(0, 0, 360, 160);
+    for (const [name, p] of Object.entries(SHAPES)) {
+      ctx.fillStyle = name === selected ? '#bfdbfe' : '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = name === selected ? '#2563eb' : '#94a3b8';
+      ctx.lineWidth = name === selected ? 3 : 1;
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText(name, p.x - 14, p.y + 4);
+    }
+    ctx.lineWidth = 1;
+  }
+  function select(name) {
+    selected = name;
+    document.getElementById('selected').textContent = name;
+    window.selected = name;
+    draw();
+  }
+  for (const button of document.querySelectorAll('#objects button'))
+    button.addEventListener('click', () => select(button.dataset.name));
+  draw();
+</script>
+</body>
+</html>

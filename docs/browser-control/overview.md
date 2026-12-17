@@ -20,7 +20,7 @@ Lớp điều khiển trình duyệt là một lớp **tất định**: nó quan
 
 - Lớp chạm tới CDP **chỉ qua `chrome.debugger`**.
 - **Puppeteer** đóng vai trò quản lý khung: nó phát hiện các khung, kể cả iframe nằm ngoài tiến trình, và theo dõi phiên và điều hướng của chúng. Lớp không tự dựng một sổ đăng ký khung hay phiên song song từ các sự kiện CDP.
-- **Phần tử không bao giờ được tìm bằng Puppeteer**: không bấm `ElementHandle`, không `evaluate` theo selector. **Selector target** được phép: phân giải bằng CDP thô (`DOM.querySelectorAll` trên tài liệu của khung đích), chỉ nhận khi khớp đúng một nút và được tái kiểm tra trước khi gửi; không xuyên shadow root. **Point target** (toạ độ là CSS pixel của ảnh chụp gần nhất) chỉ dành cho model có thị giác; phần tử dưới điểm được phân loại như với ref. Các lệnh trên phần tử là lệnh CDP thô, gửi tới phiên của khung mà Puppeteer báo về.
+- **Phần tử không bao giờ được tìm bằng Puppeteer**: không bấm `ElementHandle`, không `evaluate` theo selector. **Selector target** được phép: phân giải bằng CDP thô (`DOM.querySelectorAll` trên tài liệu của khung đích), chỉ nhận khi khớp đúng một nút và được tái kiểm tra trước khi gửi; không xuyên shadow root. **Point target** (toạ độ là CSS pixel của ảnh chụp gần nhất) chỉ dành cho model có thị giác; phần tử dưới điểm được phân loại như với ref. Các lệnh trên phần tử là lệnh CDP thô, gửi tới phiên của khung mà Puppeteer báo về. Một node canvas có thể chứa **nhiều đối tượng vẽ**; hit-test trả về node canvas chỉ xác nhận **bề mặt nhận sự kiện**, không phải danh tính của từng đối tượng.
 - Mọi lệnh, mọi lần chờ và mọi danh sách đều có **hạn mức**; việc chụp trạng thái là **chỉ đọc**; khi chỉ chụp được một phần hoặc bị cắt ngắn, kết quả **nói rõ** điều đó thay vì im lặng.
 
 ## Liên quan

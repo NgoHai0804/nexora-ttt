@@ -96,7 +96,7 @@ Không đổi: `src/browser-control/**` (trừ mô tả tool), `entrypoints/**`,
 | Ảnh — ca DOM thuần | **0** (không hồi quy) |
 | Không hồi quy | hoàn tất đúng ≥ baseline; **0** tác động sai đích; **0** dispatch lặp |
 | Nhóm eval canvas/hybrid | 1 nhóm chạy tay trên model thật; chạy cả DPR 1 và 2 |
-| Prompt (đo) | không vượt trần: base ≤ 6.000, đầy đủ ≤ 15.000 ký tự (giữ trần spec 009) |
+| Prompt (đo) | trần **nâng có chủ đích** cho 012: base ≤ **6.800**, đầy đủ ≤ **15.600** ký tự (spec 009 đặt 6.000/15.000; 012 thêm hướng dẫn canvas + chống lặp nên cần thêm chỗ — số đo: base **6.622**, đầy đủ **15.319**) |
 | Bullet `ROLE` mới | ≤ 2 (canvas/khảo sát lại) — giữ prompt gọn |
 | Đổi bất biến `AGENTS.md` | không (mở issue nếu cần) |
 

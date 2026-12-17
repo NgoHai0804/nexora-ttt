@@ -19,7 +19,7 @@ import { layer } from '../layer';
 import { setResponder } from '../prompts';
 import { defineCheck } from './registry';
 import { evaluate, waitForLoad } from './helpers';
-import { SHORT_TOOLS_OFF, TASKS, warned } from './eval-tasks';
+import { SHORT_TOOLS_OFF, TASKS, repeatedCalls, warned } from './eval-tasks';
 import type { EvalTask, RunFacts } from './eval-tasks';
 
 interface EvalArgs {
@@ -174,6 +174,10 @@ async function runOne(
   const requests = (await (await fetch('http://localhost:8787/__requests')).json()) as {
     posts: Array<{ body: string }>;
   };
+  // FR-05 metrics: images and acting/reading calls. The anti-loop signal (runs of identical consecutive calls) is
+  // derived by the report below from the same call list.
+  const images = calls.filter(c => c.name === 'screenshot').length;
+  const acts = calls.filter(c => c.name !== 'done').length;
   const facts: RunFacts = {
     answer,
     calls,
@@ -181,6 +185,8 @@ async function runOne(
     pageText,
     handovers: host.handovers.length,
     outcome: end.outcome,
+    images,
+    actions: acts,
   };
   // The size estimate against the input the provider reported, request by request.
   const reported = replies.map(e => e.meta?.usage?.input ?? 0);
@@ -205,6 +211,9 @@ async function runOne(
     turns: end.turns,
     tokens: end.usage,
     ms,
+    images,
+    actions: acts,
+    repeats: repeatedCalls(facts),
     cards: cards.map(c => `${c.answer}: ${c.target}`),
     handovers: host.handovers.length,
     loopNotes: results.filter(t => /\[Nexora note: you (made the same call|have repeated)/.test(t)).length,

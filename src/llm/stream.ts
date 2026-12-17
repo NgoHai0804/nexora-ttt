@@ -6,7 +6,7 @@ import { jsonSchema, streamText, tool } from 'ai';
 import type { JSONSchema7, ModelMessage, ToolSet } from 'ai';
 import type { ChatModel } from './providers';
 import type { WireEffort } from './catalogue';
-import { errorText, getApiCallStatusCode, isRetryable, retryAfterMs, unwrapError } from './errors';
+import { errorText, getApiCallStatusCode, isCutStream, isRetryable, retryAfterMs, unwrapError } from './errors';
 import { MIN_OUTPUT_LIMIT, OUTPUT_LIMIT_NAMES } from './catalogue';
 import { isContextOverflow, statedContextLimit } from './overflow';
 import { withSlot } from './limiter';
@@ -341,7 +341,9 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
       attempt--;
       continue;
     }
-    if (!started && attempt < policy.attempts && isRetryable(failure)) {
+    // A cut stream (a malformed tool call that stopped the reply before anything reached us) is retried like a server
+    // error: nothing has streamed yet, so the same request is safe to send again.
+    if (!started && attempt < policy.attempts && (isRetryable(failure) || isCutStream(failure))) {
       await sleep(backoffMs(attempt, policy, failure), request.signal);
       if (request.signal?.aborted) {
         return { text, toolCalls: [], finish: 'aborted', usage, durationMs: Date.now() - start, attempts: attempt };

@@ -69,7 +69,8 @@ export const TOOL_SPECS: ToolSpec[] = [
   },
   {
     name: 'screenshot',
-    description: 'Capture the visible page, the full page or one element as PNG, optionally with ref labels.',
+    description:
+      'Capture the visible page, the full page or one element as PNG, optionally with ref labels. A picture target is a position in this image, in the image’s own CSS pixels; take a fresh image after the page moves.',
     args: ScreenshotArgsSchema,
     readOnly: true,
     capability: 'core',
@@ -114,7 +115,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'click',
     description:
-      'Click an element with trusted input after checking that it is visible, stable, enabled and not covered.',
+      'Click an element with trusted input after checking that it is visible, stable, enabled and not covered. A position is classified like a ref; on a canvas the hit test only confirms the surface, not the drawn item.',
     args: ClickArgsSchema,
     readOnly: false,
     capability: 'core',

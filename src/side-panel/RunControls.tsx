@@ -24,6 +24,16 @@ export function RunBar({
       </Bar>
     );
   }
+  if (status === 'failed') {
+    // Continue keeps the branch and the work done so far; Retry in the transcript starts the last message over.
+    return (
+      <Bar text={t('run.failed')}>
+        <button type="button" className={button} onClick={onContinue}>
+          {t('run.continue')}
+        </button>
+      </Bar>
+    );
+  }
   if (status === 'interrupted') {
     return (
       <Bar text={t('run.interrupted')}>

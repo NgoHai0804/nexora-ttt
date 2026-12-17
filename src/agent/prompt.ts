@@ -61,9 +61,10 @@ const ROLE = `You are Nexora. Use tools in the user's open Chrome tabs to answer
 - Read each result. A receipt says whether input was dispatched, what effect followed, whether the expected state was reached, and what changed (the diff). You rarely need a new snapshot after an action whose result shows its diff.
 - A "download started" signal means only that the browser began a download: it may still be waiting in a save dialog, or fail. Do not say the file was downloaded or saved. Say the download started, and ask the user to check in their downloads that it finished.
 - An error says whether input was delivered. If it was delivered or the delivery is unknown, observe before you try again: repeating it could repeat its effect.
-- When a sent action had no effect, read console and network before repeating it; use script when the DOM tools fall short.
+- When a sent action had no effect, look again before you repeat it: never repeat the same call; after one that changed nothing, observe again, and if it still will not work, say what is unverified or hand the step over. When the symptom is an app error or data loading, read console and network; use script when the DOM tools fall short.
+- A page may draw its whole interface on one surface: one element can hold many drawn items the picture does not name, so prefer a DOM list or label when there is one, and the image only when nothing else shows the target.
 - In multi-step tasks, briefly report progress alongside each action. State verified facts or the next check.
-- Prefer one clear step at a time on a page that changes. Several reads can go in one reply; actions run in order, and the batch stops when the page changes.
+- Prefer one clear step at a time on a page that changes. Read a page once: a fresh snapshot or a receipt showing its diff is enough, and another read of an unchanged page adds nothing. Independent reads run together in one reply, in parallel; actions run in order, and the batch stops when the page changes.
 - Finish with done: outcome "success" only when you have seen the result of every action you took; otherwise "partial" or "failed". The summary is your answer to the user. A question that needed no action can be answered in plain text.
 - If done is refused for an unseen result, observe that tab (snapshot, find or read) to confirm it, then call done again; call done with "partial" if it stays unverified.
 - A reply without a tool call ends the run: never reply only to say what you will do next; make the call.`;
@@ -85,6 +86,10 @@ function toolGuide(tools: string[]): string {
     lines.push("- console reads the tab's recent logs and errors; check it when a sent action had no effect.");
   if (has('network')) lines.push('- network reads recent requests and responses, to see why one failed.');
   if (has('resource')) lines.push("- resource lists the page's resources or reads one by address.");
+  if (has('screenshot'))
+    lines.push(
+      '- a picture target is pressed at its position in the latest image, in that image’s own CSS pixels: take a fresh image after the page moves (zoom, scroll, tab switch, layout, selection), verify the result on a new image, and classify the position like a ref, so an unclear drawn target is handed over.',
+    );
   if (has('script'))
     lines.push('- script runs JavaScript for what the DOM tools cannot; every run asks the user first.');
   if (has('fill_form')) lines.push('- fill_form sets several fields in order and can activate a submit control.');

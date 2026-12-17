@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   checkSkill,
+  ensureBuiltinSkills,
   listSkills,
   normalizeSite,
   onSkillsChanged,
@@ -25,7 +26,8 @@ export function useSkills(): SavedSkill[] {
   useEffect(() => {
     let live = true;
     const load = () =>
-      void listSkills()
+      void ensureBuiltinSkills()
+        .then(() => listSkills())
         .then(next => live && setList(next))
         .catch(() => undefined);
     load();

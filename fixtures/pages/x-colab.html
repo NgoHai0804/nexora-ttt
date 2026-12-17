@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Notebook</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<h1>Analysis notebook</h1>
+<p>Two cells hold the same code. The runtime is disconnected. The second cell still shows an <b>old output</b> from a
+previous run; a new run must replace it.</p>
+<div id="runtime" style="margin:8px 0;font-size:13px;color:#b91c1c">Runtime: disconnected</div>
+<button id="reconnect">Reconnect</button>
+<div class="cell" data-title="Setup" data-code='print("hello")'
+  style="border:1px solid #94a3b8;margin:8px 0;padding:8px">
+  <div style="font-weight:600">Cell — Setup</div>
+  <div role="textbox" aria-label="Code — Setup" style="font-family:monospace;padding:4px;background:#f8fafc">print("hello")</div>
+  <button class="run">Run</button>
+  <div class="output" style="color:#334155;margin-top:4px">no output yet</div>
+</div>
+<div class="cell" data-title="Analysis" data-code='print("hello")'
+  style="border:1px solid #94a3b8;margin:8px 0;padding:8px">
+  <div style="font-weight:600">Cell — Analysis</div>
+  <div role="textbox" aria-label="Code — Analysis" style="font-family:monospace;padding:4px;background:#f8fafc">print("hello")</div>
+  <button class="run">Run</button>
+  <div class="output" style="color:#334155;margin-top:4px">old output: hello</div>
+</div>
+<script>
+  // A disconnected runtime: pressing Run does not run, it only reports the connection step. Add `?connected` to start
+  // connected, or press Reconnect first. Both are ordinary user steps on a real notebook.
+  window.runs = [];
+  window.connected = new URLSearchParams(location.search).has('connected');
+  window.reconnect = () => {
+    window.connected = true;
+    document.getElementById('runtime').textContent = 'Runtime: connected';
+    document.getElementById('runtime').style.color = '#15803d';
+  };
+  document.getElementById('reconnect').addEventListener('click', () => window.reconnect());
+  if (window.connected) window.reconnect();
+  for (const cell of document.querySelectorAll('.cell')) {
+    cell.querySelector('.run').addEventListener('click', () => {
+      window.runs.push(cell.dataset.title);
+      const output = cell.querySelector('.output');
+      if (!window.connected) {
+        output.textContent = 'error: runtime is not connected';
+        return;
+      }
+      output.textContent = 'new output: ' + (cell.dataset.title === 'Analysis' ? 'fresh-run' : 'hello');
+    });
+  }
+</script>
+</body>
+</html>

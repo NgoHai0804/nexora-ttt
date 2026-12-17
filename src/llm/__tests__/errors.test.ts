@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { APICallError, RetryError } from 'ai';
-import { errorText, isRetryable, retryAfterMs, unwrapError } from '../errors';
+import { errorText, isCutStream, isRetryable, retryAfterMs, unwrapError } from '../errors';
 import { isContextOverflow, isSilentOverflow, statedContextLimit } from '../overflow';
 
 const err = (status: number, body = '') =>
@@ -36,6 +36,23 @@ describe('errors', () => {
     expect(isRetryable(err(401))).toBe(false);
     expect(isRetryable(new TypeError('Failed to fetch'))).toBe(true);
     expect(isRetryable(Object.assign(new Error('a'), { name: 'AbortError' }))).toBe(false);
+  });
+
+  it('reads only a malformed tool call, cut before any reply, as retryable', () => {
+    // The gateway's own words for the cut, which a plain Error carries with no status.
+    expect(
+      isCutStream(
+        new Error(
+          'DeepSeek returned a malformed tool call; the response was stopped before protocol control text reached the client.',
+        ),
+      ),
+    ).toBe(true);
+    // An ordinary error, a server's answer with a status, and a user abort are not a cut we retry.
+    expect(isCutStream(new Error('bad key'))).toBe(false);
+    expect(isCutStream(new Error('prompt is too long: 210000 tokens'))).toBe(false);
+    expect(isCutStream(err(400))).toBe(false);
+    expect(isCutStream(err(500))).toBe(false);
+    expect(isCutStream(Object.assign(new Error('a'), { name: 'AbortError' }))).toBe(false);
   });
 
   it('reads Retry-After as seconds, a date, or retry-after-ms', () => {

@@ -545,6 +545,7 @@ export class AgentLoop {
         (outcome.call.input ?? {}) as Record<string, unknown>,
         outcome.result,
         outcome.isError,
+        outcome.kind,
       );
       if (verdict.nudge) notes.push(note(verdict.nudge));
       if (verdict.stop) this.#guardStop ??= { reason: verdict.stop, guard: verdict.guard ?? 'errors' };

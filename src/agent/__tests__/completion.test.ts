@@ -234,6 +234,53 @@ describe('guards', () => {
     const { end } = await run([read('a'), read('b'), doneCall('partial', 's', 'Half way.')], layer, { turnCap: 2 });
     expect(end).toMatchObject({ status: 'capped', outcome: 'partial', summary: 'Half way.' });
   });
+
+  it('nudges when the same unchanged page is read again and again', async () => {
+    const layer = new FakeLayer({
+      snapshot: () => ok('s', { page: page(4) }),
+      find: () => ok('f', { page: page(4) }),
+      read: () => ok('r', { page: page(4) }),
+    });
+    const read = (name: string, input: unknown, id: string) => ({ toolCalls: [call(name, input, id)] });
+    const { texts } = await run(
+      [
+        read('snapshot', {}, 'a'),
+        read('find', { name: 'x' }, 'b'),
+        read('read', {}, 'c'),
+        read('snapshot', {}, 'd'),
+        { text: 'Done looking.' },
+      ],
+      layer,
+    );
+    expect(texts.c).not.toMatch(/without it changing/);
+    expect(texts.d).toMatch(/you have read tab 1 at rev 4 4 times and it has not changed/);
+  });
+
+  it('starts the read count over when the page revision changes', async () => {
+    let rev = 4;
+    const layer = new FakeLayer({
+      snapshot: () => ok('s', { page: page(rev) }),
+      find: () => ok('f', { page: page(rev) }),
+      read: () => {
+        rev = 5;
+        return ok('r', { page: page(5) });
+      },
+    });
+    const read = (name: string, input: unknown, id: string) => ({ toolCalls: [call(name, input, id)] });
+    const { texts } = await run(
+      [
+        read('snapshot', {}, 'a'),
+        read('snapshot', {}, 'b'),
+        read('snapshot', {}, 'c'),
+        read('read', {}, 'd'),
+        read('find', { name: 'x' }, 'e'),
+        read('find', { name: 'x' }, 'f'),
+        { text: 'Done.' },
+      ],
+      layer,
+    );
+    expect(texts.f).not.toMatch(/without it changing/);
+  });
 });
 
 describe('the hand-over', () => {

@@ -29,7 +29,9 @@ Bạn giao việc cho agent bằng ngôn ngữ tự nhiên trong bảng điều 
 
 Prompt hệ thống của agent mô tả tool **có điều kiện**: chỉ tool đang có trong lượt chạy mới được nhắc (ví dụ không nhắc loại target chỉ dành cho thị giác khi model không có thị giác).
 
-- `console` và `network` dùng để **chẩn đoán khi một thao tác đã gửi mà trang không phản ứng**: đọc chúng **trước khi lặp lại** thao tác, để tách "đã gửi" khỏi "trang phản ứng". `network` cho thấy vì sao một request thất bại; `resource` liệt kê tài nguyên của trang hoặc trả về một tài nguyên theo địa chỉ.
+- **Không lặp lại một call y hệt**: khi một thao tác đã gửi mà trang không đổi, agent **quan sát lại trước**; sau một lần không hiệu quả, nếu vẫn không xong thì **dừng và báo phần chưa xác minh** (hoặc bàn giao) thay vì thử lại.
+- `console` và `network` dùng để **chẩn đoán khi triệu chứng là lỗi ứng dụng hoặc tải dữ liệu**, không phải cho mọi thao tác không đổi DOM. `network` cho thấy vì sao một request thất bại; `resource` liệt kê tài nguyên của trang hoặc trả về một tài nguyên theo địa chỉ.
+- **Trang vẽ bằng canvas/WebGL**: một node canvas có thể chứa nhiều đối tượng vẽ và bản thân ảnh không cho biết danh tính từng đối tượng. Khi một danh sách hay nhãn trong DOM định danh được đích (và kết quả), agent thao tác qua DOM (**0 ảnh**); khi chỉ hình ảnh thể hiện đích, agent thị giác dùng **ảnh mới nhất** và chọn theo toạ độ (CSS pixel của ảnh đó), rồi **xác minh lại bằng ảnh mới**. Hit-test trên canvas chỉ xác nhận **bề mặt**, không phải đối tượng.
 - **Script** (chạy JavaScript cho việc tool DOM không làm được) **luôn hỏi người dùng trước mỗi lần chạy, ở mọi chế độ và mọi site, không có "always allow"**.
 - Mục **Skills** chỉ xuất hiện khi có skill model-nạp đang bật; khi danh sách bị cắt hoặc lược bớt, prompt **nêu rõ** thay vì lược ngầm.
 

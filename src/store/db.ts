@@ -14,7 +14,8 @@ export interface NanoDB extends DBSchema {
 }
 
 export const DB_NAME = 'nexora';
-export const DB_VERSION = 2;
+// 3 adds the builtin skill source (spec 012); the store itself is unchanged, only the schema version marks it.
+export const DB_VERSION = 3;
 
 let opening: Promise<IDBPDatabase<NanoDB>> | null = null;
 

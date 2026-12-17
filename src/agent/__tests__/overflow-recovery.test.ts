@@ -314,7 +314,7 @@ describe('the context set', () => {
       message: { role: 'user', parts: [{ type: 'text', text: 'Pay my bills.' }] },
     });
     let asked = false;
-    const { fn, refused: refusedAsk } = provider(6_000, (_call, i) => {
+    const { fn, refused: refusedAsk } = provider(6_200, (_call, i) => {
       if (i === 0)
         return {
           toolCalls: [{ name: 'ask_user', input: { kind: 'input', message: 'Which account should I use?' }, id: 'q' }],

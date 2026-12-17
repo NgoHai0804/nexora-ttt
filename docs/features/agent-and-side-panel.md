@@ -22,6 +22,14 @@ Bạn giao việc cho agent bằng ngôn ngữ tự nhiên trong bảng điều 
 - Việc mở bảng điều khiển ngoài một cú bấm của bạn có thể bị Chrome từ chối; công tắc tự động chuyển vì vậy có thể chỉ chuyển tab mà không mở được bảng điều khiển ở cửa sổ khác.
 - Agent không thể nâng quyền cho chính nó; mức độ được tự thay đổi do bạn quyết định, xem [Chế độ quyền](permission-modes.md).
 
+## Hướng dẫn cho agent (prompt)
+
+Prompt hệ thống của agent mô tả tool **có điều kiện**: chỉ tool đang có trong lượt chạy mới được nhắc (ví dụ không nhắc loại target chỉ dành cho thị giác khi model không có thị giác).
+
+- `console` và `network` dùng để **chẩn đoán khi một thao tác đã gửi mà trang không phản ứng**: đọc chúng **trước khi lặp lại** thao tác, để tách "đã gửi" khỏi "trang phản ứng". `network` cho thấy vì sao một request thất bại; `resource` liệt kê tài nguyên của trang hoặc trả về một tài nguyên theo địa chỉ.
+- **Script** (chạy JavaScript cho việc tool DOM không làm được) **luôn hỏi người dùng trước mỗi lần chạy, ở mọi chế độ và mọi site, không có "always allow"**.
+- Mục **Skills** chỉ xuất hiện khi có skill model-nạp đang bật; khi danh sách bị cắt hoặc lược bớt, prompt **nêu rõ** thay vì lược ngầm.
+
 ## Liên quan
 
 - [Chế độ quyền](permission-modes.md)

@@ -27,6 +27,19 @@ describe('the Skills prompt section', () => {
     ).not.toContain('## Skills');
   });
 
+  it('appears exactly when the run has at least one model skill', () => {
+    const without = agentSystemPrompt({
+      tools: ['skills', 'done'],
+      skills: { summaries: [], omitted: 0, truncated: false },
+    });
+    expect(without.match(/## Skills/g)).toBeNull();
+    const withOne = agentSystemPrompt({
+      tools: ['skills', 'done'],
+      skills: { summaries: [summary('a', 'b')], omitted: 0, truncated: false },
+    });
+    expect(withOne.match(/## Skills/g)).toHaveLength(1);
+  });
+
   it('lists name, description and scope, but never the body', () => {
     const prompt = agentSystemPrompt({
       tools: ['skills', 'done'],

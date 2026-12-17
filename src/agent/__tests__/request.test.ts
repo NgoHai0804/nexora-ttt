@@ -7,6 +7,8 @@ import { ScriptedModel, resolveProfile } from '@src/llm';
 import type { ScriptedReply } from '@src/llm';
 import { activeBranch, appendEntry, createConversation } from '@src/store/conversations';
 import { closeDb } from '@src/store/db';
+import { summarizeSkills } from '@src/store/skills';
+import type { SavedSkill } from '@src/store/skills';
 import type { EntryOf } from '@src/store/types';
 import { AgentLoop, CONTEXT_LIMIT, PAGE_IMAGE_LINE } from '../loop';
 import type { LoopOptions } from '../loop';
@@ -91,6 +93,72 @@ describe('the system prompt', () => {
         /store\/settings|store\/index|from '@src\/store'/,
       );
     }
+  });
+});
+
+describe('the tool guidance', () => {
+  const allToolNames = toolsForRun({ vision: true }).map(t => t.name);
+  const newBullets = ['- console reads', '- network reads', '- resource lists', '- script runs'];
+
+  it('describes each new tool with when to use it, only when the run has that tool', () => {
+    const withAll = agentSystemPrompt({ tools: allToolNames });
+    for (const bullet of newBullets) expect(withAll).toContain(bullet);
+    // The diagnostic trigger (an action was sent but had no effect) is stated.
+    expect(withAll).toContain('check it when a sent action had no effect');
+    expect(withAll).toContain('to see why one failed');
+
+    // A tool the run does not have is never described.
+    const minimal = agentSystemPrompt({ tools: ['snapshot', 'done'] });
+    for (const bullet of newBullets) expect(minimal).not.toContain(bullet);
+  });
+
+  it('says page script always asks the user, in every mode, with no always-allow', () => {
+    const p = agentSystemPrompt({ tools: allToolNames });
+    expect(p).toContain('every run asks the user first');
+    expect(p).toContain('in every mode and on every site, with no "always allow"');
+  });
+
+  it('never names a tool the run lacks, and keeps the Language rule', () => {
+    const names = toolsForRun({ vision: false }).map(t => t.name);
+    const p = agentSystemPrompt({ tools: names });
+    expect(names).not.toContain('screenshot');
+    expect(p).not.toContain('screenshot');
+    expect(p).not.toContain('point');
+    expect(p).toContain('## Language');
+  });
+});
+
+describe('the prompt length limits', () => {
+  const allToolNames = toolsForRun({ vision: true }).map(t => t.name);
+
+  it('keeps the fixed sections under the base ceiling and the full prompt under its ceiling', () => {
+    const withTools = agentSystemPrompt({ tools: allToolNames });
+    // Base = ROLE + CONTRACT + PERMISSIONS + toolGuide, without the Language section (plan §4).
+    const base = withTools.slice(0, withTools.indexOf('## Language')).trimEnd().length;
+    expect(base).toBeLessThanOrEqual(6_000);
+
+    const maxSkills: SavedSkill[] = Array.from({ length: 60 }, (_, i) => ({
+      id: `s${i}`,
+      name: `skill-number-${i}`,
+      description: 'd'.repeat(400),
+      body: 'b',
+      userInvocable: true,
+      modelInvocable: true,
+      siteScope: [],
+      enabled: true,
+      source: 'user',
+      pinned: false,
+      updatedAt: '',
+    }));
+    const full = agentSystemPrompt({
+      tools: allToolNames,
+      skills: summarizeSkills(maxSkills),
+      customInstructions: 'c'.repeat(1_500),
+    });
+    expect(full.length).toBeLessThanOrEqual(13_500);
+    // A cut list is stated, never silent (FR-005).
+    expect(full).toContain('were left out');
+    expect(full).toContain('cut short');
   });
 });
 

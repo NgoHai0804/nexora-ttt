@@ -5,7 +5,7 @@
   "unresolved_clarifications": 0,
   "approved_by": "ngong",
   "approved_at": "2026-12-17T05:07:41Z",
-  "implementation": "pending",
-  "pr": null,
-  "converge_passes": 0
+  "implementation": "in_progress",
+  "pr": "https://github.com/NgoHai0804/nexora-ttt/pull/new/009-agent-tool-guidance",
+  "converge_passes": 1
 }

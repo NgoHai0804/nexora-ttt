@@ -98,18 +98,26 @@ describe('the system prompt', () => {
 
 describe('the tool guidance', () => {
   const allToolNames = toolsForRun({ vision: true }).map(t => t.name);
-  const newBullets = ['- console reads', '- network reads', '- resource lists', '- script runs'];
+  const pairs = [
+    ['console', '- console reads'],
+    ['network', '- network reads'],
+    ['resource', '- resource lists'],
+    ['script', '- script runs'],
+  ] as const;
 
   it('describes each new tool with when to use it, only when the run has that tool', () => {
     const withAll = agentSystemPrompt({ tools: allToolNames });
-    for (const bullet of newBullets) expect(withAll).toContain(bullet);
+    for (const [, bullet] of pairs) expect(withAll).toContain(bullet);
     // The diagnostic trigger (an action was sent but had no effect) is stated.
     expect(withAll).toContain('check it when a sent action had no effect');
     expect(withAll).toContain('to see why one failed');
 
-    // A tool the run does not have is never described.
-    const minimal = agentSystemPrompt({ tools: ['snapshot', 'done'] });
-    for (const bullet of newBullets) expect(minimal).not.toContain(bullet);
+    // Each bullet is tied to its own tool: dropping just that tool removes just its bullet, and no other.
+    for (const [tool, bullet] of pairs) {
+      const without = agentSystemPrompt({ tools: allToolNames.filter(t => t !== tool) });
+      expect(without).not.toContain(bullet);
+      for (const [other, otherBullet] of pairs) if (other !== tool) expect(without).toContain(otherBullet);
+    }
   });
 
   it('says page script always asks the user, in every mode, with no always-allow', () => {
@@ -137,25 +145,29 @@ describe('the prompt length limits', () => {
     const base = withTools.slice(0, withTools.indexOf('## Language')).trimEnd().length;
     expect(base).toBeLessThanOrEqual(6_000);
 
-    const maxSkills: SavedSkill[] = Array.from({ length: 60 }, (_, i) => ({
+    // The worst-case Skills section: 64-char names, 200-char descriptions and site scopes that drive the
+    // summaries to SUMMARY_CHARS_MAX, filling SKILLS_MAX entries (plan §4).
+    const maxSkills: SavedSkill[] = Array.from({ length: 40 }, (_, i) => ({
       id: `s${i}`,
-      name: `skill-number-${i}`,
+      name: `${'n'.repeat(63)}${i % 10}`,
       description: 'd'.repeat(400),
       body: 'b',
       userInvocable: true,
       modelInvocable: true,
-      siteScope: [],
+      siteScope: ['h'.repeat(33)],
       enabled: true,
       source: 'user',
       pinned: false,
       updatedAt: '',
     }));
+    const summary = summarizeSkills(maxSkills);
+    expect(summary.summaries).toHaveLength(20); // SKILLS_MAX — the section is full
     const full = agentSystemPrompt({
       tools: allToolNames,
-      skills: summarizeSkills(maxSkills),
+      skills: summary,
       customInstructions: 'c'.repeat(1_500),
     });
-    expect(full.length).toBeLessThanOrEqual(13_500);
+    expect(full.length).toBeLessThanOrEqual(15_000);
     // A cut list is stated, never silent (FR-005).
     expect(full).toContain('were left out');
     expect(full).toContain('cut short');

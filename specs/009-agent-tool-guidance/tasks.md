@@ -40,7 +40,7 @@ Không có — `agentSystemPrompt` đã độc lập; các user story dưới đ
 **Goal**: khóa trần độ dài và bảo đảm phần bị cắt được nêu rõ.
 **Independent Test**: đo độ dài base và đầy đủ; khẳng định ≤ trần; phần Skills bị cắt vẫn nêu rõ.
 
-- [x] T009 [US3] Thêm test hạn mức trong `src/agent/__tests__/request.test.ts` (data-model `plan §4`): base (`ROLE`+`CONTRACT`+`PERMISSIONS`+`toolGuide` mọi tool) ≤ **6.000** ký tự; prompt đầy đủ (Skills tối đa + custom 1.500) ≤ **8.500** ký tự.
+- [x] T009 [US3] Thêm test hạn mức trong `src/agent/__tests__/request.test.ts` (data-model `plan §4`): base (`ROLE`+`CONTRACT`+`PERMISSIONS`+`toolGuide` mọi tool) ≤ **6.000** ký tự; prompt đầy đủ (Skills tối đa + custom 1.500) ≤ **15.000** ký tự; fixture dựng đúng cấu hình Skills tối đa (20 skill, tên 64 ký tự, mô tả 200, site scope đưa summary tới `SUMMARY_CHARS_MAX`).
 - [x] T010 [US3] Khẳng định khi summary Skills bị cắt/lược thì có nêu rõ (`omitted`/`truncated`), không lược ngầm (đã có ở `skillsSection`; thêm test nếu thiếu).
 
 ## Edge Cases

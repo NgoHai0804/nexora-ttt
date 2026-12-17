@@ -32,5 +32,5 @@
 ## Notes
 
 - Items marked incomplete require spec updates before `/speckit.clarify` or `/speckit.plan`.
-- Số hạn mức độ dài prompt được spec 009 chủ động dời sang **plan** (FR-005: "hạn mức chốt ở plan"); plan chốt base ≤ 6.000 và đầy đủ ≤ 8.500 ký tự.
+- Số hạn mức độ dài prompt được spec 009 chủ động dời sang **plan** (FR-005: "hạn mức chốt ở plan"); plan chốt base ≤ 6.000 và đầy đủ ≤ 15.000 ký tự (xem `plan §4`).
 - US2 (mục `## Skills`) đã được hiện thực ở 005; 009 giữ hành vi và bổ sung test, không viết lại.

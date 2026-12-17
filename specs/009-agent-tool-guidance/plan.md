@@ -33,9 +33,9 @@ Prompt agent được dựng ở `src/agent/prompt.ts:agentSystemPrompt`:
 6. **`SUMMARY_SYSTEM`**: **không đổi** (không liệt kê tool).
 7. **Hạn mức prompt (FR-005/SC-003) — chốt ở plan**: prompt là **hữu hạn** vì mọi phần đều có hạn mức (Skills cắt theo `summarizeSkills`, custom 1.500). Đặt hai trần đo được:
    - **Base**: `ROLE + CONTRACT + PERMISSIONS + toolGuide(mọi tool của run)` ≤ **6.000 ký tự**.
-   - **Đầy đủ**: prompt trên + Skills tối đa + custom-instructions 1.500 ≤ **13.500 ký tự** (≈ 3.375 token ở 4 ký tự/token).
+   - **Đầy đủ**: prompt trên + Skills tối đa + custom-instructions 1.500 ≤ **15.000 ký tự** (≈ 3.750 token ở 4 ký tự/token).
    Test đo và khẳng định hai trần này; khi phần Skills bị cắt, `skillsSection` đã **nêu rõ** ("… were left out" / "cut short") — không lược ngầm.
-   > **Sửa đổi (2026-12-17)**: trần đầy đủ ban đầu là 8.500 là **bất khả thi** với hạn mức skill đã có (`SUMMARY_CHARS_MAX = 6.000` trong `src/store/skills.ts` cho phép mục `## Skills` ~5.500 ký tự). Số đo thực tế sau khi thêm hướng dẫn: base **5.993**, đầy đủ **13.100**. Trần chốt lại: base ≤ 6.000 (giữ), đầy đủ ≤ 13.500.
+   > **Sửa đổi (2026-12-17)**: trần đầy đủ ban đầu là 8.500 là **bất khả thi** với hạn mức skill đã có (`SUMMARY_CHARS_MAX = 6.000` trong `src/store/skills.ts` cho phép mục `## Skills` ~5.500 ký tự). Số đo thực tế sau khi thêm hướng dẫn: base **5.993**; đầy đủ ở cấu hình **Skills tối đa** (20 skill, tên 64 ký tự, mô tả 200 ký tự, site scope đưa tổng summary tới `SUMMARY_CHARS_MAX`) là **14.690**. Trần chốt lại: base ≤ 6.000 (giữ), đầy đủ ≤ 15.000.
 8. **Ngôn ngữ**: prompt gửi model giữ **tiếng Anh**; thay đổi này **không** thêm chuỗi UI ⇒ **không** sửa ba catalogue `en`/`zh_CN`/`zh_TW` (FR-008 thỏa vì không có chuỗi mới).
 9. **Cache prompt-prefix**: danh sách tool của một run **cố định** (`toolsForRun`), và bullet mới có điều kiện theo **đúng** danh sách đó ⇒ phần đầu request vẫn ổn định trong một run; không đổi cơ chế dựng prompt.
 10. **Docs**: cập nhật `docs/features/agent-and-side-panel.md` mô tả ngắn hướng dẫn tool/skill. **Không** đổi `AGENTS.md` (không có ràng buộc nào đổi) và **không** đổi bất biến.
@@ -56,7 +56,7 @@ Không đổi: `src/agent/skills.ts` (giữ), `src/agent/compaction.ts`, `src/ag
   - Bullet `script` nêu rõ **luôn hỏi** người dùng, mọi chế độ.
   - Prompt **không** nhắc `point`/`screenshot` khi chúng không có trong `tools` (model không vision).
   - `CONTRACT` xuất hiện **nguyên văn**; có `## Language`; custom-instructions vẫn ở đúng mục.
-  - **Hạn mức**: base ≤ 6.000; đầy đủ (Skills tối đa + custom 1.500) ≤ 13.500 ký tự.
+  - **Hạn mức**: base ≤ 6.000; đầy đủ (Skills tối đa + custom 1.500) ≤ 15.000 ký tự.
 - **Giữ test hiện có**: `src/agent/__tests__/skills.test.ts` (mục Skills) không đổi hành vi.
 - **Chạy**: `pnpm prettier`, `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build`.
 - **SC-001 (tay, không CI)**: kịch bản "gửi mà trang không phản ứng"; mục tiêu **≥ 4/5** lần agent **đọc console/network** trước khi lặp lại thao tác. Các evaluation cần model thật không nằm trong CI, chạy tay trước khi merge.
@@ -66,7 +66,7 @@ Không đổi: `src/agent/skills.ts` (giữ), `src/agent/compaction.ts`, `src/ag
 | Hạng mục | Trần |
 |---|---|
 | Base (`ROLE`+`CONTRACT`+`PERMISSIONS`+`toolGuide`, mọi tool) | 6.000 ký tự |
-| Prompt đầy đủ (kèm Skills tối đa + custom 1.500) | 13.500 ký tự |
+| Prompt đầy đủ (kèm Skills tối đa + custom 1.500) | 15.000 ký tự |
 | Custom-instructions | 1.500 ký tự (giữ nguyên, `CUSTOM_INSTRUCTIONS_MAX`) |
 | Bullet mới trong `toolGuide` | 4 (console, network, resource, script) |
 | Tỉ lệ SC-001 (đọc console/network trước khi lặp) | ≥ 4/5 (tay) |

@@ -25,7 +25,12 @@ The Agent should:
 Work in \`script\`, in \`world: "main"\` so it can access the notebook DOM and Monaco editor.
 
 Read and write cell source through the Monaco model belonging to the cell.
-The hidden \`textarea.inputarea\` may contain only part of the source.
+The hidden \`textarea.inputarea\` may contain only part of the source (it truncates long cells), so never rely on it to read or verify source.
+Use the Monaco model, or as a DOM fallback join \`.view-line\` innerText (normalize NBSP \`\\u00a0\` to spaces).
+
+For typing, focus the cell (\`focusCell(c)\`, which clicks \`.view-lines\` and focuses Monaco) and type into the focused element without a ref.
+Do not target \`textarea.inputarea\` with a selector/ref: it is hidden and returns NOT_VISIBLE.
+Prefer editing through the Monaco model for scripted changes.
 
 A cell's key is its DOM id, data-title, or an explicitly resolved index.
 The aria-label ("Cell N") and visual position can become stale after a move or delete.
@@ -92,10 +97,16 @@ const ed = c => window.monaco?.editor?.getEditors?.().find(e => {
 const S = c => {
   const e = ed(c);
   if (e) return e.getModel().getValue();
-  const t = c?.querySelector('textarea.inputarea');
-  if (t) return t.value;
+  const lines = c?.querySelectorAll('.view-line');
+  if (lines?.length) {
+    return [...lines]
+      .map(l => (l.innerText || '').replace(/\\u00a0/g, ' '))
+      .join('\\n');
+  }
   const m = c?.querySelector('.markdown');
-  return m ? m.innerText : null;
+  if (m) return m.innerText;
+  const t = c?.querySelector('textarea.inputarea');
+  return t ? t.value : null;
 };
 
 const X = (c, q) =>
@@ -114,12 +125,30 @@ const clickIn = (host, sel) => {
   return false;
 };
 
+const addCell = (kind = 'code') => {
+  const h = document.querySelector(
+    kind === 'text' ? '#toolbar-add-text' : '#toolbar-add-code'
+  );
+  const b = h?.shadowRoot?.querySelector('#button');
+  if (b) { b.click(); return true; }
+  return false;
+};
+
+const insertCode = () => addCell('code');
+const insertText = () => addCell('text');
+
+const same = (a, b) =>
+  String(a ?? '').replace(/\\r\\n/g, '\\n').replace(/\\u00a0/g, ' ')
+  === String(b ?? '').replace(/\\r\\n/g, '\\n').replace(/\\u00a0/g, ' ');
+
 const focusCell = c => {
   if (!c) return false;
   c.scrollIntoView({ block: 'center' });
   const e = ed(c);
+  const v = c.querySelector('.view-lines');
+  if (v) v.click();
   if (e) { e.focus(); return true; }
-  return false;
+  return !!v;
 };
 
 const hit = (k, ctrl = false) => {
@@ -141,9 +170,10 @@ const rt = () => {
   const b = document.querySelector('colab-connect-button');
   const i = b?.shadowRoot?.querySelector('#connect') ||
             document.querySelector('#connect');
-  return (i?.textContent || '').replace(/\\s+/g, ' ').trim() ||
-         document.querySelector('#runtime')?.textContent?.trim() ||
-         null;
+  const label = (i?.textContent || '').replace(/\\s+/g, ' ').trim();
+  if (label && !/^done$/i.test(label)) return label;
+  const m = (document.body?.innerText || '').match(/RAM[^\\n]{0,80}/i);
+  return m ? m[0].replace(/\\s+/g, ' ').trim() : (label || null);
 };
 
 const snap = () => ({
@@ -218,15 +248,15 @@ Building block: retrieve a cell's complete source and output.
     kind: c.classList.contains('text') ? 'text' : 'code',
     exec: X(c, '.execution-count')?.textContent ?? null,
     source: S(c),
-    sourceComplete: !!e,
+    sourceComplete: !!e || !!c.querySelector('.view-line'),
     output: O(c),
     outputs: c.querySelectorAll('.output').length
   };
 })()
 \`\`\`
 
-When source completeness matters, use Monaco model availability as the verification condition.
-A textarea fallback is not guaranteed to contain the complete source.
+When source completeness matters, use Monaco model availability or rendered \`.view-line\` elements as the verification condition.
+A textarea fallback is not guaranteed to contain the complete source and will truncate long cells.
 
 ## 3) Edit — replace cell source
 
@@ -244,7 +274,7 @@ Building block: set the full source directly through Monaco.
   const actual = S(c);
   return {
     key: c.id,
-    verified: actual === next,
+    verified: same(actual, next),
     source: actual
   };
 })()
@@ -260,6 +290,8 @@ In a composed script:
 - Preserve unrelated source.
 
 Do not use a partial textarea value to overwrite the complete source.
+Never verify line by line against \`textarea.inputarea.value\`: long cells are truncated there and produce false mismatch reports (for example a bogus \`firstUnexpectedLine\`).
+Verify with \`same(S(c), next)\` after the Monaco write; \`same\` normalizes CRLF and NBSP from \`.view-line\` fallback.
 
 ## 4) Insert — add a cell below
 
@@ -281,6 +313,15 @@ Building block: create a new code cell below the target.
 Ctrl+M, B inserts a code cell below.
 
 For a text cell, use the Add text control instead.
+
+Preferred UI control for adding cells (each host is a shadow root whose inner button id is \`#button\`, not a \`<button>\` element):
+
+\`\`\`js
+insertCode(); // addCell('code'): #toolbar-add-code -> shadowRoot #button
+insertText(); // addCell('text'): #toolbar-add-text -> shadowRoot #button
+\`\`\`
+
+The host shadow root contains \`md-text-button#button\`, not a \`<button>\` element; querying \`button\` or other selectors finds nothing and inserts no cell.
 
 In a composed script, combine insertion with a before/after snapshot when the new cell must be identified or populated immediately.
 
@@ -371,7 +412,7 @@ The Agent should compose the necessary helpers and operations into a single scri
   e.getModel().setValue(next);
 
   const written = S(c);
-  if (written !== next)
+  if (!same(written, next))
     return { error: 'Source verification failed', written };
 
   focusCell(c);
@@ -396,6 +437,9 @@ For a different request, use only the required snippets and arrange them appropr
 If synthetic shortcuts are ignored, use the corresponding visible control instead of blindly repeating the action.
 
 \`\`\`js
+insertCode();
+insertText();
+
 clickIn(
   c.querySelector('colab-cell-toolbar'),
   '[command="move-cell-up"]'
@@ -415,6 +459,7 @@ clickIn(
 \`\`\`
 
 The cell and run controls may live in shadow roots.
+For the add-code and add-text hosts, query \`shadowRoot.querySelector('#button')\`; there is no \`<button>\` element inside the shadow root.
 
 The helpers access those roots directly.
 A ref or CSS selector cannot cross a shadow root without explicitly accessing it.
@@ -430,6 +475,7 @@ The fixture \`x-colab.html\` has no Monaco, shadow controls, or Colab shortcuts:
 - Avoid duplicate lookups when the cell identity is still valid.
 - Re-resolve after structural mutations.
 - Verify only the results relevant to the requested task.
+- Verify edits with \`same(S(c), expected)\`, never against a truncated textarea value.
 - Combine operations into one call whenever safe.
 - Do not blindly combine destructive actions.
 - Do not rerun an action that may already have succeeded.

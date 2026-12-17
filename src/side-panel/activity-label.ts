@@ -110,7 +110,11 @@ export function activityLine(row: ToolRow): ActivityLine {
   }
   if (receipt?.effect?.verdict === 'none') tags.push(t('act.noEffect'));
   if (receipt?.sensitive) {
-    tags.push(receipt.allowedBy ? `${receipt.sensitive} · ${t(ALLOWED[receipt.allowedBy])}` : receipt.sensitive);
+    if (row.tool === 'script' && receipt.sensitive === 'script') {
+      if (receipt.allowedBy && receipt.allowedBy !== 'auto') tags.push(t(ALLOWED[receipt.allowedBy]));
+    } else {
+      tags.push(receipt.allowedBy ? `${receipt.sensitive} · ${t(ALLOWED[receipt.allowedBy])}` : receipt.sensitive);
+    }
   } else if (receipt) {
     // For an action that was not classified, the requests the layer saw, as a plain detail.
     for (const signal of receipt.effect?.signals ?? []) {
@@ -129,5 +133,7 @@ export function activityLine(row: ToolRow): ActivityLine {
     details.push(t('act.downloaded', { name: d.name, from }));
   }
   if (result?.error) tags.push(result.error.code);
-  return { label, tags, details };
+  if (row.tool === 'done' && row.status === 'failed' && row.text) details.push(row.text);
+  const intent = typeof args.intent === 'string' ? args.intent.trim() : '';
+  return { label: intent ? `${label.trimEnd()} · ${intent}` : label, tags, details };
 }

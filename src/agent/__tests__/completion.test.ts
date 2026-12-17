@@ -107,6 +107,24 @@ describe('what creates and clears debt', () => {
 });
 
 describe('done and verification debt', () => {
+  it('warns on the last script so the agent can verify before its first completion call', async () => {
+    const script = ok('selected A1:B5', {
+      receipt: receipt({ effect: { verdict: 'unattributable', signals: ['world: isolated'] } }),
+      page: page(3, 'none'),
+    });
+    const layer = new FakeLayer({ script: () => script, snapshot: () => ok('verified', { page: page(4, 'full') }) });
+    const { end, texts } = await run(
+      [
+        { toolCalls: [call('script', { code: '1' }, 's')] },
+        { toolCalls: [call('snapshot', { tabId: 1 }, 'v')] },
+        doneCall('success', 'd'),
+      ],
+      layer,
+    );
+    expect(texts.s).toContain('verify the final state of tab 1');
+    expect(end).toMatchObject({ status: 'done', outcome: 'success' });
+  });
+
   it('refuses done(success) while debt is left, and accepts it after a read', async () => {
     const layer = new FakeLayer({ click: () => noEffect, snapshot: () => ok('s', { page: page(4, 'full') }) });
     const { end, texts } = await run(

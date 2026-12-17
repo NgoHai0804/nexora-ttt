@@ -12,6 +12,29 @@ const row = (tool: string, args: unknown, result?: unknown): ToolRow => ({
 });
 
 describe('activity rows', () => {
+  it('shows the reason a completion call was refused', () => {
+    const text = 'refused: you have not seen the result of this action: script on tab 2';
+    expect(activityLine({ ...row('done', { outcome: 'success' }), status: 'failed', text }).details).toEqual([text]);
+  });
+
+  it('adds the intent to browser actions and agent tools', () => {
+    expect(activityLine(row('press', { keys: 'Enter', intent: ' Confirm selection ' })).label).toBe(
+      'Pressed Enter · Confirm selection',
+    );
+    expect(activityLine(row('skills', { intent: 'Load spreadsheet instructions' })).label).toBe(
+      'skills · Load spreadsheet instructions',
+    );
+  });
+
+  it('shows the script intent and omits the duplicate script and automatic approval badge', () => {
+    const result = { receipt: { sensitive: 'script', allowedBy: 'auto' } };
+    expect(activityLine(row('script', { intent: 'Check the active sheet' }, result))).toMatchObject({
+      label: 'script · Check the active sheet',
+      tags: [],
+    });
+    expect(activityLine(row('script', {}, result))).toMatchObject({ label: 'script', tags: [] });
+  });
+
   it('names the target without its ref, with the effect and how a write was allowed', () => {
     const line = activityLine(
       row(

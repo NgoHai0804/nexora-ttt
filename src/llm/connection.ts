@@ -17,7 +17,7 @@ import { isOriginRefused } from './errors';
 import { refusesImages, refusesReasoning, streamTurn } from './stream';
 import type { TurnRequest, TurnResult } from './stream';
 import type { LearntFacts } from './profiles';
-import { NOT_CHAT } from './catalogue';
+import { isCloudEndpoint, NOT_CHAT } from './catalogue';
 import type { WireEffort } from './catalogue';
 
 export interface ConnectionResult {
@@ -83,7 +83,10 @@ export async function testConnection(
 ): Promise<ConnectionResult> {
   const probe: TurnRequest = {
     // Room for a model that reasons by default to think before it calls the tool.
-    chat: createModel({ ...spec, maxOutputTokens: 1024 }, options),
+    chat: createModel(
+      { ...spec, maxOutputTokens: 1024 },
+      spec.kind === 'openai-compatible' ? { ...options, fetch: redactingFetch(spec.apiKey, options.fetch) } : options,
+    ),
     system: 'You are testing a tool connection. Call the tool report_status with status "ok". Do not write text.',
     messages: [{ role: 'user', content: 'Call report_status now.' }],
     tools: PROBE_TOOL,
@@ -91,7 +94,7 @@ export async function testConnection(
   };
   const result = await streamTurn(probe);
   if (result.error) {
-    const local = spec.kind === 'ollama' || spec.kind === 'lmstudio' || spec.kind === 'openai-compatible';
+    const local = !isCloudEndpoint(spec.kind, spec.baseUrl);
     return {
       ok: false,
       toolCalling: false,
@@ -309,20 +312,24 @@ export async function listModels(
   spec: Pick<ModelSpec, 'kind' | 'apiKey' | 'baseUrl'>,
   fetchFn: typeof fetch = fetch,
 ): Promise<ModelList> {
+  const local = !isCloudEndpoint(spec.kind, spec.baseUrl);
   const get = async (url: string, headers: Record<string, string> = {}) => {
     let response: Response;
     try {
-      response = await fetchFn(url, { headers });
+      response = await redactingFetch(spec.apiKey, fetchFn)(url, { headers });
     } catch (error) {
-      throw Object.assign(new Error(`Could not reach ${new URL(url).host}`), { originRefused: isOriginRefused(error) });
+      throw Object.assign(new Error(`Could not reach ${new URL(url).host}`), {
+        originRefused: local && isOriginRefused(error),
+      });
     }
     if (!response.ok) {
       // The provider's own reason when its body has one (`{ error: { message } }`), else the status line.
-      const body = (await response.json().catch(() => null)) as { error?: { message?: unknown } } | null;
-      const reason = typeof body?.error?.message === 'string' ? body.error.message : response.statusText;
+      const body = await response.json().catch(() => null);
+      const detail = typeof body?.error === 'string' ? body.error : body?.error?.message;
+      const reason = typeof detail === 'string' ? detail : response.statusText;
       throw Object.assign(new Error(`${response.status} ${reason}`.trim()), {
         status: response.status,
-        originRefused: response.status === 403,
+        originRefused: local && response.status === 403 && !detail,
       });
     }
     return response.json() as Promise<Record<string, unknown>>;

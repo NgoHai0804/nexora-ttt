@@ -539,7 +539,15 @@ export class AgentLoop {
     if (page) this.#seen.set(page.tabId, page.url);
     const notes: string[] = [];
     if (!outcome.skipped && !outcome.done && outcome.call.toolName !== 'done') {
-      this.#trackDebt(outcome);
+      const unverifiedTab = this.#trackDebt(outcome);
+      if (unverifiedTab !== undefined) {
+        const where = unverifiedTab < 0 ? 'the affected tab' : `tab ${unverifiedTab}`;
+        notes.push(
+          note(
+            `Before done(success), verify the final state of ${where} with snapshot, find or read. Do not repeat the edit to verify it.`,
+          ),
+        );
+      }
       const verdict = this.guards.record(
         outcome.call.toolName,
         (outcome.call.input ?? {}) as Record<string, unknown>,
@@ -656,7 +664,7 @@ export class AgentLoop {
   }
 
   /** Debt is created by a page action whose result does not show its outcome, and cleared by evidence. */
-  #trackDebt(outcome: CallOutcome): void {
+  #trackDebt(outcome: CallOutcome): number | undefined {
     const r = outcome.result;
     const tool = outcome.call.toolName;
     const args = (outcome.call.input ?? {}) as Record<string, unknown>;
@@ -665,6 +673,8 @@ export class AgentLoop {
     if (PAGE_ACTIONS.has(tool) && r && (r.ok ? r.receipt?.dispatched !== false : r.error?.delivered !== false)) {
       this.#mutated = true;
     }
+    if (tool === 'tabs' && r?.ok)
+      this.#activeTab = (r.data as { activeTabId?: number } | undefined)?.activeTabId ?? this.#activeTab;
     if (createsDebt(tool, r)) {
       this.#debt.push({
         toolCallId: outcome.call.toolCallId,
@@ -673,9 +683,9 @@ export class AgentLoop {
         label: debtLabel(tool, r, tabId),
         rev: r?.page?.rev ?? this.options.layer.tabInfo(tabId)?.rev ?? 0,
       });
+      return tabId;
     }
-    if (tool === 'tabs' && r?.ok)
-      this.#activeTab = (r.data as { activeTabId?: number } | undefined)?.activeTabId ?? this.#activeTab;
+    return undefined;
   }
 
   /** Debt on a tab that no longer exists can never be cleared: it becomes unverifiable. */

@@ -419,6 +419,8 @@
   "skill.sourceUser": "You",
   "skill.sourceAgent": "Agent",
   "skill.sourceBuiltin": "Built-in",
+  "skill.reload": "Reload",
+  "skill.reloadHint": "Replace the saved description and instructions with the version in this extension.",
   "skill.agentOff": "Off until you turn it on",
   "skill.pin": "Pin",
   "skill.unpin": "Unpin",

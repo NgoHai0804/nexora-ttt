@@ -167,6 +167,28 @@ export async function listSkills(): Promise<SavedSkill[]> {
   return order(all.map(read).filter((s): s is SavedSkill => !!s));
 }
 
+/** The installed extension's replacement instructions, if the saved builtin differs. */
+export function builtinUpdate(skill: SavedSkill): Pick<Skill, 'description' | 'body'> | undefined {
+  if (skill.source !== 'builtin') return;
+  const shipped = BUILTIN_SKILLS.find(b => b.name === skill.name);
+  if (shipped && (shipped.description !== skill.description || shipped.body !== skill.body)) {
+    return { description: shipped.description, body: shipped.body };
+  }
+  return undefined;
+}
+
+export async function reloadBuiltinSkill(id: string): Promise<void> {
+  const tx = (await db()).transaction('skills', 'readwrite');
+  const stored = await tx.store.get(id);
+  const skill = stored && read(stored);
+  const update = skill && builtinUpdate(skill);
+  if (stored && skill && update) {
+    await tx.store.put({ ...stored, text: skillToMd({ ...skill, ...update }), updatedAt: new Date().toISOString() });
+  }
+  await tx.done;
+  if (update) notify();
+}
+
 /**
  * Seeds the skills the extension ships, once each: a builtin skill is written only when the store holds no skill with
  * that name, so a user's or agent's skill is never overwritten and a builtin the user turned off stays off. The read and

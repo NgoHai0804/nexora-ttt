@@ -419,6 +419,8 @@
   "skill.sourceUser": "你",
   "skill.sourceAgent": "代理",
   "skill.sourceBuiltin": "內建",
+  "skill.reload": "重新載入",
+  "skill.reloadHint": "使用此擴充功能內建的版本取代已儲存的描述與說明。",
   "skill.agentOff": "開啟後才會生效",
   "skill.pin": "置頂",
   "skill.unpin": "取消置頂",

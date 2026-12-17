@@ -189,6 +189,7 @@ export const UploadArgsSchema = z.strictObject({
 
 export const AskUserArgsSchema = z.strictObject({
   tabId: readCommon.tabId,
+  intent: readCommon.intent,
   message: z.string().min(1).max(2000),
   kind: z.enum(['takeover', 'input']),
   header: z.string().trim().min(1).max(60).optional(),

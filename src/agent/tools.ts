@@ -119,7 +119,20 @@ export function allTools(agentTools: AgentTool[] = []): AgentTool[] {
         ),
       }) satisfies AgentTool,
   );
-  return [...layer, DONE_TOOL, READ_ATTACHMENT_TOOL, SAVE_FILE_TOOL, SKILLS_TOOL, ...agentTools];
+  const owned = [DONE_TOOL, READ_ATTACHMENT_TOOL, SAVE_FILE_TOOL, SKILLS_TOOL, ...agentTools].map(tool => {
+    const schema = tool.parameters as { properties?: Record<string, unknown> };
+    return {
+      ...tool,
+      parameters: {
+        ...schema,
+        properties: {
+          intent: { type: 'string', maxLength: 500 },
+          ...schema.properties,
+        },
+      },
+    };
+  });
+  return [...layer, ...owned];
 }
 
 /**

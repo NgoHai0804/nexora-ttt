@@ -59,6 +59,20 @@ describe('testConnection', () => {
     const r = await testConnection({ kind: 'ollama', modelName: 'qwen3:8b' }, { fetch });
     expect(r).toMatchObject({ ok: false, originRefused: true });
   });
+
+  it('shows a remote compatible gateway refusal for both listing and testing', async () => {
+    const spec = { kind: 'openai-compatible', baseUrl: 'https://gateway.example/v1', modelName: 'm' } as const;
+    const fetch = async () => Response.json({ error: 'Model access denied' }, { status: 403 });
+    await expect(listModels(spec, fetch)).rejects.toMatchObject({
+      originRefused: false,
+      message: '403 Model access denied',
+    });
+    expect(await testConnection(spec, { fetch })).toMatchObject({
+      ok: false,
+      originRefused: false,
+      error: expect.stringContaining('Model access denied'),
+    });
+  });
 });
 
 /** CRC-32 (IEEE), as AWS's event stream frames carry it. */

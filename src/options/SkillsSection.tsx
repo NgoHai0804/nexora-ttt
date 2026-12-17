@@ -3,10 +3,10 @@
 // run one with `/` when it is user-invocable. Skill bodies are guidance, not page content (spec 005).
 import * as Dialog from '@radix-ui/react-dialog';
 import { useState } from 'react';
-import { deleteSkill, setSkillEnabled, setSkillPinned } from '@src/store/skills';
+import { builtinUpdate, deleteSkill, reloadBuiltinSkill, setSkillEnabled, setSkillPinned } from '@src/store/skills';
 import { Button, Switch } from '@src/ui/components';
 import { t } from '@src/ui/i18n';
-import { CloseIcon, PencilIcon, StarIcon, TrashIcon } from '@src/ui/icons';
+import { CloseIcon, PencilIcon, RestartIcon, StarIcon, TrashIcon } from '@src/ui/icons';
 import { EmptyState } from '@src/ui/kit';
 import { EMPTY_SKILL, SkillEditor, toDraft, useSkills } from '@src/ui/skills';
 import type { SkillDraft } from '@src/ui/skills';
@@ -62,6 +62,17 @@ export function SkillsSection() {
                     </span>
                   ) : null}
                   <span className="flex-1" />
+                  {s.source === 'builtin' ? (
+                    <button
+                      type="button"
+                      className={`${ICON_BUTTON} disabled:opacity-40`}
+                      aria-label={`${t('skill.reload')} /${s.name}`}
+                      disabled={!builtinUpdate(s)}
+                      title={t('skill.reloadHint')}
+                      onClick={() => void reloadBuiltinSkill(s.id)}>
+                      <RestartIcon size={16} />
+                    </button>
+                  ) : null}
                   <Switch
                     aria-label={`${t('skill.enabled')} /${s.name}`}
                     checked={s.enabled}

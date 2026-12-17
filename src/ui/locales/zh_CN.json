@@ -419,6 +419,8 @@
   "skill.sourceUser": "你",
   "skill.sourceAgent": "智能体",
   "skill.sourceBuiltin": "内置",
+  "skill.reload": "重新加载",
+  "skill.reloadHint": "使用此扩展内置的版本替换已保存的描述和说明。",
   "skill.agentOff": "开启后才会生效",
   "skill.pin": "置顶",
   "skill.unpin": "取消置顶",

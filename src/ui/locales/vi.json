@@ -419,6 +419,8 @@
   "skill.sourceUser": "Bạn",
   "skill.sourceAgent": "Agent",
   "skill.sourceBuiltin": "Có sẵn",
+  "skill.reload": "Nạp lại",
+  "skill.reloadHint": "Thay mô tả và hướng dẫn đã lưu bằng bản đi kèm tiện ích.",
   "skill.agentOff": "Tắt cho tới khi bạn bật",
   "skill.pin": "Ghim",
   "skill.unpin": "Bỏ ghim",

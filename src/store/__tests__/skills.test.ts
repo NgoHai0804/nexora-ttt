@@ -11,6 +11,8 @@ import {
   modelSkills,
   normalizeSite,
   parseSiteScope,
+  builtinUpdate,
+  reloadBuiltinSkill,
   siteSkills,
   skillFromMd,
   saveSkill,
@@ -205,6 +207,34 @@ describe('the store', () => {
 });
 
 describe('the builtin skills', () => {
+  it('reloads the shipped instructions by id and keeps the user settings', async () => {
+    await ensureBuiltinSkills();
+    const saved = (await listSkills()).find(s => s.name === 'google-sheets')!;
+    await saveSkill({
+      ...saved,
+      body: 'Older instructions',
+      description: 'Older description',
+      enabled: false,
+      pinned: true,
+      modelInvocable: false,
+      siteScope: [],
+    });
+    await reloadBuiltinSkill(saved.id);
+    const updated = (await listSkills()).find(s => s.id === saved.id)!;
+    expect(updated).toMatchObject({
+      body: saved.body,
+      description: saved.description,
+      enabled: false,
+      pinned: true,
+      modelInvocable: false,
+      siteScope: [],
+    });
+    expect(builtinUpdate(updated)).toBeUndefined();
+    await saveSkill({ ...updated, body: 'My instructions', source: 'user' });
+    await reloadBuiltinSkill(saved.id);
+    expect((await listSkills()).find(s => s.id === saved.id)?.body).toBe('My instructions');
+  });
+
   it('seeds all builtins once, on and not cut, and is idempotent', async () => {
     const names = BUILTIN_SKILLS.map(s => s.name);
     expect(await ensureBuiltinSkills()).toEqual(names);

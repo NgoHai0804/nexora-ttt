@@ -41,7 +41,7 @@ Hiện trạng đo được (không suy đoán):
 
 ### User Story 1 - Tiếng Việt và cỡ chữ (Priority: P1)
 
-Người dùng muốn giao diện tiếng Việt và muốn chữ to/nhỏ vừa ý. Chọn **Tiếng Việt** ở Cài đặt → Ngôn ngữ thì toàn bộ panel và trang Cài đặt hiển thị tiếng Việt (không cần tải lại). Một điều khiển **cỡ chữ** dạng **số** (px của cỡ gốc, tăng/giảm từng 1) đổi cỡ chữ của toàn bộ giao diện; mặc định **11**.
+Người dùng muốn giao diện tiếng Việt và muốn chữ to/nhỏ vừa ý. Chọn **Tiếng Việt** ở Cài đặt → Ngôn ngữ thì toàn bộ panel và trang Cài đặt hiển thị tiếng Việt (không cần tải lại). Một điều khiển **cỡ chữ** dạng **số** (px của cỡ gốc, tăng/giảm từng 1) đổi cỡ chữ của toàn bộ giao diện; mặc định **13**.
 
 **Why this priority**: Là yêu cầu người dùng nêu đầu tiên; tiếng Việt là tính năng người dùng cuối thấy ngay.
 
@@ -52,7 +52,7 @@ Người dùng muốn giao diện tiếng Việt và muốn chữ to/nhỏ vừa
 1. **Given** Cài đặt → Ngôn ngữ, **When** chọn "Tiếng Việt", **Then** mọi chuỗi giao diện hiển thị tiếng Việt, không cần tải lại; `lang` của tài liệu là tiếng Việt.
 2. **Given** ngôn ngữ "auto", **When** trình duyệt đặt tiếng Việt, **Then** giao diện chọn tiếng Việt.
 3. **Given** một catalogue thiếu hoặc thừa khoá so với tiếng Anh, **When** chạy kiểm tra catalogue, **Then** bị báo lỗi (giữ nguyên luật hiện có).
-4. **Given** cỡ chữ mặc định, **When** mở cài đặt, **Then** giá trị là **11**; **When** bấm tăng/giảm, **Then** cỡ chữ đổi **1** px và được lưu lại.
+4. **Given** cỡ chữ mặc định, **When** mở cài đặt, **Then** giá trị là **13**; **When** bấm tăng/giảm, **Then** cỡ chữ đổi **1** px và được lưu lại.
 5. **Given** cỡ chữ đã đổi, **When** mở lại panel và trang Cài đặt, **Then** cỡ chữ giữ nguyên.
 
 ---
@@ -145,7 +145,7 @@ Khi agent làm việc qua nhiều tab, panel/trình duyệt phải **nhớ tab a
 ### Edge Cases
 
 - **Tiếng Việt**: catalogue `vi` phải có **đủ mọi khoá** của `en` và **không thừa khoá** (luật `catalogues.test.ts`); giữ đúng placeholder `{...}`. Chuỗi giống hệt tiếng Anh phải nằm trong danh sách `SAME_IN_EVERY_LANGUAGE` nếu đúng là giống (tên sản phẩm, phím tắt).
-- **Cỡ chữ**: phải áp dụng cho cả panel lẫn trang Cài đặt/welcome/permission; kẹp trong một khoảng hợp lý (8–20 px, mặc định 11); khi đổi cỡ, không cần tải lại.
+- **Cỡ chữ**: phải áp dụng cho cả panel lẫn trang Cài đặt/welcome/permission; kẹp trong một khoảng hợp lý (8–20 px, mặc định 13); khi đổi cỡ, không cần tải lại.
 - **Chụp ảnh**: tab đang là trang agent đang chạy thì vẫn báo như hiện tại và không chụp; đổi tab trong lúc vùng chọn đang mở; huỷ vùng chọn (Esc) thì không có gì được gửi; ảnh chờ trong ô soạn thảo chung với tệp khác và chịu chung giới hạn số tệp.
 - **Nhớ tab làm việc**: worker khởi động lại; đóng tab làm việc cuối (thì quên nó, không lỗi); người dùng tắt auto-switch (thì nhớ tab nhưng **không** switch).
 - **Cài đặt – danh sách model**: provider **không** cần key (Ollama/LM Studio) và provider custom đều phải liệt kê được; không có model nào thì control cho biết chưa có model; model bị đánh dấu "no tool calling" không xuất hiện trong danh sách chọn làm mặc định (như hiện tại).
@@ -160,7 +160,7 @@ Khi agent làm việc qua nhiều tab, panel/trình duyệt phải **nhớ tab a
 - **FR-003**: Catalogue `vi` MUST có **đủ mọi khoá** của `en`, **không thừa khoá**, và giữ đúng mọi placeholder; luật kiểm tra catalogue hiện có áp dụng cho cả `vi`.
 - **FR-004**: Giao diện MUST cho phép **chọn ngôn ngữ trả lời** là tiếng Việt (thêm vào danh sách ngôn ngữ trả lời cố định), song song với "auto".
 - **FR-005**: MUST có một cài đặt **cỡ chữ** cho giao diện, là một **số nguyên px** cho cỡ gốc, **tăng và giảm** được từng 1.
-- **FR-006**: Cỡ chữ **mặc định** MUST là **11 px**; cỡ chữ MUST được **lưu lại** và áp dụng cho mọi bề mặt của extension (panel, Cài đặt, welcome, permission).
+- **FR-006**: Cỡ chữ **mặc định** MUST là **13 px**; cỡ chữ MUST được **lưu lại** và áp dụng cho mọi bề mặt của extension (panel, Cài đặt, welcome, permission).
 - **FR-007**: Đổi cỡ chữ MUST có hiệu lực **ngay** (không cần tải lại) và MUST NOT phá vỡ bố cục (không cắt chữ, không tràn khỏi khung).
 - **FR-008**: Lệnh "chụp màn hình của tab này" MUST nhắm **tab đang xem hiện tại**, không nhắm một tab đã gắn cứng lúc panel tải.
 - **FR-009**: Khi một lần chụp **thất bại**, thông báo MUST nói rõ tab đang xem không chụp được, và thông báo MUST NOT dính lại sau khi người dùng đổi sang tab khác và thử lại.
@@ -179,7 +179,7 @@ Khi agent làm việc qua nhiều tab, panel/trình duyệt phải **nhớ tab a
 ### Key Entities
 
 - **Catalogue ngôn ngữ (`vi`)**: tệp JSON đủ khoá như `en`, tên ngôn ngữ "Tiếng Việt", thêm vào runtime nạp ngôn ngữ.
-- **Cỡ chữ giao diện**: một số nguyên px cho cỡ gốc (mặc định 11, khoảng 8–20), lưu bền.
+- **Cỡ chữ giao diện**: một số nguyên px cho cỡ gốc (mặc định 13, khoảng 8–20), lưu bền.
 - **Tab làm việc**: tab agent đang/last tác động; nguồn cho khung "Các trang" và cho auto-switch; được nhớ bền qua worker restart.
 - **Ảnh chụp chờ gửi**: một tệp đính kèm trong ô soạn thảo, chờ người dùng thêm chữ rồi gửi.
 - **Component dùng chung**: **Dropdown** (chọn một giá trị) và **ComboBox** (chọn kèm gõ lọc/tự do), nguồn chung cho các menu/select hiện có.
@@ -190,7 +190,7 @@ Khi agent làm việc qua nhiều tab, panel/trình duyệt phải **nhớ tab a
 
 - **SC-001**: Có `vi.json` với **100%** khoá của `en` (0 thiếu, 0 thừa, 0 sai placeholder) — kiểm bằng test catalogue hiện có, mở rộng cho `vi`.
 - **SC-002**: Ở mọi bề mặt giao diện (panel, Cài đặt, welcome, permission), chọn Tiếng Việt hiển thị tiếng Việt **100%** chuỗi; `document.documentElement.lang` đặt đúng.
-- **SC-003**: Cỡ chữ mặc định là **11 px**; tăng/giảm mỗi lần đúng **1** px; giá trị giữ nguyên sau khi đóng/mở lại.
+- **SC-003**: Cỡ chữ mặc định là **13 px**; tăng/giảm mỗi lần đúng **1** px; giá trị giữ nguyên sau khi đóng/mở lại.
 - **SC-004**: Ở tab bình thường, **100%** lần bấm chụp đưa ảnh vào ô đính kèm và **0** lần tự gửi; gõ chữ + Gửi cho ra một tin nhắn có ảnh (**100%** trường hợp kiểm thử).
 - **SC-005**: Sau khi một lần chụp báo lỗi ở tab không chụp được, đổi sang **tab bình thường** và bấm chụp lại: **0** lần còn thấy thông báo lỗi cũ trong một bộ kịch bản.
 - **SC-006**: Cho agent làm việc liên tiếp trên cùng một tab: **đúng 1** lần switch tới tab đó; qua một lần worker restart, tab làm việc cuối vẫn được nhớ.
@@ -216,7 +216,7 @@ Không đổi ràng buộc cố định. Ba UI language hiện tại (`English`,
 ## Assumptions
 
 - Ngôn ngữ spec: tiếng Việt; prompt gửi model vẫn tiếng Anh (chỉ chuỗi UI mới cần bốn catalogue).
-- Cỡ chữ là **số nguyên px** cho cỡ gốc (mặc định 11), tăng/giảm từng 1; **không** phải thanh trượt liên tục và không dùng các bậc tên.
+- Cỡ chữ là **số nguyên px** cho cỡ gốc (mặc định 13), tăng/giảm từng 1; **không** phải thanh trượt liên tục và không dùng các bậc tên.
 - "Tab đang xem hiện tại" là tab của panel theo cách app đang hiểu (tab của cửa sổ panel), không phải một khái niệm mới.
 - Trạng thái bật/tắt trang trước hội thoại dùng cùng cơ chế loại trừ đang có của `ControlScope`.
 - Nhớ tab làm việc là để **giảm** switch, không phải tắt auto-switch; tôn trọng cài đặt `autoSwitch` của người dùng.

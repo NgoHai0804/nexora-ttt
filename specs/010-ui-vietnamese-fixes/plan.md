@@ -37,10 +37,10 @@ Ràng buộc tự đặt sẽ giữ:
 
 ### B. Cỡ chữ (US1/FR-005..007)
 
-8. Thêm `Settings.fontSize: number` (px của cỡ gốc); `DEFAULT_SETTINGS.fontSize = 11` (qua `FONT_SIZE_DEFAULT`), kẹp trong `FONT_SIZE_MIN..FONT_SIZE_MAX` = 8..20 bằng `clampFontSize()` (giá trị cũ kiểu bậc hoặc ngoài khoảng ⇒ về mặc định).
+8. Thêm `Settings.fontSize: number` (px của cỡ gốc); `DEFAULT_SETTINGS.fontSize = 13` (qua `FONT_SIZE_DEFAULT`), kẹp trong `FONT_SIZE_MIN..FONT_SIZE_MAX` = 8..20 bằng `clampFontSize()` (giá trị cũ kiểu bậc hoặc ngoài khoảng ⇒ về mặc định).
 9. Áp cỡ ở **gốc** (`document.documentElement.style.fontSize = '<n>px'`), vì `text-sm`… của Tailwind là **rem** ⇒ mọi chỗ scale theo. Đổi vài cỡ px cố định sang rem để scale đồng nhất: `text-[15px]→text-[0.9375rem]`, `text-[24px]→text-[1.5rem]`, `text-[11px]→text-[0.6875rem]`.
 10. Tránh nháy khi tải: gương giá trị vào `localStorage` (khoá `nexora.font`) và đặt trong `public/theme-init.js` (script khởi tạo theme + cỡ chữ), cùng cơ chế `applyTheme`. Hàm áp cỡ ở `ui/theme.ts` cạnh `applyTheme` (`applyFont`) + `watchSystemTheme` không đụng tới.
-11. Điều khiển ở `GeneralSection` (thẻ Appearance): một `SettingsRow` "Cỡ chữ" với nút `−` / **số px** (mặc định 11) / nút `+`, kẹp trong 8..20. Đổi giá trị ⇒ lưu `settingsStorage` + `applyFont` ngay (không tải lại).
+11. Điều khiển ở `GeneralSection` (thẻ Appearance): một `SettingsRow` "Cỡ chữ" với nút `−` / **số px** (mặc định 13) / nút `+`, kẹp trong 8..20. Đổi giá trị ⇒ lưu `settingsStorage` + `applyFont` ngay (không tải lại).
 
 ### C. Chụp màn hình (US2/FR-008..011)
 
@@ -92,7 +92,7 @@ Không đổi: `src/browser-control/**`, `src/agent/**`, `src/llm/**`, schema l�
 - `src/extension/__tests__/analytics-payload.test.ts`: `LANGUAGES` gồm `'vi'`.
 - `src/side-panel/__tests__/message-time.test.ts`: `messageTime(...,'vi')` khác rỗng/đúng dạng.
 - `src/ui/kit/__tests__/kit.test.tsx`: Dropdown (mở/đóng, `menuitemradio`, chọn phát `onChange`, Escape trả focus, bấm ngoài đóng); ComboBox (lọc khi gõ, chọn, giá trị tự do); cả hai render server không lỗi.
-- `src/store/__tests__/storage.test.ts`: `mergeSettings` giữ `fontSize` mặc định `11`; giá trị cũ kiểu bậc/ngoài khoảng về mặc định/kẹp; `'vi'` là `UiLanguage` hợp lệ.
+- `src/store/__tests__/storage.test.ts`: `mergeSettings` giữ `fontSize` mặc định `13`; giá trị cũ kiểu bậc/ngoài khoảng về mặc định/kẹp; `'vi'` là `UiLanguage` hợp lệ.
 - `src/side-panel/__tests__/controlled-pages.test.tsx`: giữ các khẳng định hiện có; thêm: khi **không** có `actingTabId`, nút exclude hiện (tức `onExclude` được truyền luôn — test ở mức `App` nếu có, hoặc ở `ControlledPages` với handler).
 
 **Giữ test hiện có**: `kit.test.tsx`, `controlled-pages.test.tsx`, `effort-row.test.ts`, `pick-model.test.ts`, `catalogues.test.ts` không đổi kỳ vọng (trừ khi mở rộng).
@@ -109,7 +109,7 @@ Không đổi: `src/browser-control/**`, `src/agent/**`, `src/llm/**`, schema l�
 | Số catalogue ngôn ngữ | 4 (`en`, `zh_CN`, `zh_TW`, `vi`) |
 | Khoá trong `vi.json` | đủ 535 như `en.json`, 0 thiếu / 0 thừa |
 | Cỡ chữ | số nguyên px cho cỡ gốc, tăng/giảm từng 1 |
-| Cỡ chữ mặc định | **11** px |
+| Cỡ chữ mặc định | **13** px |
 | Cỡ chữ nhỏ nhất / lớn nhất | 8 px / 20 px |
 | Lần switch khi agent ở cùng một tab | đúng **1** lần |
 | Khoá lưu tab làm việc | `nexora.workingTab` trong `chrome.storage.session` |

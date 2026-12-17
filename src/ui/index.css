@@ -203,7 +203,7 @@ h3 {
 /* An answer in the transcript: Inter at reading size (no serif, so Vietnamese diacritics render cleanly). Code stays
    monospaced. */
 .nb-answer {
-  @apply font-sans text-[15px] leading-[1.45];
+  @apply font-sans text-[0.9375rem] leading-[1.45];
 }
 
 .nb-markdown {

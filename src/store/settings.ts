@@ -11,7 +11,7 @@ import type { LivePair, ModelRef, PermissionMode } from './types';
 export type UiLanguage = 'auto' | 'en' | 'zh_CN' | 'zh_TW' | 'vi';
 export type Theme = 'system' | 'light' | 'dark';
 /** The interface size is the root font size in px, which every rem-sized style follows. */
-export const FONT_SIZE_DEFAULT = 11;
+export const FONT_SIZE_DEFAULT = 13;
 export const FONT_SIZE_MIN = 8;
 export const FONT_SIZE_MAX = 20;
 

@@ -12,9 +12,10 @@
 
   var min = 8;
   var max = 20;
+  var def = 13;
   try {
     var raw = localStorage.getItem('nexora.font');
-    var n = raw === null || raw === '' ? NaN : Number(raw);
+    var n = raw === null || raw === '' ? def : Number(raw);
     if (isFinite(n)) document.documentElement.style.fontSize = Math.min(max, Math.max(min, Math.round(n))) + 'px';
   } catch (e) {
     // Storage unavailable: keep the root size.

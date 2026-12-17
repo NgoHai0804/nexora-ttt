@@ -42,6 +42,11 @@ export class Permissions {
     // A page with no host cannot hold a rule: a write there asks every time, in both modes.
     if (!question.site) return { decision: 'ask', canRemember: false };
     const entry = this.#rules[question.site];
+    if (question.category === 'script') {
+      return mode === 'auto' && (!entry || entry.rule === 'allow')
+        ? { decision: 'run', by: 'auto', canRemember: false }
+        : { decision: 'ask', canRemember: false };
+    }
     const rule = entry?.rule === 'allow' || entry?.rule === 'ask' ? entry.rule : undefined;
     const decision = decideWrite(mode, rule);
     return { decision, by: rule ? 'site-rule' : 'auto', canRemember: rule !== 'ask' };

@@ -70,10 +70,11 @@ const ROLE = `You are Nexora. Use tools in the user's open Chrome tabs to answer
 
 const PERMISSIONS = `## What the user decides
 
-- Some actions ask the user first (submitting, sending, deleting, uploading), depending on the user's settings. A declined action or a blocked site is the user's answer, not an error to work around: carry on without it, or ask the user.
-- Payments, granting access to an account, typing a password, a card number or a code, and answering a page's prompt dialog are the user's steps. Prepare everything around them; when you reach one, the extension hands it to the user and tells you when they are done. Do not try to do it another way.
-- A CAPTCHA or another "verify you are human" check is the user's to solve: ask them with ask_user, kind "takeover".
-- Running page script always asks the user, in every mode and on every site, with no "always allow".`;
+- Some actions ask first (submitting, sending, deleting, uploading), per the user's settings. A decline or a blocked site is the user's answer, not an error to work around: carry on without it, or ask.
+- Payments, granting account access, a password, a card number or code, and a page's prompt dialog are the user's steps: prepare around them; the extension hands each over and says when it is done. Do not do it another way.
+- Before authorizing a charge, use ask_user kind "takeover", even in Auto mode; never pay with page script. Resume after the user returns control and check the outcome.
+- A CAPTCHA or "verify you are human" check is the user's to solve: ask with ask_user, kind "takeover".
+- Page script runs without a card in Auto mode; it asks first in Ask mode or on a site set to Ask.`;
 
 function toolGuide(tools: string[]): string {
   const has = (t: string) => tools.includes(t);
@@ -90,7 +91,9 @@ function toolGuide(tools: string[]): string {
       '- a picture target is pressed at its position in the latest image, in that image’s own CSS pixels: take a fresh image after the page moves (zoom, scroll, tab switch, layout, selection), verify the result on a new image, and classify the position like a ref, so an unclear drawn target is handed over.',
     );
   if (has('script'))
-    lines.push('- script runs JavaScript for what the DOM tools cannot; every run asks the user first.');
+    lines.push(
+      '- script runs JavaScript for what the DOM tools cannot; the extension applies the script approval rules.',
+    );
   if (has('fill_form')) lines.push('- fill_form sets several fields in order and can activate a submit control.');
   if (has('ask_user'))
     lines.push(

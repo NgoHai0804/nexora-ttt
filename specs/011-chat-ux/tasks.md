@@ -98,7 +98,7 @@
 - `src/side-panel/**` không import `src/agent/**`/`src/extension/**`; chỉ protocol.
 - `ask_user` vẫn là công cụ của lớp, không có model trong lớp; options chỉ là dữ liệu.
 - Giữ `AskAnswer.data: string`; chỉ **thêm tùy chọn** vào schema (tương thích ngược).
-- Giữ mọi bất biến `AGENTS.md`: script luôn hỏi; pay/secret/prompt là bước của người; không nâng quyền.
+- Giữ mọi bất biến `AGENTS.md`: script theo chính sách ghi (Auto hoặc site Allow chạy, Ask và site Ask hỏi); pay/secret/prompt là bước của người; không nâng quyền.
 - Mọi nhãn mới ở **bốn** catalogue; không thêm phụ thuộc npm (icon SVG vendor).
 
 ## Phase 8: Convergence

@@ -1,7 +1,7 @@
-// Fixture set V: the page-script tool. Real CDP on v-page-script.html: both worlds, the card (always shown, no
-// "always allow"), the receipt, the result boundary, masked secrets, declined runs, the time limit, a cut result and a
-// script that throws. The session's confirmation policy is "never" and its write policy is Auto, so a card still shown
-// proves the script's own fixed rule.
+// Fixture set V: the page-script tool. Real CDP on v-page-script.html: both worlds, the card (shown when the write
+// policy asks, with no "always allow"), the receipt, the result boundary, masked secrets, declined runs, the time
+// limit, a cut result and a script that throws. The session's confirmation policy is "never", so a card that is shown
+// proves the write policy decided it and not the session's own confirmation policy.
 import type {
   ConfirmRequest,
   FindMatch,
@@ -26,11 +26,11 @@ async function scriptSession(ctx: ScenarioContext, config: SessionConfig = {}, p
   const { controller } = await layer();
   const session = controller.createSession({
     capabilities: ['eval'],
-    // A product session: page script is allowed, but every run still confirms.
+    // A product session: page script is allowed; the write policy decides the card. It asks here, so a card is shown.
     handover: true,
-    // Neither the session's confirmation policy nor its write policy can skip a script card.
+    // The session's own confirmation policy never decides a script; only the write policy does.
     confirm: 'never',
-    decideWrite: (): WriteDecision => ({ decision: 'run', by: 'auto', canRemember: true }),
+    decideWrite: (): WriteDecision => ({ decision: 'ask', canRemember: false }),
     ...config,
   });
   opened.push(session);
@@ -225,6 +225,32 @@ scenario(
           gate.seen.length === 2 &&
           request?.script?.world === 'main' &&
           request?.target.includes('/v-frame-child.html') === true,
+      );
+    } finally {
+      gate.restore();
+    }
+  },
+);
+
+scenario(
+  'V-4-auto-runs-without-card',
+  'Under Auto a script runs without a card',
+  'script: with a write policy of Auto, a run needs no card and the receipt says it was allowed by Auto',
+  async ctx => {
+    const v = await scriptSession(ctx, {
+      decideWrite: (): WriteDecision => ({ decision: 'run', by: 'auto', canRemember: false }),
+    });
+    const gate = capture('approve');
+    try {
+      const run = await v.call("document.getElementById('state').textContent");
+      return outcome(
+        'a script under Auto runs with no card; the receipt says allowedBy auto and confirmedByUser false',
+        `ok=${run.ok} cards=${gate.seen.length} allowedBy=${run.receipt?.allowedBy} confirmed=${run.receipt?.confirmedByUser}`,
+        run.ok &&
+          (run.data as ScriptData).value === 'ready' &&
+          gate.seen.length === 0 &&
+          run.receipt?.allowedBy === 'auto' &&
+          run.receipt.confirmedByUser === false,
       );
     } finally {
       gate.restore();

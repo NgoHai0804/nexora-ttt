@@ -1,7 +1,8 @@
 // `script` (capability "eval"): page JavaScript the agent supplies, run through CDP Runtime on the target frame's
-// session. It always asks the user on a card, in every mode, and no approval is ever remembered. The value a script
-// returns is serialized inside the page into bounded JSON; what cannot be serialized is named, not guessed. Runtime
-// stops a script at the time limit given with the evaluation; Stop ends the layer's wait and detaches.
+// session. It asks the user on a card in every mode unless the host's write policy allows the run (Auto mode, or a
+// site set to Allow), and no approval is ever remembered. The value a script returns is serialized inside the page
+// into bounded JSON; what cannot be serialized is named, not guessed. Runtime stops a script at the time limit given
+// with the evaluation; Stop ends the layer's wait and detaches.
 import { LayerError } from '../../protocol/errors';
 import type { ScriptArgs } from '../../protocol/schemas';
 import type { ActionReceipt, ScriptData, ScriptWorld } from '../../protocol/results';
@@ -280,14 +281,24 @@ export async function script(ctx: ToolContext, args: ScriptArgs): Promise<ToolOu
   const tabUrl = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
   const target = await resolveFrame(ctx, args.ref, tabUrl);
   checkCancelled(ctx);
-  // The card names the frame, the world and the code; it is always shown, whatever the mode or site rule.
-  await confirmScript(ctx, {
-    target: target.description,
-    ...(target.frame.url && siteOf(target.frame.url) !== siteOf(tabUrl) ? { frameHost: siteOf(target.frame.url) } : {}),
-    intent: args.intent,
-    code: args.code,
-    world,
+  // The card names the frame, the world and the code; the host's write policy may allow the run instead (Auto mode, or
+  // a site set to Allow), which the receipt records.
+  const decision = await ctx.session.decideWrite?.({
+    category: 'script',
+    site: siteOf(tabUrl),
+    tabId: ctx.tab().tabId,
   });
+  const autoApproved = decision?.decision === 'run' && decision.by === 'auto';
+  if (!autoApproved)
+    await confirmScript(ctx, {
+      target: target.description,
+      ...(target.frame.url && siteOf(target.frame.url) !== siteOf(tabUrl)
+        ? { frameHost: siteOf(target.frame.url) }
+        : {}),
+      intent: args.intent,
+      code: args.code,
+      world,
+    });
   checkCancelled(ctx);
   // The page may have changed while the user decided: the approval was for that document and that site.
   target.attachment = await ctx.attach();
@@ -303,7 +314,8 @@ export async function script(ctx: ToolContext, args: ScriptArgs): Promise<ToolOu
     dispatched: true,
     effect: { verdict: 'unattributable', signals: [`world: ${world}`] },
     sensitive: 'script',
-    confirmedByUser: true,
+    confirmedByUser: !autoApproved,
+    allowedBy: autoApproved ? 'auto' : 'user',
   };
   const data: ScriptData = {
     world,

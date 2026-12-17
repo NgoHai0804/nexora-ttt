@@ -308,9 +308,10 @@ export interface ScriptGateInput {
 }
 
 /**
- * The confirmation a page script always needs: every run, in every mode, whether the site is allowed or the session's
- * policy is "never". It is a fixed rule, not the session's confirmation policy, and it never offers "always allow".
- * Declining has no side effect; a change of site while the user decides is TARGET_CHANGED.
+ * The confirmation a page script needs when the host's write policy does not allow the run: Ask mode, a site set to
+ * Ask, or a session with no host policy (the test panel). It is a fixed rule for the card, not the session's
+ * confirmation policy, and it never offers "always allow". Declining has no side effect; a change of site while the
+ * user decides is TARGET_CHANGED.
  */
 export async function confirmScript(ctx: ToolContext, input: ScriptGateInput): Promise<void> {
   const prompt = ctx.controller.host.prompt;

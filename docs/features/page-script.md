@@ -6,7 +6,7 @@ Có những việc các công cụ DOM không làm được: đọc một giá t
 
 ## Hành vi người dùng thấy
 
-- **Mỗi lần chạy đều hỏi bạn.** Thẻ xác nhận hiện **nội dung script**, **world** và **tab/khung đích** trước khi chạy. Điều này đúng ở **mọi chế độ** — Ask, Auto, và cả site bạn đã đặt Allow — và **không có nút "luôn cho phép"**.
+- **Auto chạy luôn, Ask mới hỏi.** Ở chế độ Auto (hoặc site đặt Allow), script chạy mà không hiện thẻ; ở chế độ Ask hoặc site đặt Ask, thẻ hiện **nội dung script**, **world** và **tab/khung đích** trước khi chạy. Thẻ **không có nút "luôn cho phép"**.
 - Agent chọn một trong hai **world**:
   - `isolated` (mặc định): chạy tách khỏi JavaScript của trang, nên **không thấy** biến/hàm riêng của trang, nhưng vẫn thao tác được DOM.
   - `main`: chạy như chính script của trang, nên **thấy** biến/hàm của trang — và có thể thay đổi trang.

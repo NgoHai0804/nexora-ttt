@@ -110,7 +110,7 @@ Người dùng thấy **một icon** cạnh nút mic trong thanh công cụ; b�
 - **ask_user không options**: tương thích ngược, không nút thừa; **takeover** bỏ qua options.
 - **ask_user giới hạn**: số option 1..6; nhãn 1..80; mô tả 1..200; header 1..60; vượt thì schema từ chối.
 - **ask_user an toàn**: giữ cảnh báo không nhập mật khẩu/số thẻ/mã và lọc câu trả lời giống số thẻ; options không làm bỏ qua điều này.
-- **Auto approve & bất biến**: site đặt **Ask** vẫn hỏi khi icon bật; thanh toán/cấp quyền/bí mật/hộp thoại `prompt` và `script` vẫn là bước của người ở mọi chế độ; `AutoNotice` chỉ hiện một lần.
+- **Auto approve & bất biến**: site đặt **Ask** vẫn hỏi khi icon bật; thanh toán/cấp quyền/bí mật/hộp thoại `prompt` vẫn là bước của người ở mọi chế độ; ở chế độ Auto **script chạy không cần thẻ** (theo chính sách ghi); `AutoNotice` chỉ hiện một lần.
 - **Auto approve ở panel hẹp**: nút `size-7` không đẩy Send/Stop tràn.
 - **Chưa có hội thoại**: nút auto approve đổi chế độ nháp (cho hội thoại kế tiếp) như `changeMode` hiện tại.
 
@@ -160,7 +160,7 @@ Người dùng thấy **một icon** cạnh nút mic trong thanh công cụ; b�
 
 ### E. Ràng buộc chung
 
-- **FR-031**: Mọi thay đổi MUST **giữ mọi bất biến** trong `AGENTS.md`: lớp không có model; `ask_user` không nâng quyền; script luôn hỏi; thanh toán/cấp quyền/nhập bí mật/hộp thoại `prompt` là bước của người ở mọi chế độ và không có Approve; site Ask vẫn hỏi.
+- **FR-031**: Mọi thay đổi MUST **giữ mọi bất biến** trong `AGENTS.md`: lớp không có model; `ask_user` không nâng quyền; script theo cùng **chính sách ghi** (Auto hoặc site Allow chạy không thẻ; Ask và site Ask hỏi trước); thanh toán/cấp quyền/nhập bí mật/hộp thoại `prompt` là bước của người ở mọi chế độ và không có Approve; site Ask vẫn hỏi.
 - **FR-032**: `src/side-panel/**` và `src/options/**` MUST NOT import `src/agent/**`/`src/extension/**`; giao tiếp qua protocol.
 - **FR-033**: Mọi chuỗi UI mới/đổi MUST có ở **bốn** catalogue (`en`/`zh_CN`/`zh_TW`/`vi`).
 - **FR-034**: MUST NOT đổi `PermissionMode`, `settings.defaultMode`, schema lưu trữ, `manifest`/quyền, hay thêm phụ thuộc npm.
@@ -185,7 +185,7 @@ Người dùng thấy **một icon** cạnh nút mic trong thanh công cụ; b�
 - **SC-005**: `ask_user` với 3 options ⇒ thẻ hiện **3** lựa chọn nhãn + mô tả; chọn một ⇒ model nhận **đúng nhãn**; `multiple` ⇒ nhận nhiều; tự nhập ⇒ nhận văn bản (test broker + schema + thẻ).
 - **SC-006**: Thao tác chỉ-bàn-phím ở thẻ hỏi đáp (di chuyển/chọn/xác nhận/Esc) đạt **100%** kịch bản; `ask_user` không options chạy y hệt trước; takeover không đổi.
 - **SC-007**: Icon auto-approve hiện ở mọi trạng thái composer (có/không voice model); bấm đổi Ask↔Auto; `aria-pressed` khớp chế độ hiện tại trong **100%** trường hợp; `AutoNotice` hiện **đúng một lần**.
-- **SC-008**: **0** thay đổi với bất biến: site Ask vẫn hỏi khi icon bật; pay/grant/secret/prompt/script không bị auto-approve.
+- **SC-008**: site Ask vẫn hỏi khi icon bật; pay/grant/secret/prompt **không** bị auto-approve, còn **script theo chính sách ghi** (Auto hoặc site Allow chạy không thẻ; Ask và site Ask hỏi trước).
 - **SC-009**: `pnpm prettier`, `pnpm lint`, `pnpm type-check`, `pnpm test`, `pnpm build` đều đạt; test hiện có không hồi quy.
 
 ## Phạm vi kỹ thuật bị ảnh hưởng *(định hướng, chốt khi lập plan)*

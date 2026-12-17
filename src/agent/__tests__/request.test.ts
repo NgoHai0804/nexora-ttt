@@ -121,10 +121,10 @@ describe('the tool guidance', () => {
     }
   });
 
-  it('says page script always asks the user, in every mode, with no always-allow', () => {
+  it('describes when page script asks and when Auto runs it without a card', () => {
     const p = agentSystemPrompt({ tools: allToolNames });
-    expect(p).toContain('every run asks the user first');
-    expect(p).toContain('in every mode and on every site, with no "always allow"');
+    expect(p).toContain('Page script runs without a card in Auto mode');
+    expect(p).toContain('it asks first in Ask mode or on a site set to Ask');
   });
 
   it('never names a tool the run lacks, and keeps the Language rule', () => {

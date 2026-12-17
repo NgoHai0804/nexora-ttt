@@ -257,8 +257,9 @@ export const ResourceArgsSchema = z.strictObject({
 
 /**
  * `script` (capability "eval"): page JavaScript the agent writes, run through CDP on the target frame's session. The
- * user is asked on a card every time, in every mode, with no "always allow": the layer refuses to run it otherwise.
- * `isolated` (default) cannot see the page's own variables; `main` can, and can change the page.
+ * host's write policy decides whether a card is shown: Auto mode (or a site set to Allow) runs it; Ask mode and a site
+ * set to Ask ask first, with no "always allow". `isolated` (default) cannot see the page's own variables; `main` can,
+ * and can change the page.
  */
 export const ScriptArgsSchema = z.strictObject({
   tabId: readCommon.tabId,

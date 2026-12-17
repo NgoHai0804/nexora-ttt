@@ -263,7 +263,7 @@ scenario(
 scenario(
   'G-6.3-page-script-in-handover',
   'A session with a hand-over policy keeps eval but not devtools',
-  'a product session gets page script (it always asks) and no arbitrary CDP',
+  'a product session gets page script (its card follows the write policy) and no arbitrary CDP',
   async () => {
     const { controller } = await layer();
     const session = controller.createSession({ handover: true, capabilities: ['eval', 'devtools', 'human'] });

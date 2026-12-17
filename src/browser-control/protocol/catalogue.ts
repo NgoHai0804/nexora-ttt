@@ -106,7 +106,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'script',
     description:
-      'Run JavaScript in the page, as the console does, for what the other tools cannot do (read an app\'s own state, call its functions, drive a canvas). The user is asked before every run, in every mode, with no "always allow". world "isolated" (default) cannot see the page\'s own variables; world "main" can, and can change the page. A run is stopped after 5 seconds and returns at most 20,000 characters.',
+      'Run JavaScript in the page, as the console does, for what the other tools cannot do (read an app\'s own state, call its functions, drive a canvas). It runs without a confirmation card in Auto mode (or on a site set to Allow), and asks in Ask mode and on a site set to Ask. world "isolated" (default) cannot see the page\'s own variables; world "main" can, and can change the page. A run is stopped after 5 seconds and returns at most 20,000 characters.',
     args: ScriptArgsSchema,
     readOnly: false,
     capability: 'eval',

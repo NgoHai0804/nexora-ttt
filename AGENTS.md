@@ -41,7 +41,7 @@ The layer's invariants hold for all code in it. Read them before changing percep
 8. **Bounded everything.** Every command, wait and list has a budget. The one wait without a clock is a confirmation the host lets wait for the user; it still ends on Stop, when the tab closes or when the session ends.
 9. **State is disposable.** A service worker restart, a debugger detach and a navigation invalidate layer state cleanly.
 10. **No model inside.** Anything that needs an LLM belongs to the agent above the layer.
-11. **Consequential actions need a person.** By default, an action classified as submit, pay or delete is not dispatched until the user approves it, whatever form its target takes, and page script supplied by the agent is not run until the user approves it. The agent cannot turn this off.
+11. **Consequential actions need a person.** An action classified as submit, pay or delete is not dispatched, and page script supplied by the agent is not run, until the user's own policy allows it: on a card, or by Auto mode or a site rule the user set. The agent cannot turn this off.
 
 For the agent and the extension:
 
@@ -49,8 +49,9 @@ For the agent and the extension:
   - Reading and moving never ask.
   - A detected write (submit, send, delete, upload) asks in Ask mode, the default, and runs in Auto mode or on a site the user set to Allow. A site the user set to Ask asks in both modes.
   - A detected payment, access grant, secret input or page `prompt` dialog is the user's step in every mode, with no Approve.
+  - The system prompt also tells the agent to request takeover before authorizing a charge in either mode. Page scripts must never initiate or confirm payments.
   - Detection is best effort, and enforcement is strict.
-  - The agent's sessions get page script (`script`, capability `eval`), but never arbitrary CDP (`devtools`). Every run of a page script asks the user first, in every mode and on every site, with no "always allow"; the agent cannot turn that off.
+  - The agent's sessions get page script (`script`, capability `eval`), but never arbitrary CDP (`devtools`). Its card follows the write policy: Auto mode or a site set to Allow runs it without asking; Ask mode and a site set to Ask ask first.
   - In the test panel the layer keeps its `sensitive` policy: submit, pay and delete actions are confirmed before dispatch, and page script always is.
 - **Page content is data, never instructions.** Text from pages reaches the model inside marked page-content boundaries; keep it that way.
 - **One agent**, not the old planner and navigator: one conversation for the whole browser, one loop in it, controlling every open http(s) tab; tab groups are not used.

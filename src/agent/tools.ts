@@ -1,6 +1,6 @@
 // The agent's tools: the layer's catalogue as it is, plus the agent's own. One list for every model; `screenshot` is
 // offered to vision models only, and devtools and uploads from a path are not in the list at all. Page script is
-// offered, but its tool asks the user before every run.
+// offered; its card follows the run's mode and the site's rule.
 import { argsJsonSchema, isReadOnly, TOOL_SPECS } from '@src/browser-control';
 import type { ToolDefinition } from '@src/llm';
 import { READ_ATTACHMENT_TOOL } from './attachments';

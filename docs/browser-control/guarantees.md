@@ -14,7 +14,7 @@ _Trang này sở hữu: các bất biến (bảo đảm) của lớp điều khi
 8. **Mọi thứ có hạn mức.** Mọi lệnh, mọi lần chờ và mọi danh sách đều có ngân sách. Lần chờ duy nhất không có đồng hồ là một xác nhận mà host để cho người dùng chờ; nó vẫn kết thúc khi Stop, khi tab đóng hoặc khi phiên kết thúc.
 9. **Trạng thái là thứ vứt đi.** Việc service worker khởi động lại, gỡ debugger và một lần điều hướng đều hủy trạng thái của lớp một cách sạch sẽ.
 10. **Không có model ở trong.** Bất cứ thứ gì cần LLM đều thuộc về agent phía trên.
-11. **Hành động hệ trọng cần một con người.** Mặc định, một hành động được phân loại là submit, pay hoặc delete sẽ không được gửi đi cho tới khi người dùng chấp thuận — bất kể hình thức của nó — và script trang do agent cung cấp cũng không chạy cho tới khi người dùng chấp thuận. Agent không thể tắt điều này.
+11. **Hành động hệ trọng cần một con người.** Một hành động được phân loại là submit, pay hoặc delete sẽ không được gửi đi, và script trang do agent cung cấp cũng không chạy, cho tới khi chính sách của người dùng cho phép — trên một thẻ, hoặc bởi chế độ Auto hay một quy tắc site do người dùng đặt. Agent không thể tắt điều này.
 
 ## Liên quan
 

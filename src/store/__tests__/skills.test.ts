@@ -205,7 +205,7 @@ describe('the store', () => {
 });
 
 describe('the builtin skills', () => {
-  it('seeds all four once, on and not cut, and is idempotent', async () => {
+  it('seeds all builtins once, on and not cut, and is idempotent', async () => {
     const names = BUILTIN_SKILLS.map(s => s.name);
     expect(await ensureBuiltinSkills()).toEqual(names);
     const all = await listSkills();
@@ -218,24 +218,28 @@ describe('the builtin skills', () => {
     }
     // Running again seeds nothing new.
     expect(await ensureBuiltinSkills()).toEqual([]);
-    expect(await listSkills()).toHaveLength(4);
+    expect(await listSkills()).toHaveLength(names.length);
   });
 
   it('keeps the shipped site scope and round-trips through SKILL.md', async () => {
     await ensureBuiltinSkills();
     const all = await listSkills();
-    for (const s of all.filter(s => s.name.startsWith('google-sheets-'))) {
-      expect(s.siteScope).toEqual(['docs.google.com']);
-    }
+    const sheets = all.filter(s => s.name.startsWith('google-sheets'));
+    expect(sheets.map(s => s.name)).toEqual(['google-sheets']);
+    expect(sheets[0].siteScope).toEqual(['docs.google.com']);
+    expect(summarizeSkills(sheets).truncated).toBe(false);
+    expect(sheets[0].description + sheets[0].body).not.toMatch(
+      /https?:|url|gviz|fetch\s*\(|XMLHttpRequest|Apps Script/i,
+    );
     expect(all.find(s => s.name === 'google-colab')?.siteScope).toEqual(['colab.research.google.com']);
     for (const skill of BUILTIN_SKILLS) expect(skillFromMd(skillToMd(skill))).toEqual(skill);
   });
 
   it('never overwrites a skill the user or agent already has', async () => {
-    await saveSkill({ ...full, name: 'google-sheets-read' });
+    await saveSkill({ ...full, name: 'google-sheets' });
     const seeded = await ensureBuiltinSkills();
-    expect(seeded).not.toContain('google-sheets-read');
-    expect((await listSkills()).find(s => s.name === 'google-sheets-read')).toMatchObject({
+    expect(seeded).not.toContain('google-sheets');
+    expect((await listSkills()).find(s => s.name === 'google-sheets')).toMatchObject({
       source: 'user',
       body: full.body,
     });

@@ -10,6 +10,14 @@
 
 **Phụ thuộc**: độc lập về kỹ thuật, nhưng hợp lý khi làm sau `specs/004` và `specs/007`.
 
+## Clarifications
+
+### Session 2026-12-17
+
+- Q: Selector target có xuyên shadow DOM không? → A: Không. Phân giải bằng `document.querySelectorAll` trên tài liệu của khung đích; shadow root (kể cả mở) không tới được → lỗi có kiểu.
+- Q: Toạ độ point lấy theo mốc nào? → A: Theo ảnh chụp gần nhất của tab (CSS pixel của ảnh, kèm origin và scale); cần một lần chụp trước đó trong cùng tab, nếu chưa có → lỗi có kiểu.
+- Q: Selector và point được bật cho phiên agent thế nào? → A: `selector` luôn bật cho phiên agent; `vision` chỉ khi model có thị giác, nên point chỉ hiện cho model vision (như `screenshot`).
+
 ## Bối cảnh
 
 Catalogue đã định nghĩa sẵn `SelectorTargetSchema` (capability `selector`) và `PointTargetSchema` (capability `vision`), nhưng cả hai bị **chặn**: `src/browser-control/core/interaction/resolve.ts:134-139` ném `CAPABILITY_DISABLED`, và `AGENTS.md` chốt "Elements are never found through Puppeteer. No selectors…". Kết quả: khi ref/role không dùng được (app canvas, phần tử sinh động không có ref ổn định), agent bế tắc. Spec này mở hai cách nhắm mục tiêu này **có kiểm soát**, nêu tên cơ chế trong biên nhận, và giảm thiểu việc phá bất biến #1 (một danh tính).
@@ -65,8 +73,9 @@ Dù dùng cách nào, biên nhận phải nói rõ target đã được nhắm b
 
 ### Edge Cases
 
-- Selector hợp lệ về cú pháp nhưng nằm trong khung con đóng/shadow root kín: nêu rõ không tới được.
+- Selector hợp lệ về cú pháp nhưng nằm trong shadow root (kể cả mở) hoặc khung con không tới được: nêu rõ không tới được (lỗi có kiểu); không xuyên shadow.
 - Selector dài/không ổn định: vẫn chạy nhưng tái kiểm tra trước khi gửi; nếu node đổi thì lỗi có kiểu.
+- Point khi tab chưa có ảnh chụp nào trong phiên: từ chối với lỗi có kiểu (không đoán toạ độ).
 - Điểm ngoài khung nhìn: nêu rõ; không tự cuộn mù.
 - Điểm trên vùng không có phần tử DOM: nêu rõ không xác định được phần tử, vẫn có thể gửi (thao tác ở tầng toạ độ) và ghi rõ trong biên nhận.
 - Pixel ratio khác 1 (Retina): toạ độ phải quy đổi đúng; kiểm thử với scale.
@@ -77,14 +86,14 @@ Dù dùng cách nào, biên nhận phải nói rõ target đã được nhắm b
 
 ### Functional Requirements
 
-- **FR-001**: Lớp MUST cho phép dùng **selector** làm target, phân giải qua DOM (CDP), KHÔNG qua Puppeteer.
+- **FR-001**: Lớp MUST cho phép dùng **selector** làm target, phân giải qua DOM (CDP) bằng `document.querySelectorAll` trên tài liệu của khung đích, KHÔNG qua Puppeteer và KHÔNG xuyên shadow root (kể cả shadow root mở).
 - **FR-002**: Một selector MUST chỉ được chấp nhận khi khớp **đúng một** node; khớp 0 hoặc >1 MUST trả lỗi có kiểu (không đoán).
 - **FR-003**: Selector target MUST được **tái kiểm tra** ngay trước khi gửi, tương tự ref (cùng tinh thần "retries before dispatch" và "fail closed").
 - **FR-004**: Lớp MUST cho phép **point target** khi model có khả năng thị giác; nó MUST NOT được cung cấp cho model không có vision (giống cách `screenshot` bị ẩn).
 - **FR-005**: Phần tử dưới một điểm MUST được phân loại (submit/pay/delete/…) và việc xác nhận theo category MUST áp dụng như với ref.
 - **FR-006**: Biên nhận MUST nêu rõ cơ chế target (ref/role/selector/point) cho mọi hành động; không thay thế ngầm (bất biến #4).
 - **FR-007**: Capability `selector` và `vision` MUST được bật cho phiên agent; việc bật MUST NOT tự thay đổi target mặc định (ref vẫn ưu tiên).
-- **FR-008**: Toạ độ point MUST được quy đổi theo device pixel ratio để đúng trên màn hình scale (như Retina).
+- **FR-008**: Toạ độ point MUST lấy theo **ảnh chụp gần nhất của tab** (CSS pixel của ảnh, kèm `origin` và `scale`), rồi quy đổi qua origin/scroll và device pixel ratio để trúng đích, kể cả trên màn hình scale (như Retina). Khi tab chưa có ảnh chụp nào trong phiên, point MUST bị từ chối với lỗi có kiểu.
 - **FR-009**: Mọi lỗi không phân giải được MUST là lỗi có kiểu; MUST NOT rơi về một cơ chế khác mà không nêu tên (bất biến #2, #4).
 - **FR-010**: Spec này MUST NOT thêm quyền Chrome mới.
 - **FR-011**: Ràng buộc `AGENTS.md` về "không selectors" MUST được sửa **có kiểm soát**, nêu rõ: selector được phép qua DOM/CDP (không qua Puppeteer); point được phép cho model vision; bất biến #1 vẫn phải được tôn trọng qua tên cơ chế trong biên nhận + tái kiểm tra.
@@ -108,7 +117,7 @@ Dù dùng cách nào, biên nhận phải nói rõ target đã được nhắm b
 
 ## Phạm vi kỹ thuật bị ảnh hưởng *(định hướng, chốt khi lập plan)*
 
-- **Core/interaction**: `resolve.ts` (bỏ chặn selector/point; phân giải selector qua `DOM.querySelector`/`getNodeForLocation`; kiểm tra duy nhất), `actionability.ts` (dùng chung cho selector/point), `pointer.ts` (điểm + quy đổi DPR), `classify.ts`/`gate.ts` (phân loại phần tử dưới điểm).
+- **Core/interaction**: `resolve.ts` (bỏ chặn selector/point; phân giải selector qua `DOM.querySelectorAll`, khớp duy nhất, không xuyên shadow; tái kiểm tra trước khi gửi), `actionability.ts` (dùng chung cho selector), `pointer.ts` (điểm + quy đổi DPR/scale + `dispatchPointClick`), `geometry.ts` (`DOM.getNodeForLocation` để phân loại phần tử dưới điểm), `classify.ts`/`gate.ts` (phân loại phần tử dưới điểm).
 - **Protocol**: `schemas.ts` (selector/point đã có), giữ target ref ưu tiên.
 - **Controller**: `#allowed` cho phép `selector`/`vision`.
 - **Tools**: `screenshot` labels hỗ trợ point; `toolsForRun` ẩn point khi không có vision.
@@ -123,6 +132,9 @@ Dù dùng cách nào, biên nhận phải nói rõ target đã được nhắm b
 ## Assumptions
 
 - Mặc định vẫn ưu tiên ref; selector và point là phương án được chọn **theo quy tắc trước khi gửi**, không phải thay thế ngầm sau khi đã gửi.
+- Selector chỉ phân giải trong tài liệu của khung đích, không xuyên shadow root; selector không hợp lệ hoặc không khớp duy nhất là lỗi có kiểu.
+- Toạ độ point tính theo ảnh chụp gần nhất của tab (kèm origin/scale); cần một lần chụp trước đó trong cùng tab, nếu không thì bị từ chối.
+- `selector` luôn bật cho phiên agent; point chỉ hiện khi model có thị giác (`vision`), giống `screenshot`.
 - Point target không tự thêm một lần xác nhận riêng; nó kế thừa phân loại của hành động (ví dụ bấm vào nút delete vẫn hỏi như với ref). Đây là điểm cần xác nhận lại ở plan nếu thấy chưa đủ.
 - Chỉ model có vision mới thấy point target (giống `screenshot`).
 - Ngôn ngữ spec: tiếng Việt.

@@ -469,3 +469,27 @@ describe('a page prompt dialog left open by a call', () => {
     expect(layer.calls.some(x => x.tool === 'handle_dialog')).toBe(false);
   });
 });
+
+describe('target schema by capability', () => {
+  const targetOf = (tools: ReturnType<typeof toolsForRun>) => {
+    const click = tools.find(t => t.name === 'click')!;
+    return (click.parameters as { properties: { target: unknown } }).properties.target;
+  };
+  const hasBranch = (schema: unknown, keys: string[]): boolean => {
+    if (Array.isArray(schema)) return schema.some(item => hasBranch(item, keys));
+    if (!schema || typeof schema !== 'object') return false;
+    const props = (schema as { properties?: Record<string, unknown> }).properties;
+    if (props && keys.every(k => k in props)) return true;
+    return Object.values(schema as Record<string, unknown>).some(value => hasBranch(value, keys));
+  };
+
+  it('hides the point branch from a model without vision', () => {
+    expect(hasBranch(targetOf(toolsForRun({ vision: false })), ['x', 'y'])).toBe(false);
+    expect(hasBranch(targetOf(toolsForRun({ vision: true })), ['x', 'y'])).toBe(true);
+  });
+
+  it('hides the selector branch when the session lacks the selector capability', () => {
+    expect(hasBranch(targetOf(toolsForRun({ vision: true, selector: false })), ['selector'])).toBe(false);
+    expect(hasBranch(targetOf(toolsForRun({ vision: true, selector: true })), ['selector'])).toBe(true);
+  });
+});

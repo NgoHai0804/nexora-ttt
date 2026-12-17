@@ -110,6 +110,11 @@ export interface TabState {
   /** Increases with every dispatched action; a capture taken before it is not reused. */
   actionSeq: number;
   last?: { observation: Observation; actionSeq: number; at: number; loaders: Array<[string, string]> };
+  /**
+   * The tab's latest screenshot, the basis of a point target: the image's origin (page CSS pixels) and scale, the
+   * action sequence and documents at capture. A point is refused unless this still matches the tab.
+   */
+  lastShot: ScreenshotRecord | null;
   /** The user cancelled the debugger bar; nothing reattaches until the user shares the tab again. */
   detachedByUser: boolean;
   pending: PendingModal[];
@@ -141,6 +146,26 @@ export interface TabState {
   fileChooser: { frameId: string; backendNodeId: number; mode: 'selectSingle' | 'selectMultiple' } | null;
   /** Whether the tab's file chooser is intercepted: the host turns it off while the user holds the tab. */
   interceptFileChooser: boolean;
+}
+
+/** What a screenshot left for point targets: the image's basis and the tab it belongs to. */
+export interface ScreenshotRecord {
+  /** Top-left of the image in page CSS pixels. */
+  origin: { x: number; y: number };
+  /**
+   * The image's shape, recorded as the target's contract (specs/008 data-model): `scale` is device pixels per CSS
+   * pixel and `cssWidth`/`cssHeight` the image's CSS-pixel size. A point is already in CSS pixels of the image, so the
+   * conversion uses `origin` and the tab's scroll only; these remain for the record and its diagnostics.
+   */
+  scale: number;
+  cssWidth: number;
+  cssHeight: number;
+  /** The tab's action sequence at capture; a point is refused once this differs. */
+  actionSeq: number;
+  /** The frames' documents at capture; a point is refused once any differs. */
+  loaders: Array<[string, string]>;
+  /** When the capture happened (epoch milliseconds), for the record and its diagnostics. */
+  at: number;
 }
 
 /** What a tool handler returns; the session turns it into a Result. */
@@ -244,6 +269,7 @@ export class Controller {
         capture: { enabledSessions: new Set() },
         rev: 0,
         actionSeq: 0,
+        lastShot: null,
         detachedByUser: false,
         pending: [],
         guard: null,
@@ -328,7 +354,10 @@ export class Controller {
           );
           // Any navigation ends the reuse of the last capture.
           attachment.topology.onFrameEvent(event => {
-            if (event.type !== 'attached') state.last = undefined;
+            if (event.type !== 'attached') {
+              state.last = undefined;
+              state.lastShot = null;
+            }
             // A chooser's input goes with its document.
             if (event.type !== 'attached' && state.fileChooser?.frameId === event.frameId) {
               state.fileChooser = null;
@@ -387,6 +416,7 @@ export class Controller {
             state.probe = null;
             state.attachment = null;
             state.last = undefined;
+            state.lastShot = null;
             state.pending = [];
             state.dialog = null;
             state.fileChooser = null;

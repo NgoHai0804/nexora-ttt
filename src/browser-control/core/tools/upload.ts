@@ -190,6 +190,7 @@ export async function upload(ctx: ToolContext, args: UploadArgs): Promise<ToolOu
       action: 'upload',
       target: input.ref ? `[${input.ref}] ${input.description}` : input.description,
       mechanism: 'file-input',
+      ...(input.resolved ? { targetMechanism: input.resolved.via } : {}),
       dispatched: true,
       effect: evidence.effect,
       ...(evidence.navigation ? { navigation: evidence.navigation } : {}),

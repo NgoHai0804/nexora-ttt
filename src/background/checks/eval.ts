@@ -121,6 +121,8 @@ async function runOne(
     maxOutputTokens: profile.maxOutput,
   });
   const tools = toolsForRun({ disabled: args.tools === 'short' ? SHORT_TOOLS_OFF : [], vision: profile.vision });
+  // Point targets need the `vision` capability, enabled once the model's vision is known.
+  if (profile.vision) session.setCapabilities([...session.capabilities, 'vision']);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 5 * 60_000);
   const loop = new MeasuredLoop({

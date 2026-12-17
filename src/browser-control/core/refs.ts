@@ -38,8 +38,10 @@ export interface RefRecord {
   frameId: string;
   loaderId: string;
   backendNodeId: number;
-  source: 'ax' | 'layout';
+  source: 'ax' | 'layout' | 'selector';
   print: RefPrint;
+  /** For a ref resolved from a selector: the selector, so every action re-runs it before dispatch. */
+  selector?: string;
   /** Set once the ref can no longer be used; the record is kept so the error can say why. */
   stale: StaleReason | null;
 }

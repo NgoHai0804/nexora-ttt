@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Selector target</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<h1>Selector target</h1>
+<p>A clickable region with an id but no distinct role or accessible name, and a selector that matches several nodes.</p>
+<div id="save-draft" style="display:inline-block;padding:8px 12px;border:1px solid #94a3b8;cursor:pointer">Draft</div>
+<p><span class="dup">duplicate one</span> <span class="dup">duplicate two</span></p>
+<p class="note">clicks: <span id="log"></span></p>
+<script>
+  window.clicks = [];
+  document.getElementById('save-draft').addEventListener('click', () => {
+    window.clicks.push('save-draft');
+    document.getElementById('log').textContent = window.clicks.join(', ');
+  });
+</script>
+</body>
+</html>

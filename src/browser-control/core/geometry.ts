@@ -43,6 +43,16 @@ export async function scrollOffset(cdp: CdpPort, sessionId: SessionId): Promise<
   return { x: m.cssLayoutViewport.pageX, y: m.cssLayoutViewport.pageY };
 }
 
+/**
+ * A point in a screenshot's CSS pixels mapped to page and viewport CSS pixels: the image sits at `origin` in page CSS
+ * pixels, so page = origin + point, and viewport = page − scroll. The point is already in CSS pixels of the image, so
+ * device pixel ratio (the image's scale) needs no separate factor.
+ */
+export function pointFromShot(shot: { origin: Point }, point: Point, scroll: Point): { page: Point; viewport: Point } {
+  const page = { x: shot.origin.x + point.x, y: shot.origin.y + point.y };
+  return { page, viewport: { x: page.x - scroll.x, y: page.y - scroll.y } };
+}
+
 /** Hit test at a viewport point of the session's root frame. */
 export async function nodeAtViewportPoint(
   cdp: CdpPort,

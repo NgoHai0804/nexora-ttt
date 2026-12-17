@@ -59,6 +59,7 @@ function receiptOf(
     action,
     target: `[${target.record.ref}] ${target.description}`,
     mechanism,
+    targetMechanism: target.via,
     dispatched: true,
     effect: { verdict: 'none', signals: [] },
     ...extra,
@@ -879,6 +880,7 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
       action: 'type',
       target: target ? `[${target.record.ref}] ${target.description}` : 'the focused element',
       mechanism: 'keyboard',
+      ...(target ? { targetMechanism: target.via } : {}),
       dispatched: true,
       effect: evidence.effect,
       navigation: evidence.navigation,
@@ -1024,6 +1026,7 @@ export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutc
         ? `[${target.record.ref}] ${target.description} · ${args.keys}`
         : `${args.keys} on the focused element`,
       mechanism: 'keyboard',
+      ...(target ? { targetMechanism: target.via } : {}),
       dispatched: true,
       effect: evidence.effect,
       navigation: evidence.navigation,

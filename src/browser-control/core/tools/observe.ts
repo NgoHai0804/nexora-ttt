@@ -282,6 +282,17 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
       ),
     );
   }
+  // The image is the basis of point targets: record where it sits, its scale, and the tab it belongs to, so a point
+  // is refused once an action or a new document has moved the page on.
+  tab.lastShot = {
+    origin: { x: origin.x, y: origin.y },
+    scale,
+    cssWidth,
+    cssHeight: shot.height / Math.max(1, scale),
+    actionSeq: tab.actionSeq,
+    loaders: frames.map(f => [f.frameId, f.loaderId] as [string, string]),
+    at: Date.now(),
+  };
   return {
     data: { mimeType: 'image/png', base64, width: shot.width, height: shot.height, scale, origin },
     lines: [

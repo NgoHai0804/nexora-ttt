@@ -7,6 +7,8 @@ import {
   ERROR_CODES,
   hintFor,
   isReadOnly,
+  isPointTarget,
+  isSelectorTarget,
   LayerError,
   listTools,
   TargetSchema,
@@ -30,6 +32,13 @@ describe('targets', () => {
 
   it('rejects unknown arguments', () => {
     expect(ClickArgsSchema.safeParse({ target: { ref: 'e1' }, force: true }).success).toBe(false);
+  });
+
+  it('names the two newer forms', () => {
+    expect(isSelectorTarget({ selector: '#pay' })).toBe(true);
+    expect(isSelectorTarget({ ref: 'e1' })).toBe(false);
+    expect(isPointTarget({ x: 10, y: 20 })).toBe(true);
+    expect(isPointTarget({ role: 'button' })).toBe(false);
   });
 });
 

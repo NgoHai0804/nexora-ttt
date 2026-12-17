@@ -4,10 +4,10 @@ _Trang này sở hữu: các bất biến (bảo đảm) của lớp điều khi
 
 Đây là những bảo đảm lớp luôn giữ, với mọi thay đổi trong lớp. Chúng tồn tại để agent ở trên có thể tin vào lớp.
 
-1. **Một danh tính.** Một thao tác tác động lên đúng nút mà agent đã được cho xem, được định địa chỉ bằng handle của trình duyệt cho nút đó.
+1. **Một danh tính.** Một thao tác tác động lên đúng nút mà agent đã được cho xem, được định địa chỉ bằng handle của trình duyệt cho nút đó. Selector target giữ điều này bằng cách chạy lại selector (vẫn đúng một nút, cùng nút) trước khi gửi; point target nêu tên cơ chế và phân loại phần tử dưới điểm trước khi gửi.
 2. **Ref đóng lại thì hỏng.** Một ref chỉ hợp lệ cho tài liệu mà nó được nhìn thấy trong đó, và chỉ khi agent đã được cho xem nó. Nếu không, kết quả là một lỗi có kiểu, không phải một phỏng đoán.
 3. **Thử lại trước khi gửi đi.** Một khi một sự kiện nhập đã được gửi, lớp không tự gửi thêm cái khác.
-4. **Không thay thế ngầm.** Một nút khác hay một cơ chế khác được chọn theo quy tắc **trước** khi gửi đi, và được nêu tên trong biên nhận.
+4. **Không thay thế ngầm.** Một nút khác hay một cơ chế khác được chọn theo quy tắc **trước** khi gửi đi, và được nêu tên trong biên nhận. Biên nhận nêu rõ cơ chế target (`ref`, `semantic`, `selector`, `point`).
 5. **Ba kết quả, báo riêng.** Đã gửi input; trang có phản ứng; trạng thái mong đợi đã đạt.
 6. **Quan sát là chỉ đọc.** Chụp trạng thái không làm thay đổi trang.
 7. **Hỏng thì nói to.** Các lần chụp chỉ một phần và các lần bị cắt ngắn đều được nói rõ trong kết quả.

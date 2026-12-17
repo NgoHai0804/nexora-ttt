@@ -1401,6 +1401,9 @@ export class RunManager {
         }
         this.#modes.set(conversationId, conversation.mode);
         const session = await this.#openSession(conversationId);
+        // A point target needs the `vision` capability, and only a vision model may use one; it is enabled for the
+        // session once the run's model is known, so a non-vision model's session never reaches the layer with it.
+        if (model.profile.vision) session.setCapabilities([...session.capabilities, 'vision']);
         record.tabs = session.tabIds();
         const tools = toolsForRun({ vision: model.profile.vision });
         // The always-visible skills: name, description and scope of the skills that match the active tab's site.

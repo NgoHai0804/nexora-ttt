@@ -25,12 +25,13 @@ For the layer:
 - **The layer is part of a Chrome extension, not a standalone tool.** It is not a runtime like agent-browser: no CLI, no daemon, no socket of its own, no launching or attaching to a browser, no remote CDP. Applications outside the extension will use it through an MCP bridge in future, and only that way. Do not add any other external entry point.
 - **`chrome.debugger` is the only way to reach CDP.** The product is a Chrome extension. Do not add CDP over WebSocket, not even for tests.
 - **Puppeteer is the frame manager.** It detects frames, including out-of-process iframes, and tracks their sessions and navigation. Do not build a parallel frame or session registry from CDP events.
-- **Elements are never found through Puppeteer.** No selectors, `ElementHandle` clicks or selector-based `evaluate`. Element commands are raw CDP commands sent to the session of the frame Puppeteer reports.
+- **Elements are never found through Puppeteer.** No `ElementHandle` clicks or selector-based `evaluate`. A **selector target** is allowed: it is resolved through raw CDP (`DOM.querySelectorAll` on the target frame's document), accepted only when it matches exactly one node, and re-checked before dispatch; it never goes through Puppeteer and never pierces a shadow root. Element commands remain raw CDP commands sent to the session of the frame Puppeteer reports.
+- **A point target needs the model's own eyes.** Coordinates are CSS pixels of the tab's latest screenshot; a point is offered to vision models only, and the element under the point is classified like a ref's before dispatch.
 - **No model inside the layer.** The layer is deterministic. Anything that needs an LLM belongs to an agent above it.
 
 The layer's invariants hold for all code in it. Read them before changing perception or interaction code:
 
-1. **One identity.** An action operates on the node the agent was shown, addressed by the browser's handle for it.
+1. **One identity.** An action operates on the node the agent was shown, addressed by the browser's handle for it. A selector target keeps this by re-running its selector (still exactly one node, the same one) before dispatch; a point target names its mechanism and classifies the element under the point before dispatch.
 2. **Refs fail closed.** A ref is valid only for the document it was seen in and only if the agent was shown it. Otherwise the result is a typed error, not a guess.
 3. **Retries happen before dispatch.** Once an input event has been sent, the layer does not send another on its own.
 4. **No hidden substitution.** A different node or a different mechanism is chosen by rule before dispatch and named in the receipt.

@@ -24,11 +24,16 @@ export type Mechanism =
   'pointer' | 'keyboard' | 'insert-text' | 'set-value' | 'select-option' | 'file-input' | 'script';
 export type SensitiveCategory = 'submit' | 'pay' | 'delete' | 'grant' | 'upload' | 'script';
 
+/** How a target was named for an action; kept so nothing is substituted silently (invariant #4). */
+export type TargetMechanism = 'ref' | 'semantic' | 'selector' | 'point';
+
 export interface ActionReceipt {
   action: string;
   /** For example 'button "Delete" in row "INV-1042 Acme Corp"'. */
   target?: string;
   mechanism: Mechanism;
+  /** The way the target was named (ref, semantic, selector or point), for every action on a target. */
+  targetMechanism?: TargetMechanism;
   dispatched: boolean | 'unknown';
   /** False when the dispatch-time guard saw no event in the target's frame. */
   reachedTarget?: boolean;

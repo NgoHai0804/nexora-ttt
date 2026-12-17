@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>HiDPI target</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<h1>HiDPI target</h1>
+<p>A large clickable pad: a point in the screenshot's CSS pixels must land where the model saw it, also at device
+scale 2.</p>
+<div id="pad" style="width:360px;height:200px;background:#e2e8f0;border:1px solid #94a3b8;cursor:pointer"></div>
+<script>
+  window.hits = [];
+  document.getElementById('pad').addEventListener('click', e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    window.hits.push({ x: Math.round(e.clientX - r.left), y: Math.round(e.clientY - r.top) });
+  });
+</script>
+</body>
+</html>

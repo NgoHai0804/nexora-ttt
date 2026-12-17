@@ -1,22 +1,26 @@
 // Pointer actions: click, hover, scroll.
 // Pipeline: resolve and revalidate → actionability (all retries here) → dispatch once → receipt and page state.
 import { LayerError } from '../../protocol/errors';
-import type { ClickArgs, HoverArgs, ScrollArgs, Target } from '../../protocol/schemas';
+import type { ClickArgs, HoverArgs, PointTarget, ScrollArgs, Target } from '../../protocol/schemas';
+import { isPointTarget } from '../../protocol/schemas';
 import type { ActionReceipt } from '../../protocol/results';
 import type { ScrollInfo } from '../../probe';
 import type { ToolContext, ToolOutcome } from '../controller';
-import { resolveTarget } from '../interaction/resolve';
+import { axIdentity, resolveTarget } from '../interaction/resolve';
 import type { ResolvedTarget } from '../interaction/resolve';
 import { waitForActionable } from '../interaction/actionability';
-import { dispatchClick, dispatchHover, dispatchWheel } from '../interaction/pointer';
+import { dispatchClick, dispatchHover, dispatchPointClick, dispatchWheel } from '../interaction/pointer';
 import { withEvidence } from '../interaction/evidence';
 import { preflightNavigation } from '../interaction/preflight';
-import { classifyOn, gateTarget } from '../interaction/gate';
+import { classifyOn, confirmGate, gateTarget } from '../interaction/gate';
 import type { GateResult } from '../interaction/gate';
 import { checkCancelled } from '../controller';
 import type { DialogInfo } from '../interaction/pointer';
+import type { Point } from '../geometry';
+import { nodeAtViewportPoint, pointFromShot, scrollOffset } from '../geometry';
+import type { FrameRecord } from '../ports';
 import { withPageState } from './navigate';
-import { dialogDetail } from '../text';
+import { dialogDetail, quote } from '../text';
 
 /** Runs fn with a resolved target and always releases the probe's handle on it. */
 export async function withTarget<T>(
@@ -63,6 +67,7 @@ const FRAME_TAGS = ['iframe', 'frame', 'object', 'embed'];
 
 export async function click(ctx: ToolContext, args: ClickArgs): Promise<ToolOutcome> {
   assertNoModal(ctx);
+  if (isPointTarget(args.target)) return clickPoint(ctx, args);
   return withTarget(ctx, args.target, async first => {
     const prepare = async (target: ResolvedTarget) => {
       const actionable = await waitForActionable(ctx, target, { pointer: true, budgetMs: args.timeoutMs });
@@ -125,6 +130,7 @@ export async function click(ctx: ToolContext, args: ClickArgs): Promise<ToolOutc
         action: 'click',
         target: `[${target.record.ref}] ${target.description}`,
         mechanism: 'pointer',
+        targetMechanism: target.via,
         dispatched: outcome.dispatched,
         reachedTarget: outcome.reachedTarget,
         effect: evidence.effect,
@@ -151,6 +157,199 @@ export function sensitivity(gate: GateResult): Pick<ActionReceipt, 'sensitive' |
       : {};
 }
 
+/** The element under a point, resolved into the probe: what the gate classifies, and what the release re-checks. */
+interface PointHit {
+  frame: FrameRecord;
+  objectId: string;
+  role: string;
+  name: string;
+  description: string;
+}
+
+/** Hit-tests a top-level viewport point and reads the element there. The caller releases the probe handle. */
+async function hitAtPoint(ctx: ToolContext, frames: FrameRecord[], viewport: Point): Promise<PointHit | null> {
+  const { cdp } = await ctx.attach();
+  const hit = await nodeAtViewportPoint(cdp, undefined, viewport);
+  if (!hit) return null;
+  const frame = frames.find(f => f.frameId === hit.frameId);
+  if (!frame) return null;
+  const probe = ctx.tab().probe!;
+  const objectId = await probe.resolve(frame, hit.backendNodeId).catch(() => null);
+  if (!objectId) return null;
+  let role = '';
+  let name = '';
+  const ax = await axIdentity(ctx, frame, hit.backendNodeId).catch(() => null);
+  if (ax && 'role' in ax) {
+    role = ax.role;
+    name = ax.name;
+  } else {
+    role = await probe
+      .call<{ tag: string }>(frame, objectId, 'state')
+      .then(s => s.tag)
+      .catch(() => '');
+  }
+  const label = `${role || 'element'}${name ? ` ${quote(name, 60)}` : ''}`;
+  return {
+    frame,
+    objectId,
+    role,
+    name,
+    description: `the element under the point (${label})`,
+  };
+}
+
+/**
+ * Click by point: coordinates are CSS pixels of the tab's latest screenshot. The point is converted through the image's
+ * origin and the tab's scroll offset, the element under it is classified and passed through the same confirmation gate
+ * as a ref, and before every press and release it is hit-tested and classified again. A canvas region with no element
+ * still dispatches, classified "none", and the receipt says so.
+ */
+async function clickPoint(ctx: ToolContext, args: ClickArgs): Promise<ToolOutcome> {
+  if (!ctx.session.capabilities.has('vision')) {
+    throw new LayerError(
+      'CAPABILITY_DISABLED',
+      'Point targets need the "vision" capability, which this session does not have',
+    );
+  }
+  const tab = ctx.tab();
+  const shot = tab.lastShot;
+  if (!shot) {
+    throw new LayerError(
+      'TARGET_CHANGED',
+      'A point target needs a screenshot of this tab first. Take a screenshot, then click the point you saw.',
+    );
+  }
+  const attachment = await ctx.attach();
+  let frames = await attachment.topology.frames();
+  if (!frames.length) throw new LayerError('FRAME_DETACHED', 'The tab has no frame to click in');
+  if (shot.actionSeq !== tab.actionSeq) {
+    throw new LayerError(
+      'TARGET_CHANGED',
+      'The page has changed since the last screenshot. Take a new screenshot, then click the point you saw.',
+    );
+  }
+  const loaders = new Map(frames.map(f => [f.frameId, f.loaderId]));
+  if (!shot.loaders.every(([frameId, loaderId]) => loaders.get(frameId) === loaderId)) {
+    throw new LayerError(
+      'TARGET_CHANGED',
+      'The page has loaded a new document since the last screenshot. Take a new screenshot.',
+    );
+  }
+  const point = args.target as PointTarget;
+  const scroll = await scrollOffset(attachment.cdp, undefined);
+  // The image sits at `origin` in page CSS pixels; the point is relative to it. The viewport point follows the tab's
+  // current scroll, so the same page location is clicked even if the page scrolled on its own since the capture.
+  const { viewport } = pointFromShot(shot, point, scroll);
+  const metrics = await attachment.cdp.send<{ cssLayoutViewport: { clientWidth: number; clientHeight: number } }>(
+    undefined,
+    'Page.getLayoutMetrics',
+  );
+  const { clientWidth, clientHeight } = metrics.cssLayoutViewport;
+  if (viewport.x < 0 || viewport.y < 0 || viewport.x >= clientWidth || viewport.y >= clientHeight) {
+    throw new LayerError(
+      'NOT_VISIBLE',
+      'The point is outside the visible part of the page. Scroll it into view and take a new screenshot.',
+    );
+  }
+  const firstHit = await hitAtPoint(ctx, frames, viewport);
+  let gate: GateResult;
+  try {
+    gate = await confirmGate(ctx, {
+      action: 'click',
+      mode: firstHit ? 'activate' : 'none',
+      frame: firstHit?.frame ?? frames[0],
+      objectId: firstHit?.objectId ?? '',
+      name: firstHit?.name ?? '',
+      role: firstHit?.role ?? '',
+      description: firstHit ? firstHit.description : 'the point (no element under it)',
+      intent: args.intent,
+    });
+  } finally {
+    if (firstHit)
+      await ctx
+        .tab()
+        .probe!.release(firstHit.frame, firstHit.objectId)
+        .catch(() => undefined);
+  }
+  // The card may have waited a while: the page must still be the one the screenshot showed. A new document or a
+  // dispatched action means the coordinates no longer refer to what the model saw.
+  if (gate.prompted) {
+    const fresh = await attachment.topology.frames();
+    const nowLoaders = new Map(fresh.map(f => [f.frameId, f.loaderId]));
+    if (
+      shot.actionSeq !== tab.actionSeq ||
+      !shot.loaders.every(([frameId, loaderId]) => nowLoaders.get(frameId) === loaderId)
+    ) {
+      throw new LayerError(
+        'TARGET_CHANGED',
+        'The page changed while the user decided. Take a new screenshot and click the point again.',
+      );
+    }
+    frames = fresh;
+  }
+  if ((args.count ?? 1) > 1 && gate.category) {
+    throw new LayerError(
+      'INVALID_ARGUMENT',
+      `The point is on a ${gate.category} action (${gate.reason}); it can be clicked once per call, not ${args.count} times. Nothing was dispatched.`,
+    );
+  }
+  // Before the press and before its release: hit-test the point and classify again. A category that differs from what
+  // the gate judged stops the click, with nothing more sent (invariants #3 and #4).
+  const judge = async (): Promise<void> => {
+    if (ctx.session.confirmPolicy === 'never') return;
+    const now = await hitAtPoint(ctx, frames, viewport);
+    try {
+      let category: string | undefined;
+      let basis: string | undefined;
+      if (now) {
+        const judged = await classifyOn(ctx, {
+          mode: 'activate',
+          frame: now.frame,
+          objectId: now.objectId,
+          name: now.name,
+          role: now.role,
+        });
+        category = judged.category ?? undefined;
+        basis = judged.basis;
+      }
+      if (category !== gate.category || (category && gate.basis !== undefined && basis !== gate.basis)) {
+        throw new LayerError(
+          'TARGET_CHANGED',
+          `${firstHit?.description ?? 'The element under the point'} changed during the click: the point now hits ${category ?? 'something else'}. Nothing was dispatched.`,
+        );
+      }
+    } finally {
+      if (now)
+        await ctx
+          .tab()
+          .probe!.release(now.frame, now.objectId)
+          .catch(() => undefined);
+    }
+  };
+  const { outcome, evidence } = await withEvidence(ctx, null, args.expect, {}, () =>
+    dispatchPointClick(ctx, viewport, {
+      button: args.button,
+      count: args.count,
+      modifiers: args.modifiers,
+      judge,
+    }),
+  );
+  const receipt: ActionReceipt = {
+    action: 'click',
+    target: `${firstHit?.description ?? 'the point'} at (${Math.round(viewport.x)}, ${Math.round(viewport.y)})`,
+    mechanism: 'pointer',
+    targetMechanism: 'point',
+    dispatched: outcome.dispatched,
+    effect: evidence.effect,
+    postcondition: evidence.postcondition,
+    navigation: evidence.navigation,
+    newTab: evidence.newTab,
+    ...(evidence.downloads ? { downloads: evidence.downloads } : {}),
+    ...sensitivity(gate),
+  };
+  return withPageState(ctx, args.observe, { receipt, data: { point: viewport } });
+}
+
 export async function hover(ctx: ToolContext, args: HoverArgs): Promise<ToolOutcome> {
   assertNoModal(ctx);
   return withTarget(ctx, args.target, async target => {
@@ -166,6 +365,7 @@ export async function hover(ctx: ToolContext, args: HoverArgs): Promise<ToolOutc
       action: 'hover',
       target: `[${target.record.ref}] ${target.description}`,
       mechanism: 'pointer',
+      targetMechanism: target.via,
       dispatched: outcome.dispatched,
       effect: evidence.effect,
       postcondition: evidence.postcondition,
@@ -212,6 +412,7 @@ export async function scroll(ctx: ToolContext, args: ScrollArgs): Promise<ToolOu
         action: 'scroll',
         target: `to [${target.record.ref}] ${target.description}`,
         mechanism: 'pointer',
+        targetMechanism: target.via,
         dispatched: true,
         effect: { verdict: 'changed', signals: ['scrolled into view'] },
       };
@@ -261,6 +462,7 @@ export async function scroll(ctx: ToolContext, args: ScrollArgs): Promise<ToolOu
       action: 'scroll',
       target: container ? `[${container.record.ref}] ${container.description}` : 'page',
       mechanism: 'pointer',
+      ...(container ? { targetMechanism: container.via } : {}),
       dispatched: outcome.dispatched,
       effect: { verdict: moved !== 0 ? 'changed' : 'none', signals },
     };

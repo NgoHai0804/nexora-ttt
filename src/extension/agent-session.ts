@@ -19,8 +19,9 @@ const PRE_MOVE_BUDGET_MS = 250;
 
 export function createAgentSession(controller: Controller, config: SessionConfig = {}): Session {
   return controller.createSession({
-    // Page script is offered (its card always asks); arbitrary CDP (`devtools`) is not.
-    capabilities: ['human', 'files', 'eval'],
+    // Page script is offered (its card always asks); arbitrary CDP (`devtools`) is not. `vision` is added by the run once
+    // the model is known (a point target needs it); `selector` is always on for a conversation.
+    capabilities: ['human', 'files', 'eval', 'selector'],
     // Files come from chat attachments only, never a path on the user's disk.
     uploadSources: ['attachments'],
     handover: true,

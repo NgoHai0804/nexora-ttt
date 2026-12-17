@@ -151,6 +151,7 @@ export function errorLine(error: ProtocolError): string {
 
 export function receiptLines(receipt: ActionReceipt): string[] {
   const parts = [receipt.action, receipt.target, receipt.mechanism].filter(Boolean);
+  if (receipt.targetMechanism) parts.push(`target: ${receipt.targetMechanism}`);
   if (receipt.sensitive) {
     const how =
       receipt.allowedBy === 'site-rule'

@@ -123,6 +123,34 @@ export function allTools(agentTools: AgentTool[] = []): AgentTool[] {
 }
 
 /**
+ * Drops a target form from the JSON schema of a tool's arguments, wherever the target union is inlined or behind a
+ * `$ref`: a point (the `{x,y}` branch) for a model without vision, or a selector when the session lacks the capability.
+ * The model then never sees, and the schema never accepts, a form the run cannot use. The run's tool list is fixed
+ * before it starts, so its prompt prefix stays cached.
+ */
+function withoutTargetForms(schema: unknown, keep: { point: boolean; selector: boolean }): unknown {
+  if (Array.isArray(schema)) return schema.map(item => withoutTargetForms(item, keep));
+  if (!schema || typeof schema !== 'object') return schema;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema as Record<string, unknown>)) {
+    if ((key === 'anyOf' || key === 'oneOf') && Array.isArray(value)) {
+      out[key] = value
+        .filter(branch => {
+          const props = (branch as { properties?: Record<string, unknown> })?.properties;
+          if (!props) return true;
+          if ('x' in props && 'y' in props) return keep.point;
+          if ('selector' in props) return keep.selector;
+          return true;
+        })
+        .map(branch => withoutTargetForms(branch, keep));
+    } else {
+      out[key] = withoutTargetForms(value, keep);
+    }
+  }
+  return out;
+}
+
+/**
  * The tools a run gets: every tool the model can use. The run keeps this list from start to end, so its prompt prefix
  * stays cached; it is checked again at dispatch. `disabled` is for the unit tests and scenario sets, which test that
  * check and keep requests small; the product never passes it.
@@ -130,11 +158,14 @@ export function allTools(agentTools: AgentTool[] = []): AgentTool[] {
 export function toolsForRun(options: {
   disabled?: readonly string[];
   vision: boolean;
+  /** Whether the session has the "selector" capability; agent sessions always do. */
+  selector?: boolean;
   agentTools?: AgentTool[];
 }): AgentTool[] {
-  return allTools(options.agentTools).filter(
-    t => (t.required || !options.disabled?.includes(t.name)) && (t.name !== 'screenshot' || options.vision),
-  );
+  const keep = { point: options.vision, selector: options.selector ?? true };
+  return allTools(options.agentTools)
+    .filter(t => (t.required || !options.disabled?.includes(t.name)) && (t.name !== 'screenshot' || options.vision))
+    .map(t => ({ ...t, parameters: withoutTargetForms(t.parameters, keep) as AgentTool['parameters'] }));
 }
 
 /** The kind of a call, for the execution policy. `tabs select` is ordered as a mutation. */

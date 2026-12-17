@@ -314,6 +314,115 @@ export async function dispatchClick(
   return { dispatched, reachedTarget: guards.own.verdict === 'passed', guard: guards.own };
 }
 
+/** Options for a point click: coordinates, the click's shape, and the check run before every press and release. */
+export interface PointClickOptions {
+  button?: 'left' | 'right' | 'middle';
+  count?: number;
+  modifiers?: string[];
+  cue?: boolean;
+  /**
+   * Re-checked before the press and before the release, once the page's handlers have run on the layer's own input:
+   * hit-test the point again, classify what is under it, and throw TARGET_CHANGED when it is not what the gate judged.
+   */
+  judge: () => Promise<void>;
+}
+
+/**
+ * The release of a point press that opened a dialog, sent once the dialog closes. The point is checked again first; if
+ * it no longer hits what the gate judged, the release is withheld from the page and the note says why.
+ */
+async function releaseHeldPoint(
+  ctx: ToolContext,
+  judge: () => Promise<void>,
+  release: () => Promise<unknown>,
+): Promise<string | undefined> {
+  const tab = ctx.tab();
+  let changed: string | undefined;
+  try {
+    await judge();
+  } catch (error) {
+    changed = (error instanceof Error ? error.message : String(error)).replace(/ Nothing was dispatched\.$/, '');
+  }
+  if (changed === undefined) {
+    await release();
+    return undefined;
+  }
+  await sendWithheld(tab, 'pointer', release).catch(() => false);
+  return `The point click that opened the dialog was not completed: ${changed} Its release was withheld from the page.`;
+}
+
+/**
+ * Dispatch a point click: one trusted mouse sequence at top-level viewport coordinates. There is no node and so no
+ * dispatch guard; the caller's `judge` re-checks and re-classifies the point before the press and before the release.
+ * Input is sent at most once; nothing here retries.
+ */
+export async function dispatchPointClick(
+  ctx: ToolContext,
+  point: Point,
+  options: PointClickOptions,
+): Promise<PointerOutcome> {
+  const { cdp } = await ctx.attach();
+  const tab = ctx.tab();
+  const dialog = watchDialog(cdp);
+  const base = { x: point.x, y: point.y, modifiers: modifierMask(options.modifiers), button: options.button ?? 'left' };
+  const count = options.count ?? 1;
+  tab.actionSeq++;
+  let dispatched: boolean | 'unknown' = false;
+  try {
+    await cdp.send(undefined, 'Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: point.x,
+      y: point.y,
+      modifiers: base.modifiers,
+    });
+    for (let clickCount = 1; clickCount <= count; clickCount++) {
+      const sent =
+        clickCount === 1
+          ? 'The pointer was moved over the point; no press was sent.'
+          : `${clickCount - 1} of ${count} clicks were sent; the rest was not.`;
+      const before = await unlessDialog(options.judge(), dialog.opened).catch(error => {
+        throw afterInput(error, true, sent);
+      });
+      if (before) {
+        throw new LayerError('MODAL_PENDING', `A dialog opened (${dialogDetail(before)}). ${sent}`, {
+          delivered: true,
+        });
+      }
+      if (options.cue ?? true) cuePoint(ctx, point);
+      const press = await sendRaced(cdp, { ...base, type: 'mousePressed', clickCount }, dialog.opened);
+      dispatched = true;
+      const release = () =>
+        cdp.send(undefined, 'Input.dispatchMouseEvent', { ...base, type: 'mouseReleased', clickCount });
+      const hold = (opened: DialogInfo): PointerOutcome => {
+        tab.pendingRelease = () => releaseHeldPoint(ctx, options.judge, release);
+        return { dispatched, dialog: opened };
+      };
+      if ('dialog' in press) return hold(press.dialog);
+      let during: DialogInfo | undefined;
+      try {
+        during = await unlessDialog(options.judge(), dialog.opened);
+      } catch (error) {
+        // The button is down: it is released, with the release withheld from the page, so nothing is clicked.
+        await sendWithheld(tab, 'pointer', release).catch(() => false);
+        throw afterInput(
+          error,
+          true,
+          'The press was sent; its release was withheld from the page, so the click did not complete.',
+        );
+      }
+      if (during) return hold(during);
+      const released = await sendRaced(cdp, { ...base, type: 'mouseReleased', clickCount }, dialog.opened);
+      if ('dialog' in released) return { dispatched, dialog: released.dialog };
+    }
+  } catch (error) {
+    if (error instanceof Error && error.name === 'CdpTimeoutError') return { dispatched: 'unknown' };
+    throw error;
+  } finally {
+    dialog.dispose();
+  }
+  return { dispatched };
+}
+
 export async function dispatchHover(ctx: ToolContext, point: Point): Promise<PointerOutcome> {
   const { cdp } = await ctx.attach();
   ctx.tab().actionSeq++;

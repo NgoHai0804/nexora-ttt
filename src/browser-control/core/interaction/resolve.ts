@@ -1,10 +1,10 @@
 // Resolve and revalidate a target at action time: a few CDP calls, never a snapshot.
 import { LayerError } from '../../protocol/errors';
 import type { Target } from '../../protocol/schemas';
-import { isRefTarget, isSemanticTarget } from '../../protocol/schemas';
+import { isPointTarget, isRefTarget, isSelectorTarget, isSemanticTarget } from '../../protocol/schemas';
 import type { ToolContext } from '../controller';
-import type { FrameRecord } from '../ports';
-import type { RefRecord } from '../refs';
+import type { CdpPort, FrameRecord } from '../ports';
+import type { RefPrint, RefRecord } from '../refs';
 import { lookupRef, shownName } from '../refs';
 import { cleanText } from '../perception/ax';
 import type { AXNode } from '../perception/ax';
@@ -24,7 +24,7 @@ export interface ResolvedTarget {
   /** For receipts and prompts: 'button "Delete" in row "INV-1042 Acme Corp Delete"'. */
   description: string;
   /** How the target was named, for the receipt. */
-  via: 'ref' | 'semantic';
+  via: 'ref' | 'semantic' | 'selector';
 }
 
 function walk(nodes: ONode[], visit: (n: ONode, ancestors: ONode[]) => void, ancestors: ONode[] = []): void {
@@ -97,7 +97,7 @@ async function resolveSemantic(
 
 /** 'button "Delete" in row "…"', using the last observation for the enclosing row or list item. */
 export function describeTarget(ctx: ToolContext, record: RefRecord): string {
-  const role = record.print.role === 'Iframe' ? 'iframe' : record.print.role;
+  const role = record.print.role === 'Iframe' ? 'iframe' : record.print.role || record.print.tag || 'element';
   const name = shownName(record.print);
   let text = `${role}${name ? ` ${quote(name)}` : ''}`;
   const tree = ctx.tab().last?.observation.tree;
@@ -111,6 +111,116 @@ export function describeTarget(ctx: ToolContext, record: RefRecord): string {
     });
   }
   return text;
+}
+
+/** The tab's main frame: a selector resolves in its document, never through Puppeteer and never through a shadow root. */
+function mainFrame(frames: FrameRecord[]): FrameRecord {
+  const main = frames.find(f => !f.parentFrameId);
+  if (!main) throw new LayerError('FRAME_DETACHED', 'The tab has no main frame to resolve a selector in');
+  return main;
+}
+
+/** Runs a CSS selector on a frame's document; returns the node IDs Chrome reports (per-document ids). */
+async function querySelector(cdp: CdpPort, frame: FrameRecord, selector: string): Promise<number[]> {
+  const { root } = await cdp.send<{ root: { nodeId: number } }>(frame.sessionId, 'DOM.getDocument', { pierce: false });
+  const { nodeIds } = await cdp.send<{ nodeIds: number[] }>(frame.sessionId, 'DOM.querySelectorAll', {
+    nodeId: root.nodeId,
+    selector,
+  });
+  return nodeIds;
+}
+
+async function backendNodeOf(cdp: CdpPort, frame: FrameRecord, nodeId: number): Promise<number> {
+  const { node } = await cdp.send<{ node: { backendNodeId: number } }>(frame.sessionId, 'DOM.describeNode', { nodeId });
+  return node.backendNodeId;
+}
+
+/** Short 'tag#id' labels for a few of the nodes a selector matched, for an ambiguity message the user can act on. */
+async function describeMatches(cdp: CdpPort, frame: FrameRecord, nodeIds: number[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const nodeId of nodeIds.slice(0, 5)) {
+    try {
+      const { node } = await cdp.send<{ node: { localName?: string; nodeName?: string; attributes?: string[] } }>(
+        frame.sessionId,
+        'DOM.describeNode',
+        { nodeId },
+      );
+      const tag = (node.localName || node.nodeName || 'node').toLowerCase();
+      const attributes = node.attributes ?? [];
+      const at = attributes.indexOf('id');
+      const id = at >= 0 ? attributes[at + 1] : '';
+      out.push(id ? `${tag}#${id}` : tag);
+    } catch {
+      out.push('node');
+    }
+  }
+  return out;
+}
+
+/** The print of a selector's node: its accessibility role and name, with its tag when the probe can see it. */
+async function selectorPrint(ctx: ToolContext, frame: FrameRecord, backendNodeId: number): Promise<RefPrint> {
+  const probe = ctx.tab().probe!;
+  let tag = '';
+  let objectId: string | undefined;
+  try {
+    objectId = await probe.resolve(frame, backendNodeId);
+    tag = (await probe.call<{ tag: string }>(frame, objectId, 'state')).tag;
+  } catch {
+    // The node may be unreadable by the probe; its accessibility identity is still compared by revalidation.
+  } finally {
+    if (objectId) await probe.release(frame, objectId);
+  }
+  const ax = await axIdentity(ctx, frame, backendNodeId).catch(() => null);
+  const role = ax && 'role' in ax ? ax.role : '';
+  const name = ax && 'role' in ax ? ax.name : '';
+  return { role, name, tag: tag.toLowerCase(), text: '', nth: null, context: null };
+}
+
+/**
+ * A selector target: CDP on the target frame's document, accepted only when it matches exactly one node. The node
+ * becomes a ref (source "selector") whose selector is re-run before every dispatch, so a page that adds a second match
+ * or replaces the node is caught before anything is sent.
+ */
+async function resolveSelector(ctx: ToolContext, target: { selector: string }): Promise<RefRecord> {
+  if (!ctx.session.capabilities.has('selector')) {
+    throw new LayerError(
+      'CAPABILITY_DISABLED',
+      'Selector targets need the "selector" capability, which this session does not have',
+    );
+  }
+  const tab = ctx.tab();
+  const attachment = await ctx.attach();
+  const frames = await attachment.topology.frames();
+  ctx.controller.registry.reconcile(tab.tabId, frames);
+  const frame = mainFrame(frames);
+  const label = quote(target.selector);
+  let nodes: number[];
+  try {
+    nodes = await querySelector(attachment.cdp, frame, target.selector);
+  } catch (error) {
+    throw new LayerError(
+      'FRAME_DETACHED',
+      `Selector ${label} could not be resolved in the main frame (${error instanceof Error ? error.message : error})`,
+    );
+  }
+  if (nodes.length === 0) throw new LayerError('NO_MATCH', `No element matches selector ${label}`);
+  if (nodes.length > 1) {
+    const shown = await describeMatches(attachment.cdp, frame, nodes).catch(() => []);
+    throw new LayerError(
+      'AMBIGUOUS_TARGET',
+      `${nodes.length} elements match selector ${label}${shown.length ? `: ${shown.join(', ')}${nodes.length > shown.length ? ', …' : ''}` : ''}. A selector target must match exactly one element.`,
+    );
+  }
+  const backendNodeId = await backendNodeOf(attachment.cdp, frame, nodes[0]);
+  const print = await selectorPrint(ctx, frame, backendNodeId);
+  const record = ctx.controller.registry.assign(
+    { tabId: tab.tabId, sessionId: frame.sessionId, frameId: frame.frameId, loaderId: frame.loaderId, backendNodeId },
+    'selector',
+    print,
+  );
+  record.selector = target.selector;
+  ctx.session.known.add(tab.tabId, [[record.ref, { source: 'selector', print: record.print }]]);
+  return record;
 }
 
 /**
@@ -131,12 +241,14 @@ export async function resolveTarget(
   } else if (isSemanticTarget(target)) {
     record = await resolveSemantic(ctx, target, options.fresh);
     via = 'semantic';
+  } else if (isSelectorTarget(target)) {
+    record = await resolveSelector(ctx, target);
+    via = 'selector';
+  } else if (isPointTarget(target)) {
+    // Points are coordinates, not nodes: only `click` knows how to dispatch to one.
+    throw new LayerError('NOT_INTERACTABLE', 'A point target can only be used with click.');
   } else {
-    const capability = 'selector' in target ? 'selector' : 'vision';
-    throw new LayerError(
-      'CAPABILITY_DISABLED',
-      `This target form needs the "${capability}" capability, which this version does not have`,
-    );
+    throw new LayerError('INVALID_ARGUMENT', 'Unknown target form');
   }
   return resolveRecord(ctx, record, via);
 }
@@ -309,6 +421,35 @@ async function revalidate(
     }
     return;
   }
+  // A selector's identity is its own query: it must still match exactly one node, and the same one. The accessibility
+  // comparison below then confirms the node is still what the session was shown.
+  if (record.source === 'selector' && record.selector) {
+    const selector = record.selector;
+    const label = quote(selector);
+    const { cdp } = await ctx.attach();
+    let nodes: number[];
+    try {
+      nodes = await querySelector(cdp, frame, selector);
+    } catch {
+      throw new LayerError(
+        'FRAME_DETACHED',
+        `The frame of selector ${label} could not be read. Nothing was dispatched.`,
+      );
+    }
+    if (nodes.length === 0)
+      throw new LayerError('NO_MATCH', `No element matches selector ${label} now. Nothing was dispatched.`);
+    if (nodes.length > 1)
+      throw new LayerError(
+        'AMBIGUOUS_TARGET',
+        `${nodes.length} elements match selector ${label} now. Nothing was dispatched.`,
+      );
+    if ((await backendNodeOf(cdp, frame, nodes[0])) !== record.backendNodeId) {
+      throw new LayerError(
+        'TARGET_CHANGED',
+        `The element that matches selector ${label} is no longer the one shown. Nothing was dispatched.`,
+      );
+    }
+  }
   let live: AxIdentity;
   try {
     live = await axIdentity(ctx, frame, record.backendNodeId);
@@ -320,6 +461,10 @@ async function revalidate(
   }
   const what = (r: string, n: string) => (n ? `${r} ${quote(n)}` : `an unnamed ${r}`);
   if ('hidden' in live) {
+    // A selector target may have had no accessibility identity when it was captured (an aria-hidden or presentational
+    // node, which is what the selector fallback exists for). Its identity is the re-run selector query and the
+    // backendNodeId comparison above, so a hidden identity is not a change. For other refs, hidden is a change.
+    if (record.source === 'selector' && !record.print.role && !record.print.name) return;
     if (!strict) return;
     // A node taken out of the document is reported the same way; say that instead.
     const state = await ctx.tab().probe!.call<{ connected: boolean }>(frame, objectId, 'state');

@@ -15,6 +15,7 @@ import {
   PressArgsSchema,
   ReadArgsSchema,
   ResourceArgsSchema,
+  ScriptArgsSchema,
   ScreenshotArgsSchema,
   ScrollArgsSchema,
   SetArgsSchema,
@@ -99,6 +100,15 @@ export const TOOL_SPECS: ToolSpec[] = [
     args: ResourceArgsSchema,
     readOnly: true,
     capability: 'core',
+    available: true,
+  },
+  {
+    name: 'script',
+    description:
+      'Run JavaScript in the page, as the console does, for what the other tools cannot do (read an app\'s own state, call its functions, drive a canvas). The user is asked before every run, in every mode, with no "always allow". world "isolated" (default) cannot see the page\'s own variables; world "main" can, and can change the page. A run is stopped after 5 seconds and returns at most 20,000 characters.',
+    args: ScriptArgsSchema,
+    readOnly: false,
+    capability: 'eval',
     available: true,
   },
   {

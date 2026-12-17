@@ -59,6 +59,14 @@ export function PromptsTab() {
                 <p className="text-xs text-slate-600">
                   on {p.request.origin} · tab {p.request.tabId} · {p.request.reason}
                 </p>
+                {p.request.script && (
+                  <>
+                    <p className="mt-1 text-xs">World: {p.request.script.world}</p>
+                    <pre className="mt-1 max-h-56 overflow-auto whitespace-pre-wrap rounded bg-white p-2 font-mono text-[11px]">
+                      {p.request.script.code}
+                    </pre>
+                  </>
+                )}
                 {p.request.intent && <p className="mt-1 text-xs">Agent’s intent: {p.request.intent}</p>}
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button onClick={() => void answer(p.id, 'approve')}>Approve</Button>

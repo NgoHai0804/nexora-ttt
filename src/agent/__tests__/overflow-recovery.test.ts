@@ -104,14 +104,23 @@ function flatsLayer(extra: ConstructorParameters<typeof FakeLayer>[0] = {}) {
   return layer;
 }
 
-describe('the long-run scenario on a 16k window, with the full tool list', () => {
+describe('the full tool list budget', () => {
+  it('stays small enough that the full list still leaves room on a small window', () => {
+    // The fixed prefix is charged to every model; a tool description or schema that grows past this needs a review.
+    expect(JSON.stringify(toolsForRun({ vision: false })).length).toBeLessThan(41_000);
+  });
+});
+
+// The full list, including page script, needs 17k for this 40-step run; a 16k model still gets the same tools but
+// compacts sooner. The budget test above catches further fixed-prefix growth.
+describe('the long-run scenario on a 17k window, with the full tool list', () => {
   it('no request is refused for its size; every user message and every write line is in the last request', async () => {
     const c = await createConversation({ mode: 'auto' });
     await appendEntry(c.id, {
       type: 'message',
       message: { role: 'user', parts: [{ type: 'text', text: 'Save every listing under 900.' }] },
     });
-    const { fn, refused } = provider(16_384, (_call, i) => ({
+    const { fn, refused } = provider(17_408, (_call, i) => ({
       text: `Looking at listing ${i}. `.repeat(20),
       toolCalls:
         i < 40
@@ -122,7 +131,7 @@ describe('the long-run scenario on a 16k window, with the full tool list', () =>
             ]
           : [{ name: 'done', input: { outcome: 'success', summary: 'Saved.' }, id: 'd' }],
     }));
-    const { loop, scripted, profile } = loopFor(c.id, fn, flatsLayer(), 16_384);
+    const { loop, scripted, profile } = loopFor(c.id, fn, flatsLayer(), 17_408);
     const end = await loop.run();
     expect(end).toMatchObject({ status: 'done' });
     expect(refused).toEqual([]);
@@ -167,6 +176,7 @@ describe('a request the provider refuses for its size', () => {
       'scroll',
       'tabs',
       'upload',
+      'script',
     ];
     const { loop, model } = loopFor(c.id, fn, flatsLayer(), 65_536, short);
     const end = await loop.run();
@@ -336,6 +346,7 @@ describe('the context set', () => {
       'scroll',
       'tabs',
       'upload',
+      'script',
     ];
     const { loop, scripted } = loopFor(c.id, fn, layer, 16_384, short);
     const end = await loop.run();

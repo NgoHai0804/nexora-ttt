@@ -26,6 +26,7 @@ Thư mục tài liệu này viết bằng **tiếng Việt**. Các trang gốc c
 - [Agent và bảng điều khiển bên cạnh](features/agent-and-side-panel.md)
 - [Nhà cung cấp model](features/model-providers.md)
 - [Chế độ quyền](features/permission-modes.md)
+- [Script trang cho agent](features/page-script.md)
 - [Phím tắt](features/shortcuts.md)
 - [Skill](features/skills.md)
 - [Tệp đính kèm và tải lên trang](features/attachments-and-uploads.md)

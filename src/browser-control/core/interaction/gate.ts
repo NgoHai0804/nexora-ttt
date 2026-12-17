@@ -2,10 +2,10 @@
 // submit, pay or delete waits for the user's approval in the side panel. Declining has no side effect. The protocol has
 // no call that relaxes it; only the host changes the session's policy.
 import { LayerError } from '../../protocol/errors';
-import type { SensitiveCategory, UserStepDetails } from '../../protocol/results';
+import type { ScriptWorld, SensitiveCategory, UserStepDetails } from '../../protocol/results';
 import type { FormFacts, ProbeState } from '../../probe';
 import type { ToolContext } from '../controller';
-import type { ConfirmAnswer, ConfirmRequest, FrameRecord } from '../ports';
+import type { ConfirmAnswer, ConfirmRequest, FrameRecord, UserPrompt } from '../ports';
 import { classify } from './classify';
 import type { Classification } from './classify';
 import { resolveRecord } from './resolve';
@@ -262,51 +262,12 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
     ctx.tab().secrets,
     MASK,
   );
-  const tab = ctx.tab();
-  const modal = { kind: 'confirmation' as const, detail: `${request.category}: ${request.action} ${request.target}` };
-  tab.pending.push(modal);
-  const controller = new AbortController();
-  const onAbort = () => controller.abort();
-  ctx.signal?.addEventListener('abort', onAbort);
-  // A session can wait without a clock (Infinity): the card waits until it is answered, the call is cancelled (Stop)
-  // or the tab closes.
-  const timeoutMs = session.config.confirmTimeoutMs;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  ctx.controller.audit({
-    at: new Date().toISOString(),
-    sessionId: session.id,
-    tool: '(confirmation)',
-    args: request,
-    ok: true,
-    tabId: request.tabId,
-    ms: 0,
-  });
-  const start = performance.now();
-  let answer: ConfirmAnswer | 'timeout' | 'cancelled';
-  try {
-    answer = await Promise.race([
-      prompt.confirm(request, controller.signal),
-      new Promise<'timeout'>(resolve => {
-        if (Number.isFinite(timeoutMs)) timer = setTimeout(() => resolve('timeout'), timeoutMs);
-      }),
-      new Promise<'cancelled'>(resolve => controller.signal.addEventListener('abort', () => resolve('cancelled'))),
-    ]);
-  } finally {
-    clearTimeout(timer);
-    // The prompt is withdrawn whatever ended the wait, so a late answer has no effect.
-    controller.abort();
-    ctx.signal?.removeEventListener('abort', onAbort);
-    tab.pending = tab.pending.filter(m => m !== modal);
-  }
-  ctx.controller.audit({
-    at: new Date().toISOString(),
-    sessionId: session.id,
-    tool: '(confirmation answer)',
-    args: { id: request.id, category: request.category, answer },
-    ok: answer === 'approve' || answer === 'approve-remember',
-    tabId: request.tabId,
-    ms: Math.round(performance.now() - start),
-  });
+  const { answer, timeoutMs } = await waitForConfirmation(
+    ctx,
+    prompt,
+    request,
+    `${request.category}: ${request.action} ${request.target}`,
+  );
   if (answer === 'timeout') {
     throw new LayerError(
       'CONFIRMATION_TIMEOUT',
@@ -334,6 +295,133 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
     session.rememberedSubmitOrigins.add(origin);
   }
   return { category, confirmedByUser: true, prompted: true, reason, basis, allowedBy: 'user' };
+}
+
+export interface ScriptGateInput {
+  /** For example 'the main frame', or 'the frame at «…»'. */
+  target: string;
+  /** The target frame's address, when it differs from the tab's site. */
+  frameHost?: string;
+  intent?: string;
+  code: string;
+  world: ScriptWorld;
+}
+
+/**
+ * The confirmation a page script always needs: every run, in every mode, whether the site is allowed or the session's
+ * policy is "never". It is a fixed rule, not the session's confirmation policy, and it never offers "always allow".
+ * Declining has no side effect; a change of site while the user decides is TARGET_CHANGED.
+ */
+export async function confirmScript(ctx: ToolContext, input: ScriptGateInput): Promise<void> {
+  const prompt = ctx.controller.host.prompt;
+  const tabUrl = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
+  const site = siteOf(tabUrl);
+  let origin = tabUrl;
+  try {
+    origin = new URL(tabUrl).origin;
+  } catch {
+    // keep the raw URL
+  }
+  if (!prompt) {
+    throw new LayerError(
+      'NEEDS_USER',
+      `Running a script on ${quote(input.target)} needs the user's approval, but no one can be asked here.`,
+    );
+  }
+  const request: ConfirmRequest = {
+    id: `c${nextPrompt++}`,
+    tabId: ctx.tab().tabId,
+    category: 'script',
+    action: 'run a script in',
+    target: `tab ${ctx.tab().tabId} · ${input.target}`,
+    origin,
+    site,
+    ...(input.frameHost && input.frameHost !== site ? { frameHost: input.frameHost } : {}),
+    intent: input.intent,
+    reason: "page script runs with this page's own access and can read and change everything on it",
+    // A script never offers "always allow"; the agent cannot make it one.
+    canRemember: false,
+    script: { code: input.code, world: input.world },
+  };
+  const { answer, timeoutMs } = await waitForConfirmation(ctx, prompt, request, `script: ${input.target}`);
+  if (answer === 'timeout') {
+    throw new LayerError(
+      'CONFIRMATION_TIMEOUT',
+      `The user did not answer within ${Math.round(timeoutMs / 1000)} s. No script was run.`,
+    );
+  }
+  if (answer === 'cancelled') throw new LayerError('CANCELLED', 'The call was cancelled while the user was asked.');
+  // Only an approval approves. "Approve-remember" is accepted but never remembered: the card offers no such choice.
+  if (answer !== 'approve' && answer !== 'approve-remember') {
+    throw new LayerError('USER_DECLINED', `The user declined: no script was run in ${input.target}.`);
+  }
+  const now = siteOf((await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '');
+  if (now !== site) {
+    throw new LayerError(
+      'TARGET_CHANGED',
+      `The tab left ${quote(site)} while the user decided (it is on ${quote(now)} now). No script was run.`,
+    );
+  }
+}
+
+interface ConfirmationWait {
+  answer: ConfirmAnswer | 'timeout' | 'cancelled';
+  timeoutMs: number;
+}
+
+/** The one wait both cards use: modal bookkeeping, Stop, the timeout race, and the two audit lines. */
+async function waitForConfirmation(
+  ctx: ToolContext,
+  prompt: UserPrompt,
+  request: ConfirmRequest,
+  detail: string,
+): Promise<ConfirmationWait> {
+  const tab = ctx.tab();
+  const modal = { kind: 'confirmation' as const, detail };
+  tab.pending.push(modal);
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  ctx.signal?.addEventListener('abort', onAbort);
+  // A session can wait without a clock (Infinity): the card waits until it is answered, the call is cancelled (Stop)
+  // or the tab closes.
+  const timeoutMs = ctx.session.config.confirmTimeoutMs;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  ctx.controller.audit({
+    at: new Date().toISOString(),
+    sessionId: ctx.session.id,
+    tool: '(confirmation)',
+    args: request,
+    ok: true,
+    tabId: request.tabId,
+    ms: 0,
+  });
+  const start = performance.now();
+  let answer: ConfirmAnswer | 'timeout' | 'cancelled';
+  try {
+    answer = await Promise.race([
+      prompt.confirm(request, controller.signal),
+      new Promise<'timeout'>(resolve => {
+        if (Number.isFinite(timeoutMs)) timer = setTimeout(() => resolve('timeout'), timeoutMs);
+      }),
+      new Promise<'cancelled'>(resolve => controller.signal.addEventListener('abort', () => resolve('cancelled'))),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    // The prompt is withdrawn whatever ended the wait, so a late answer has no effect.
+    controller.abort();
+    ctx.signal?.removeEventListener('abort', onAbort);
+    tab.pending = tab.pending.filter(m => m !== modal);
+  }
+  ctx.controller.audit({
+    at: new Date().toISOString(),
+    sessionId: ctx.session.id,
+    tool: '(confirmation answer)',
+    args: { id: request.id, category: request.category, answer },
+    ok: answer === 'approve' || answer === 'approve-remember',
+    tabId: request.tabId,
+    ms: Math.round(performance.now() - start),
+  });
+  return { answer, timeoutMs };
 }
 
 /**

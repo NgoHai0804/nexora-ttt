@@ -139,9 +139,11 @@ export interface ConfirmRequest {
   reason: string;
   /**
    * "Always allow on this site" may be offered: under a host write policy, for every write unless the site is set to
-   * Ask; otherwise for submit only.
+   * Ask; otherwise for submit only. A page script never offers it.
    */
   canRemember: boolean;
+  /** For category "script": the code and world the card shows, exactly as they will run. */
+  script?: { code: string; world: 'main' | 'isolated' };
 }
 
 /** A write the gate classified, put to the host's policy. */

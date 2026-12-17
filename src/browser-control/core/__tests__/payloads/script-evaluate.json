@@ -1,0 +1,87 @@
+{
+  "object": {
+    "result": {
+      "type": "object",
+      "subtype": "object",
+      "className": "Object",
+      "description": "Object",
+      "objectId": "{\"injectedScriptId\":1,\"id\":1}"
+    }
+  },
+  "serialized": {
+    "result": {
+      "type": "object",
+      "value": {
+        "json": "{\"greeting\":\"hello\",\"rows\":[1,2,3]}",
+        "omitted": [],
+        "truncated": false
+      }
+    }
+  },
+  "serializedTruncated": {
+    "result": {
+      "type": "object",
+      "value": {
+        "json": "{\"rows\":[1,2,3],\"note\":\"aaaaaaaaaaaaaaaaaaaa",
+        "omitted": ["function", "node"],
+        "truncated": true
+      }
+    }
+  },
+  "primitive": {
+    "result": {
+      "type": "string",
+      "value": "hello"
+    }
+  },
+  "undefinedValue": {
+    "result": {
+      "type": "undefined"
+    }
+  },
+  "unserializable": {
+    "result": {
+      "type": "number",
+      "unserializableValue": "NaN",
+      "description": "NaN"
+    }
+  },
+  "exception": {
+    "result": {
+      "type": "object",
+      "subtype": "error",
+      "className": "Error",
+      "description": "Error: boom",
+      "objectId": "{\"injectedScriptId\":1,\"id\":2}"
+    },
+    "exceptionDetails": {
+      "text": "Uncaught",
+      "lineNumber": 0,
+      "columnNumber": 6,
+      "exception": {
+        "type": "object",
+        "subtype": "error",
+        "className": "Error",
+        "description": "Error: boom\n    at <anonymous>:1:7",
+        "objectId": "{\"injectedScriptId\":1,\"id\":2}"
+      }
+    }
+  },
+  "terminated": {
+    "result": {
+      "type": "object",
+      "subtype": "error",
+      "className": "Error",
+      "description": "Error: Execution was terminated"
+    },
+    "exceptionDetails": {
+      "text": "Uncaught",
+      "exception": {
+        "type": "object",
+        "subtype": "error",
+        "className": "Error",
+        "description": "Error: Execution was terminated"
+      }
+    }
+  }
+}

@@ -242,6 +242,40 @@ export const ResourceArgsSchema = z.strictObject({
   maxChars: z.number().int().min(100).max(200_000).optional().describe('For action "content": the most characters'),
 });
 
+/**
+ * `script` (capability "eval"): page JavaScript the agent writes, run through CDP on the target frame's session. The
+ * user is asked on a card every time, in every mode, with no "always allow": the layer refuses to run it otherwise.
+ * `isolated` (default) cannot see the page's own variables; `main` can, and can change the page.
+ */
+export const ScriptArgsSchema = z.strictObject({
+  tabId: readCommon.tabId,
+  intent: readCommon.intent,
+  // The agent loop adds `observe` to every mutation; a strict schema must accept it even when this tool ignores it.
+  observe: ObserveSchema.optional(),
+  code: z.string().min(1).max(50_000).describe('JavaScript, evaluated as the console evaluates it'),
+  world: z
+    .enum(['isolated', 'main'])
+    .default('isolated')
+    .describe('"isolated" (default) cannot see the page\'s own variables; "main" runs as the page\'s own script'),
+  ref: ref
+    .optional()
+    .describe("Run in the frame of this ref from the latest observation; default: the tab's main frame"),
+  timeoutMs: z
+    .number()
+    .int()
+    .min(100)
+    .max(30_000)
+    .optional()
+    .describe('How long the script may run before it is stopped (default 5000)'),
+  maxChars: z
+    .number()
+    .int()
+    .min(100)
+    .max(200_000)
+    .optional()
+    .describe('The most characters of result to return (default 20000)'),
+});
+
 export type Target = z.infer<typeof TargetSchema>;
 export type RefTarget = z.infer<typeof RefTargetSchema>;
 export type SemanticTarget = z.infer<typeof SemanticTargetSchema>;
@@ -268,6 +302,7 @@ export type ConsoleLevel = z.infer<typeof ConsoleLevelSchema>;
 export type ConsoleArgs = z.infer<typeof ConsoleArgsSchema>;
 export type NetworkArgs = z.infer<typeof NetworkArgsSchema>;
 export type ResourceArgs = z.infer<typeof ResourceArgsSchema>;
+export type ScriptArgs = z.infer<typeof ScriptArgsSchema>;
 
 export function isRefTarget(target: Target): target is RefTarget {
   return 'ref' in target;

@@ -261,16 +261,16 @@ scenario(
 );
 
 scenario(
-  'G-6.3-no-page-script',
-  'A session with a hand-over policy has no eval or devtools',
-  'a product session gets no page script',
+  'G-6.3-page-script-in-handover',
+  'A session with a hand-over policy keeps eval but not devtools',
+  'a product session gets page script (it always asks) and no arbitrary CDP',
   async () => {
     const { controller } = await layer();
     const session = controller.createSession({ handover: true, capabilities: ['eval', 'devtools', 'human'] });
     session.setCapabilities(['eval', 'devtools', 'human', 'files']);
     const caps = [...session.capabilities].sort();
     await controller.closeSession(session);
-    return outcome('capabilities: files, human', caps.join(', '), caps.join(',') === 'files,human');
+    return outcome('capabilities: eval, files, human', caps.join(', '), caps.join(',') === 'eval,files,human');
   },
 );
 

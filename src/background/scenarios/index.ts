@@ -25,5 +25,6 @@ import './set-f';
 import './set-g-loop';
 import './set-i';
 import './set-u';
+import './set-v';
 import './set-s';
 import './set-t';

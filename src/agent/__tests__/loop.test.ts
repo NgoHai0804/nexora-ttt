@@ -57,6 +57,22 @@ const call = (name: string, input: unknown, id: string) => ({ name, input, id })
 const done = (id = 'd') => ({ toolCalls: [call('done', { outcome: 'success', summary: 'All done.' }, id)] });
 
 describe('the loop', () => {
+  it('sends observe to a page-script call, as it does to every mutation', async () => {
+    let sent: Record<string, unknown> | undefined;
+    const layer = new FakeLayer({
+      script: args => {
+        sent = args;
+        return ok('script · ok', {
+          page: { tabId: 1, rev: 4, url: 'https://example.test/', title: 'Example' } as never,
+        });
+      },
+    });
+    const { loop } = await setup([{ toolCalls: [call('script', { code: '1 + 1' }, 's')] }, done()], layer);
+    const end = await loop.run();
+    expect(end.status).toBe('done');
+    expect(sent?.observe).toBe('diff');
+  });
+
   it('runs a reply’s calls, gives every call a result, and ends with done and its summary', async () => {
     const { c, loop, layer } = await setup([
       { toolCalls: [call('snapshot', {}, 'a'), call('click', { target: { ref: 'a1' } }, 'b')] },

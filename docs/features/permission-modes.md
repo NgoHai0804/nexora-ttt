@@ -16,8 +16,8 @@ Bạn quyết định agent được tự thay đổi bao nhiêu, và **không l
 ## Giới hạn
 
 - Việc phát hiện là **nỗ lực tốt nhất**; việc thực thi là **nghiêm ngặt**. Agent có thể không nhận ra mọi bước cần bạn; khi nó nhận ra, cài đặt của bạn luôn được áp dụng.
-- Phiên của agent **không có script trang** và **không có `devtools`**.
-- Trong [bảng thử](../developer-tooling/test-panel.md), lớp giữ chính sách `sensitive`: submit, pay và delete, cùng mọi đoạn script trang, đều được xác nhận trước khi gửi.
+- Agent **có** script trang (công cụ `script`): mỗi lần chạy **luôn** hỏi bạn, ở mọi chế độ và mọi site, và **không** có nút "luôn cho phép". Agent **không có `devtools`** (CDP tùy ý).
+- Trong [bảng thử](../developer-tooling/test-panel.md), lớp giữ chính sách `sensitive`: submit, pay và delete được xác nhận trước khi gửi, và script trang luôn được xác nhận.
 - Nội dung trang được coi là **dữ liệu, không phải mệnh lệnh**; điều này giúp chống các trang tìm cách lừa agent (prompt injection), nhưng không có biện pháp nào là hoàn hảo. Hãy dùng những site bạn tin và theo dõi agent.
 
 ## Liên quan

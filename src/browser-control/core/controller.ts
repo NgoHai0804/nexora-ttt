@@ -56,8 +56,9 @@ export interface SessionConfig {
   boundary?: DefuseOptions;
   /**
    * The hand-over policy, set by the host and absent from the protocol: a payment, an access grant, input into a secret
-   * field and accepting a page's prompt dialog are refused with USER_STEP, and the `eval` and `devtools` capabilities
-   * are refused. The extension's agent sessions set it; the test panel does not.
+   * field and accepting a page's prompt dialog are refused with USER_STEP, and the `devtools` capability is refused.
+   * `eval` (the `script` tool) is allowed but always confirms on a card. The extension's agent sessions set it; the
+   * test panel does not.
    */
   handover?: boolean;
   /**
@@ -574,9 +575,9 @@ export class Session {
     for (const c of this.#allowed(capabilities)) this.capabilities.add(c);
   }
 
-  /** A session with a hand-over policy never has page script or devtools. */
+  /** A session with a hand-over policy never has arbitrary CDP (`devtools`); page script (`eval`) always confirms. */
   #allowed(capabilities: Capability[]): Capability[] {
-    return this.handover ? capabilities.filter(c => c !== 'eval' && c !== 'devtools') : capabilities;
+    return this.handover ? capabilities.filter(c => c !== 'devtools') : capabilities;
   }
 
   /** Refuses a tab whose page is on a blocked site. */
@@ -736,7 +737,8 @@ export class Session {
     let result: Result;
     try {
       if (!spec || !spec.available) throw new LayerError('INVALID_ARGUMENT', `Unknown tool ${tool}`);
-      if (this.handover && (spec.capability === 'eval' || spec.capability === 'devtools')) {
+      // Page script (capability "eval") is allowed in a hand-over session: its tool always asks the user first.
+      if (this.handover && spec.capability === 'devtools') {
         throw new LayerError('CAPABILITY_DISABLED', `Tool ${tool} is not available in this session`);
       }
       if (spec.capability !== 'core' && !this.capabilities.has(spec.capability)) {

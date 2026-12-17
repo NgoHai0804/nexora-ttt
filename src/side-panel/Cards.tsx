@@ -85,12 +85,14 @@ const WRITE_TITLES: Record<string, MessageKey> = {
   submit: 'card.write.title.submit',
   delete: 'card.write.title.delete',
   upload: 'card.write.title.upload',
+  script: 'card.write.title.script',
 };
 
 function WriteCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown) => void }) {
   const d = prompt.data;
   const site = plain(d.site);
   const canRemember = !!d.canRemember;
+  const script = d.script as { code?: unknown; world?: unknown } | undefined;
   return (
     <Frame
       title={t(WRITE_TITLES[String(d.category)] ?? 'card.write.title.other')}
@@ -111,8 +113,18 @@ function WriteCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
       {d.frameHost ? <Line muted>{t('card.frameHost', { host: plain(d.frameHost) })}</Line> : null}
       {d.destinationHost ? <Line muted>{t('card.destinationHost', { host: plain(d.destinationHost) })}</Line> : null}
       {d.intent ? <Line muted>{t('card.agentPurpose', { purpose: plain(d.intent) })}</Line> : null}
+      {script ? (
+        <pre
+          aria-label={t('card.script.code')}
+          className="max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[11px]">
+          {block(script.code)}
+        </pre>
+      ) : null}
+      {script ? (
+        <Line muted>{t(script.world === 'main' ? 'card.script.world.main' : 'card.script.world.isolated')}</Line>
+      ) : null}
       <Line muted>{t('card.reason', { reason: plain(d.reason) })}</Line>
-      {!canRemember && site ? <Line muted>{t('card.siteAsks')}</Line> : null}
+      {!canRemember && !script && site ? <Line muted>{t('card.siteAsks')}</Line> : null}
       <Buttons>
         <button type="button" className={primary} onClick={() => answer('approve')}>
           {t('card.allowOnce')}

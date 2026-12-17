@@ -1,5 +1,6 @@
 // The agent's tools: the layer's catalogue as it is, plus the agent's own. One list for every model; `screenshot` is
-// offered to vision models only, and page script, devtools and uploads from a path are not in the list at all.
+// offered to vision models only, and devtools and uploads from a path are not in the list at all. Page script is
+// offered, but its tool asks the user before every run.
 import { argsJsonSchema, isReadOnly, TOOL_SPECS } from '@src/browser-control';
 import type { ToolDefinition } from '@src/llm';
 import { READ_ATTACHMENT_TOOL } from './attachments';
@@ -18,8 +19,8 @@ export interface AgentTool extends ToolDefinition {
   required?: boolean;
 }
 
-/** Tools of the layer the agent never gets: page script, devtools, coordinates and selectors. */
-const NOT_OFFERED = new Set(['eval', 'devtools']);
+/** Tools of the layer the agent never gets: arbitrary CDP (`devtools`). */
+const NOT_OFFERED = new Set(['devtools']);
 
 const GROUPS: Record<string, AgentTool['group']> = {
   snapshot: 'reading',
@@ -35,6 +36,7 @@ const GROUPS: Record<string, AgentTool['group']> = {
   type: 'acting',
   press: 'acting',
   navigate: 'acting',
+  script: 'acting',
   handle_dialog: 'acting',
   fill_form: 'acting',
   hover: 'acting',
@@ -50,6 +52,8 @@ const HIDDEN: Record<string, string[]> = {
   ask_user: ['timeoutMs'],
   // The agent names attached files by id; the wrapper turns them into bytes.
   upload: ['paths', 'attachments'],
+  // Fixed by the layer's defaults (5 s, 20,000 characters); the tool description states them.
+  script: ['timeoutMs', 'maxChars'],
 };
 
 /** What the model gives `upload` in place of paths or bytes: the ids of files the user attached. */
@@ -160,4 +164,5 @@ export const PAGE_ACTIONS = new Set([
   'navigate',
   'handle_dialog',
   'upload',
+  'script',
 ]);

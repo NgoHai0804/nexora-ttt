@@ -20,7 +20,8 @@ export interface PageState {
   diff?: { since: number; ops: Array<number | { add: string } | { remove: string }> };
 }
 
-export type Mechanism = 'pointer' | 'keyboard' | 'insert-text' | 'set-value' | 'select-option' | 'file-input';
+export type Mechanism =
+  'pointer' | 'keyboard' | 'insert-text' | 'set-value' | 'select-option' | 'file-input' | 'script';
 export type SensitiveCategory = 'submit' | 'pay' | 'delete' | 'grant' | 'upload' | 'script';
 
 export interface ActionReceipt {
@@ -183,4 +184,26 @@ export interface ResourceContentData {
   mimeType: string;
   content: string;
   truncated: boolean;
+}
+
+export type ScriptWorld = 'main' | 'isolated';
+
+/** `data` of a script result: what the page's JavaScript returned, bounded and safe to show. */
+export interface ScriptData {
+  world: ScriptWorld;
+  /** The target frame's address, or '' for a frame with no address. */
+  frameUrl: string;
+  /** False when the script threw or was stopped at the time limit. */
+  completed: boolean;
+  /** The result parsed from JSON, when it could be parsed. */
+  value?: unknown;
+  /** The JSON text when it was cut, or could not be parsed. */
+  text?: string;
+  truncated?: boolean;
+  /** What the serializer left out: functions, DOM nodes, cycles, depth, unreadable values. */
+  omitted?: string[];
+  exception?: { text: string; stack?: string; line?: number; column?: number };
+  timedOut?: boolean;
+  /** How long the script ran. */
+  ms: number;
 }

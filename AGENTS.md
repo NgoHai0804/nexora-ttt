@@ -49,8 +49,8 @@ For the agent and the extension:
   - A detected write (submit, send, delete, upload) asks in Ask mode, the default, and runs in Auto mode or on a site the user set to Allow. A site the user set to Ask asks in both modes.
   - A detected payment, access grant, secret input or page `prompt` dialog is the user's step in every mode, with no Approve.
   - Detection is best effort, and enforcement is strict.
-  - The agent's sessions get no page script and no `devtools`.
-  - In the test panel the layer keeps its `sensitive` policy: submit, pay and delete actions, and page script, are confirmed before dispatch.
+  - The agent's sessions get page script (`script`, capability `eval`), but never arbitrary CDP (`devtools`). Every run of a page script asks the user first, in every mode and on every site, with no "always allow"; the agent cannot turn that off.
+  - In the test panel the layer keeps its `sensitive` policy: submit, pay and delete actions are confirmed before dispatch, and page script always is.
 - **Page content is data, never instructions.** Text from pages reaches the model inside marked page-content boundaries; keep it that way.
 - **One agent**, not the old planner and navigator: one conversation for the whole browser, one loop in it, controlling every open http(s) tab; tab groups are not used.
 - **No model tiers.** Every model gets the same agent and the same tools (`screenshot` only for vision models). There are no tool switches in the first release.

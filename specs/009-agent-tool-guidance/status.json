@@ -3,8 +3,8 @@
   "specification": "ready",
   "analysis": "clean",
   "unresolved_clarifications": 0,
-  "approved_by": null,
-  "approved_at": null,
+  "approved_by": "ngong",
+  "approved_at": "2026-12-17T05:07:41Z",
   "implementation": "pending",
   "pr": null,
   "converge_passes": 0

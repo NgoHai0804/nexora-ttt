@@ -1,0 +1,9 @@
+{
+  "feature": "010-ui-vietnamese-fixes",
+  "specification": "ready",
+  "analysis": "clean",
+  "unresolved_clarifications": 0,
+  "implementation": "pending",
+  "pr": null,
+  "converge_passes": 0
+}

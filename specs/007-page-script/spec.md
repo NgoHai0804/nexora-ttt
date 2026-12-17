@@ -10,6 +10,14 @@
 
 **Phụ thuộc**: nên làm sau `specs/004-console-network-resource`. Độc lập với 005/006.
 
+## Clarifications
+
+### Session 2026-12-16
+
+- Q: Agent được chạy script ở world nào? → A: Cả hai (`isolated` và `main`), agent tự chọn; `isolated` là mặc định an toàn.
+- Q: Script có được tự chạy khi site đặt Allow hoặc phiên ở Auto không? → A: Không. Mỗi lần chạy đều xác nhận, ở mọi chế độ; không có nút "luôn cho phép". Agent không tắt được.
+- Q: "Chạy console" nghĩa là gì? → A: Chạy JS như trong console (Runtime.evaluate) trên khung đích; không mở DevTools, không cấp CDP tùy ý.
+
 ## Bối cảnh
 
 Khung đã lường trước việc này: `SensitiveCategory` đã có `'script'`, `CAPABILITIES` đã có `'eval'`/`'devtools'`, và bất biến #11 đã nói "script trang do agent cấp không chạy cho tới khi người dùng chấp thuận". Hiện phiên agent bị **gỡ** `eval`/`devtools` (`src/browser-control/core/controller.ts:549,709-711`) và **không** có tool nào, nên agent không thể chạy JS. Spec này mở một tool `script` có kiểm soát chặt, để agent xử lý các trường hợp mà click/type/set không đủ (đọc biến JS, gọi API của app, xử lý canvas) — đặc biệt cho các app đặc thù như Google Sheets.

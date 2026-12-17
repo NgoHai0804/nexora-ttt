@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createStorage } from '../storage';
 import { mergeSettings, DEFAULT_SETTINGS } from '../settings';
+import type { UiLanguage } from '../settings';
 
 function fakeChromeStorage() {
   const data: Record<string, unknown> = {};
@@ -41,6 +42,21 @@ describe('createStorage', () => {
     expect(DEFAULT_SETTINGS.autoSwitch).toBe(true);
     expect(mergeSettings({ turnCap: 7 }).autoSwitch).toBe(true);
     expect(mergeSettings({ autoSwitch: false }).autoSwitch).toBe(false);
+  });
+
+  it('defaults the text size to 11 px and keeps any stored size in range', () => {
+    expect(DEFAULT_SETTINGS.fontSize).toBe(11);
+    expect(mergeSettings({ turnCap: 7 }).fontSize).toBe(11);
+    expect(mergeSettings({ fontSize: 14 }).fontSize).toBe(14);
+    // A value from before the setting (a ladder name) or out of range falls back into range.
+    expect(mergeSettings({ fontSize: 'xl' }).fontSize).toBe(11);
+    expect(mergeSettings({ fontSize: 99 }).fontSize).toBe(20);
+    expect(mergeSettings({ fontSize: 3 }).fontSize).toBe(8);
+  });
+
+  it('accepts Vietnamese as a UI language', () => {
+    const language: UiLanguage = 'vi';
+    expect(mergeSettings({ uiLanguage: language }).uiLanguage).toBe('vi');
   });
 });
 

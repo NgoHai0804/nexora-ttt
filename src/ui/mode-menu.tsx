@@ -1,8 +1,8 @@
-// The Ask/Auto mode menu, shared by the composer and Settings → General.
-import { useEffect, useRef, useState } from 'react';
+// The Ask/Auto mode menu, shared by the composer and Settings → General, built on the shared Dropdown.
 import type { PermissionMode } from '@src/store/types';
+import { Dropdown } from './kit';
 import { t } from './i18n';
-import { CheckIcon, ChevronIcon } from './icons';
+import { CheckIcon } from './icons';
 
 const MODES: Array<{
   mode: PermissionMode;
@@ -36,87 +36,40 @@ export function ModeMenu({
   'aria-describedby'?: string;
 }) {
   const large = size === 'large';
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   const current = MODES.find(m => m.mode === mode) ?? MODES[0];
   const shown = `${t(current.name)} (${t(current.description)})`;
-
-  useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')?.focus();
-    const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
-
   return (
-    <div ref={root} className="relative shrink-0">
-      <button
-        ref={button}
-        type="button"
-        aria-label={
-          // The visible name first, so a user who says "Auto" finds the button (WCAG 2.5.3), then what it means.
-          large ? `${label}: ${shown}` : t('composer.modeCurrent', { mode: shown })
-        }
+    <div className="shrink-0">
+      <Dropdown
+        label={label}
+        value={mode}
         aria-describedby={describedBy}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        data-label={label}
-        data-value={mode}
-        title={title}
-        className={`flex items-center gap-1 whitespace-nowrap rounded-full border font-medium ${large ? 'py-1.5 pl-3.5 pr-2.5 text-sm' : 'py-1 pl-2.5 pr-1.5 text-xs'} focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-accent/40 ${mode === 'auto' ? 'border-nb-auto/60 bg-nb-auto/10 text-nb-auto' : 'border-nb-border bg-nb-bg text-nb-fg'}`}
-        onClick={() => setOpen(o => !o)}>
-        {t(current.name)}
-        <ChevronIcon size={large ? 14 : 12} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} />
-      </button>
-      {open ? (
-        <div
-          role="menu"
-          aria-label={label}
-          tabIndex={-1}
-          onKeyDown={e => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              close();
-            } else if (e.key === 'Tab') {
-              setOpen(false);
-            } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault();
-              const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-              const at = items.indexOf(document.activeElement as HTMLElement);
-              items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-            }
-          }}
-          className={`absolute z-10 flex flex-col rounded-xl border border-nb-border bg-nb-bg p-1 shadow-pop ${large ? 'left-0 top-full mt-1 w-64 text-sm sm:left-auto sm:right-0' : 'bottom-9 left-0 w-56 text-xs'}`}>
-          {MODES.map(m => (
-            <button
-              key={m.mode}
-              type="button"
-              role="menuitemradio"
-              aria-checked={m.mode === mode}
-              data-value={m.mode}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
-              onClick={() => {
-                close();
-                if (m.mode !== mode) onMode(m.mode);
-              }}>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className={`font-medium ${m.mode === 'auto' ? 'text-nb-auto' : 'text-nb-fg'}`}>{t(m.name)}</span>
-                <span className="text-nb-muted">{t(m.description)}</span>
+        // The visible name first, so a user who says "Auto" finds the button (WCAG 2.5.3), then what it means.
+        ariaLabel={large ? `${label}: ${shown}` : t('composer.modeCurrent', { mode: shown })}
+        buttonTitle={title}
+        direction={large ? 'down' : 'up'}
+        align={large ? 'right' : 'left'}
+        buttonClassName={`flex items-center gap-1 whitespace-nowrap rounded-full border font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-accent/40 ${large ? 'py-1.5 pl-3.5 pr-2.5 text-sm' : 'py-1 pl-2.5 pr-1.5 text-xs'} ${mode === 'auto' ? 'border-nb-auto/60 bg-nb-auto/10 text-nb-auto' : 'border-nb-border bg-nb-bg text-nb-fg'}`}
+        menuClassName={large ? 'w-64 text-sm' : 'w-56 text-xs'}
+        options={MODES.map(m => ({
+          value: m.mode,
+          label: t(m.name),
+          description: t(m.description),
+        }))}
+        onSelect={next => onMode(next as PermissionMode)}
+        renderButton={() => <span className={current.mode === 'auto' ? 'text-nb-auto' : ''}>{t(current.name)}</span>}
+        renderItem={(option, checked) => (
+          <>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className={`font-medium ${option.value === 'auto' ? 'text-nb-auto' : 'text-nb-fg'}`}>
+                {option.label}
               </span>
-              <CheckIcon size={large ? 16 : 14} className={m.mode === mode ? 'text-nb-accent' : 'invisible'} />
-            </button>
-          ))}
-        </div>
-      ) : null}
+              <span className="text-nb-muted">{option.description}</span>
+            </span>
+            <CheckIcon size={large ? 16 : 14} className={checked ? 'text-nb-accent' : 'invisible'} />
+          </>
+        )}
+      />
     </div>
   );
 }

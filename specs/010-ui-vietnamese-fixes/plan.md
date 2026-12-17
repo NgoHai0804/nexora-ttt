@@ -37,11 +37,10 @@ Ràng buộc tự đặt sẽ giữ:
 
 ### B. Cỡ chữ (US1/FR-005..007)
 
-8. Thêm `Settings.fontSize: FontSize`, `FontSize = 'xs' | 's' | 'm' | 'l' | 'xl'`; `DEFAULT_SETTINGS.fontSize = 's'`.
-   - Bậc → cỡ gốc (percent của 16px hiện tại): `xs 87.5%` (14px), `s 93.75%` (15px), `m 100%` (16px, **cỡ hiện tại**), `l 106.25%` (17px), `xl 112.5%` (18px). Mặc định `s` = **nhỏ hơn hiện tại một bậc** (FR-006).
-9. Áp cỡ ở **gốc** (`document.documentElement.style.fontSize`), vì `text-sm`… của Tailwind là **rem** ⇒ mọi chỗ scale theo. Đổi vài cỡ px cố định sang rem để scale đồng nhất: `text-[15px]→text-[0.9375rem]`, `text-[24px]→text-[1.5rem]`, `text-[11px]→text-[0.6875rem]`.
-10. Tránh nháy khi tải: gương giá trị vào `localStorage` (khoá `nexora.font`) và đặt trong `public/theme-init.js` (đổi tên khái niệm: script khởi tạo theme + cỡ chữ), cùng cơ chế `applyTheme`. Hàm áp cỡ ở `ui/theme.ts` cạnh `applyTheme` (`applyFont`) + `watchSystemTheme` không đụng tới.
-11. Điều khiển ở `GeneralSection` (thẻ Appearance): một `SettingsRow` "Cỡ chữ" với nút `−` / nhãn bậc / nút `+`, kẹp trong `xs..xl`. Đổi giá trị ⇒ lưu `settingsStorage` + `applyFont` ngay (không tải lại).
+8. Thêm `Settings.fontSize: number` (px của cỡ gốc); `DEFAULT_SETTINGS.fontSize = 11` (qua `FONT_SIZE_DEFAULT`), kẹp trong `FONT_SIZE_MIN..FONT_SIZE_MAX` = 8..20 bằng `clampFontSize()` (giá trị cũ kiểu bậc hoặc ngoài khoảng ⇒ về mặc định).
+9. Áp cỡ ở **gốc** (`document.documentElement.style.fontSize = '<n>px'`), vì `text-sm`… của Tailwind là **rem** ⇒ mọi chỗ scale theo. Đổi vài cỡ px cố định sang rem để scale đồng nhất: `text-[15px]→text-[0.9375rem]`, `text-[24px]→text-[1.5rem]`, `text-[11px]→text-[0.6875rem]`.
+10. Tránh nháy khi tải: gương giá trị vào `localStorage` (khoá `nexora.font`) và đặt trong `public/theme-init.js` (script khởi tạo theme + cỡ chữ), cùng cơ chế `applyTheme`. Hàm áp cỡ ở `ui/theme.ts` cạnh `applyTheme` (`applyFont`) + `watchSystemTheme` không đụng tới.
+11. Điều khiển ở `GeneralSection` (thẻ Appearance): một `SettingsRow` "Cỡ chữ" với nút `−` / **số px** (mặc định 11) / nút `+`, kẹp trong 8..20. Đổi giá trị ⇒ lưu `settingsStorage` + `applyFont` ngay (không tải lại).
 
 ### C. Chụp màn hình (US2/FR-008..011)
 
@@ -78,7 +77,7 @@ Ràng buộc tự đặt sẽ giữ:
 ## 2. Thay đổi (theo tệp)
 
 - **Ngôn ngữ**: `src/ui/locales/vi.json` (mới); `src/store/settings.ts`; `src/ui/i18n.ts`; `src/ui/language.tsx`; `src/extension/analytics-payload.ts`; `src/ui/__tests__/catalogues.test.ts`; `src/extension/__tests__/analytics-payload.test.ts`; `src/side-panel/__tests__/message-time.test.ts`; `docs/features/interface-languages.md`; `AGENTS.md`/`docs` nơi nói "ba ngôn ngữ".
-- **Cỡ chữ**: `src/store/settings.ts` (`fontSize`); `src/ui/theme.ts` (`applyFont`, hằng map bậc); `public/theme-init.js`; `src/options/GeneralSection.tsx`; `src/side-panel/index.tsx` + `src/options/index.tsx` + `entrypoints/welcome`, `entrypoints/permission` (áp `applyFont` khi tải); `src/ui/index.css` (đổi vài px→rem); `src/ui/locales/*.json` (nhãn mới).
+- **Cỡ chữ**: `src/store/settings.ts` (`fontSize: number` + `FONT_SIZE_DEFAULT/MIN/MAX` + `clampFontSize`); `src/ui/theme.ts` (`applyFont`); `public/theme-init.js`; `src/options/GeneralSection.tsx`; `src/side-panel/index.tsx` + `src/options/index.tsx` + `entrypoints/welcome`, `entrypoints/permission` (áp `applyFont` khi tải); `src/ui/index.css` (đổi vài px→rem); `src/ui/locales/*.json` (nhãn mới).
 - **Chụp màn hình**: `src/side-panel/App.tsx` (`onScreenshot` lấy tab hiện tại; xoá lỗi cũ); `src/side-panel/Composer.tsx` (bỏ tự gửi); `src/side-panel/state.ts` (xoá `error` khi `attached`); `src/extension/run-manager.ts` (`#screenshotTab` báo lỗi tạm) — *chỉ khi cần*.
 - **Bật/tắt chưa chat**: `src/side-panel/App.tsx` (luôn truyền handler).
 - **Nhớ tab làm việc**: `src/extension/run-manager.ts` (`#lastFollow` + đọc/ghi `chrome.storage.session`); `src/side-panel/state.ts`/`App.tsx` (seed `actingTabId`).
@@ -93,7 +92,7 @@ Không đổi: `src/browser-control/**`, `src/agent/**`, `src/llm/**`, schema l�
 - `src/extension/__tests__/analytics-payload.test.ts`: `LANGUAGES` gồm `'vi'`.
 - `src/side-panel/__tests__/message-time.test.ts`: `messageTime(...,'vi')` khác rỗng/đúng dạng.
 - `src/ui/kit/__tests__/kit.test.tsx`: Dropdown (mở/đóng, `menuitemradio`, chọn phát `onChange`, Escape trả focus, bấm ngoài đóng); ComboBox (lọc khi gõ, chọn, giá trị tự do); cả hai render server không lỗi.
-- `src/store/__tests__/storage.test.ts`: `mergeSettings` giữ `fontSize` mặc định `'s'`; một profile cũ (không có `fontSize`) nhận `'s'`; `'vi'` là `UiLanguage` hợp lệ.
+- `src/store/__tests__/storage.test.ts`: `mergeSettings` giữ `fontSize` mặc định `11`; giá trị cũ kiểu bậc/ngoài khoảng về mặc định/kẹp; `'vi'` là `UiLanguage` hợp lệ.
 - `src/side-panel/__tests__/controlled-pages.test.tsx`: giữ các khẳng định hiện có; thêm: khi **không** có `actingTabId`, nút exclude hiện (tức `onExclude` được truyền luôn — test ở mức `App` nếu có, hoặc ở `ControlledPages` với handler).
 
 **Giữ test hiện có**: `kit.test.tsx`, `controlled-pages.test.tsx`, `effort-row.test.ts`, `pick-model.test.ts`, `catalogues.test.ts` không đổi kỳ vọng (trừ khi mở rộng).
@@ -109,9 +108,9 @@ Không đổi: `src/browser-control/**`, `src/agent/**`, `src/llm/**`, schema l�
 |---|---|
 | Số catalogue ngôn ngữ | 4 (`en`, `zh_CN`, `zh_TW`, `vi`) |
 | Khoá trong `vi.json` | đủ 535 như `en.json`, 0 thiếu / 0 thừa |
-| Bậc cỡ chữ | 5: `xs, s, m, l, xl` → 87.5%, 93.75%, 100%, 106.25%, 112.5% |
-| Cỡ chữ mặc định | `s` (93.75% ≈ 15px) = nhỏ hơn cỡ hiện tại (`m` = 16px) **một bậc** |
-| Cỡ chữ nhỏ nhất / lớn nhất | 14px / 18px |
+| Cỡ chữ | số nguyên px cho cỡ gốc, tăng/giảm từng 1 |
+| Cỡ chữ mặc định | **11** px |
+| Cỡ chữ nhỏ nhất / lớn nhất | 8 px / 20 px |
 | Lần switch khi agent ở cùng một tab | đúng **1** lần |
 | Khoá lưu tab làm việc | `nexora.workingTab` trong `chrome.storage.session` |
 | Component mới | 2 (`Dropdown`, `ComboBox`) |

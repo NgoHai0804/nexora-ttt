@@ -4,13 +4,14 @@ import { useSyncExternalStore } from 'react';
 import en from './locales/en.json';
 
 export type MessageKey = keyof typeof en;
-export type Language = 'en' | 'zh_CN' | 'zh_TW';
+export type Language = 'en' | 'zh_CN' | 'zh_TW' | 'vi';
 type Catalogue = Partial<Record<MessageKey, string>>;
 
 /** Catalogues other than English, loaded when chosen. Adding a language is a JSON file and a line here. */
 export const LOADERS: Partial<Record<Language, () => Promise<{ default: Catalogue }>>> = {
   zh_CN: () => import('./locales/zh_CN.json'),
   zh_TW: () => import('./locales/zh_TW.json'),
+  vi: () => import('./locales/vi.json'),
 };
 
 let language: Language = 'en';
@@ -21,11 +22,14 @@ const listeners = new Set<() => void>();
 export function browserLanguage(tag: string = globalThis.navigator?.language ?? 'en'): Language {
   const lower = tag.toLowerCase();
   if (lower.startsWith('zh')) return /tw|hk|mo|hant/.test(lower) ? 'zh_TW' : 'zh_CN';
+  if (lower.startsWith('vi')) return 'vi';
   return 'en';
 }
 
 export function resolveLanguage(setting: string): Language {
-  return setting === 'en' || setting === 'zh_CN' || setting === 'zh_TW' ? setting : browserLanguage();
+  return setting === 'en' || setting === 'zh_CN' || setting === 'zh_TW' || setting === 'vi'
+    ? setting
+    : browserLanguage();
 }
 
 export async function setLanguage(setting: string): Promise<void> {

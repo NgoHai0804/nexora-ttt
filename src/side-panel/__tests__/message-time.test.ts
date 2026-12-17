@@ -22,6 +22,13 @@ describe('the time under a message', () => {
     expect(messageTime(minutes(5), now, 'zh_TW')).toBe('5 分鐘前');
   });
 
+  it('follows Vietnamese too', () => {
+    const fiveMinutes = messageTime(minutes(5), now, 'vi');
+    expect(fiveMinutes.length).toBeGreaterThan(0);
+    expect(fiveMinutes).toMatch(/phút/);
+    expect(messageTime(now - 20_000, now, 'vi')).toMatch(/\S/);
+  });
+
   it('never says a message is from the future', () => {
     expect(messageTime(now + 5_000, now, 'en')).toBe('now');
   });

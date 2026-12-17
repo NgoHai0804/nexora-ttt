@@ -116,7 +116,7 @@ function WriteCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
       {script ? (
         <pre
           aria-label={t('card.script.code')}
-          className="max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[11px]">
+          className="max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[0.6875rem]">
           {block(script.code)}
         </pre>
       ) : null}
@@ -289,7 +289,7 @@ function SaveFileCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unkn
       <Line>
         {plain(d.filename)} · {plain(d.mimeType)} · {Number(d.bytes).toLocaleString()} B
       </Line>
-      <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[11px]">
+      <pre className="max-h-32 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[0.6875rem]">
         {String(d.preview ?? '')}
       </pre>
       <Line muted>{t('card.save.where')}</Line>
@@ -358,13 +358,13 @@ function SkillSaveCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unk
         </Line>
       ))}
       {isNew ? (
-        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[11px]">
+        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[0.6875rem]">
           {block(d.body)}
         </pre>
       ) : d.diff ? (
         <pre
           aria-label={t('card.skill.changes')}
-          className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[11px]">
+          className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[0.6875rem]">
           {block(d.diff)
             .split('\n')
             .map((line, i) => (

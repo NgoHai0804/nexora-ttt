@@ -20,7 +20,7 @@ export function SettingsCard({
       {title ? (
         <div className={`flex flex-col gap-1.5 ${children ? 'mb-6' : ''}`}>
           <h3 className="text-xl font-semibold">{title}</h3>
-          {description ? <p className="text-[15px] leading-relaxed text-nb-muted">{description}</p> : null}
+          {description ? <p className="text-[0.9375rem] leading-relaxed text-nb-muted">{description}</p> : null}
         </div>
       ) : null}
       {children ? <div className={className}>{children}</div> : null}

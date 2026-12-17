@@ -112,8 +112,8 @@ defineCheck({
       await pick('medium');
       await sleep(400);
       const scope = (await chrome.storage.session.get('nexora.scope'))['nexora.scope'] as
-        { tabs: Record<string, { conversationId: string }> } | undefined;
-      const key = `nexora.live.${scope?.tabs[id]?.conversationId}`;
+        { live: string | null } | undefined;
+      const key = `nexora.live.${scope?.live}`;
       const live = (await chrome.storage.session.get(key))[key] as { reasoning: string } | undefined;
       report.pillWritesPair = live?.reasoning === 'medium' && (await settings()).reasoning === 'medium';
       // Escape stops a run when the focus is outside a menu, even with the + menu left open.
@@ -156,7 +156,7 @@ defineCheck({
       await waitForLoad(providersTab.id!);
       await sleep(600);
       const defaultModel = (model: string) =>
-        options('select', { label: 'Default model', value: `${FIXTURE_PROVIDER.id}\u0000${model}` });
+        options('select', { label: 'Default model', value: `${FIXTURE_PROVIDER.id}:${model}` });
       await defaultModel('fixture-model');
       await sleep(300);
       const set = await options('select', { label: 'Reasoning effort', value: 'medium' });

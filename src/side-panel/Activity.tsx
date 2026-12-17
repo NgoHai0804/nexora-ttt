@@ -131,7 +131,7 @@ function Row({ row }: { row: ToolRow }) {
         <span className="min-w-0 flex-1 break-words">
           {line.label}
           {[...(status ? [t(status)] : []), ...line.tags].map(tag => (
-            <span key={tag} className="ml-1 rounded-full bg-nb-surface px-1.5 text-[10px] text-nb-muted">
+            <span key={tag} className="ml-1 rounded-full bg-nb-surface px-1.5 text-[0.625rem] text-nb-muted">
               {tag}
             </span>
           ))}
@@ -145,7 +145,7 @@ function Row({ row }: { row: ToolRow }) {
         />
       ) : null}
       {line.details.map(d => (
-        <span key={d} className="ml-5 text-[11px] text-nb-muted">
+        <span key={d} className="ml-5 text-[0.6875rem] text-nb-muted">
           {d}
         </span>
       ))}
@@ -164,7 +164,7 @@ function Detail({ title, value }: { title: string; value: unknown }) {
   return (
     <div>
       <span className="text-nb-muted">{title}</span>
-      <pre className="whitespace-pre-wrap break-words rounded-md bg-nb-surface p-1.5 font-mono text-[11px]">
+      <pre className="whitespace-pre-wrap break-words rounded-md bg-nb-surface p-1.5 font-mono text-[0.6875rem]">
         {typeof value === 'string' ? value : JSON.stringify(value, null, 1)}
       </pre>
     </div>

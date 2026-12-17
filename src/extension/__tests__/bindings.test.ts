@@ -135,6 +135,17 @@ describe('ControlScope', () => {
     expect(changes).toContainEqual([null, [2], []]);
   });
 
+  it('removes and includes a page with an empty conversation id, before any conversation exists', async () => {
+    const { scope } = await make([
+      { id: 1, url: 'https://a.example/x' },
+      { id: 2, url: 'https://b.example/y' },
+    ]);
+    await scope.remove('', 2);
+    expect(await scope.scopeIds()).toEqual([1]);
+    await scope.include(2);
+    expect(await scope.scopeIds()).toEqual([1, 2]);
+  });
+
   it('marks a blocked page and never lets it in', async () => {
     const { scope } = await make([{ id: 1, url: BLOCKED_URL }], [blockedSite]);
     const result = await scope.add('c1', 1, 'start');

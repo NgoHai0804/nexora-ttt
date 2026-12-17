@@ -266,9 +266,6 @@ export function Composer({
   };
   const recorder = useRef<Recorder | null>(null);
   const alive = useRef(true);
-  /** The last screenshot the panel captured (its `shot` count), and the latest send, so the screenshot goes at once. */
-  const sentShot = useRef(shot ?? 0);
-  const sendRef = useRef<() => void>(() => {});
   /** The microphone page while it is open, with what to do when it closes. */
   const permissionPage = useRef<{ onClosed?: (tabId: number) => void } | null>(null);
   const needsModel = () =>
@@ -417,14 +414,6 @@ export function Composer({
     setSkill(null);
     setRecall(null);
   };
-  sendRef.current = send;
-
-  // A screenshot is sent as soon as the panel captures it, with whatever is typed, so no Enter is needed.
-  useEffect(() => {
-    if (shot === undefined || shot === sentShot.current) return;
-    sentShot.current = shot;
-    sendRef.current();
-  }, [shot]);
 
   const slash = onLaunch && !launcherClosed ? /^\/([a-z0-9-]*)$/i.exec(text) : null;
   const items = slash ? launcherItems(slash[1], shortcuts) : [];
@@ -529,7 +518,7 @@ export function Composer({
           aria-label={t('composer.placeholder')}
           placeholder={t('composer.placeholder')}
           disabled={noModel}
-          className="max-h-[min(50vh,400px)] min-h-24 w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-[15px] placeholder:text-nb-muted focus:outline-none disabled:cursor-not-allowed"
+          className="max-h-[min(50vh,400px)] min-h-24 w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-[0.9375rem] placeholder:text-nb-muted focus:outline-none disabled:cursor-not-allowed"
           onChange={e => {
             setText(e.target.value);
             setRecall(null);

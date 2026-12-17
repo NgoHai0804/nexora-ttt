@@ -31,10 +31,10 @@
 
 ## Sign-off (human)
 
-- [ ] Reviewer has read spec.md, plan.md and tasks.md
-- [ ] Reviewer approves the spec for implementation
+- [x] Reviewer has read spec.md, plan.md and tasks.md
+- [x] Reviewer approves the spec for implementation
 
-**Signed by**: _(pending — a person fills this in)_ · **Date**: _(pending)_
+**Signed by**: ngong · **Date**: 2026-12-17
 
 ## Notes
 

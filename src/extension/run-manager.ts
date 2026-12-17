@@ -69,6 +69,7 @@ import type { DebtEntry } from '@src/agent/completion';
 import { Journal } from './journal';
 import type { Sink } from './journal';
 import { livePair, ModelUnavailable, resolveModel } from './models';
+import { loadWorkingTab, saveWorkingTab } from './working-tab';
 import { count, deleteKeepingChoices, noteActivity, observe, runEnded, runModel, runStarted } from './analytics';
 
 export interface PanelConnection {
@@ -162,6 +163,13 @@ export class RunManager {
         void session.setUrlPolicy({ allow: [], deny: [], blocked: this.permissions.blockedSites() });
       }
     });
+    // The tab the agent last worked in is remembered across a restart: it seeds `#lastFollow`, so the browser does not
+    // switch back to it. A tab that has since closed is forgotten, without an error.
+    void loadWorkingTab(chrome.storage.session, tabId => chrome.tabs.get(tabId))
+      .then(tabId => {
+        if (tabId !== null) this.#lastFollow = tabId;
+      })
+      .catch(() => undefined);
   }
 
   /** The scope changed: every open panel gets the new list, and a session in a run gains or loses the tab. */
@@ -216,6 +224,8 @@ export class RunManager {
   async #follow(tabId: number): Promise<void> {
     if (tabId === this.#lastFollow) return;
     this.#lastFollow = tabId;
+    // Remembered even when auto-switch is off, so a later run knows where the agent was.
+    void saveWorkingTab(chrome.storage.session, tabId).catch(() => undefined);
     const conversationId = await this.scope.liveId();
     if (conversationId) this.emit(conversationId, { type: 'acting', tabId });
     if (!(await this.#autoSwitch())) return;
@@ -702,6 +712,9 @@ export class RunManager {
       });
       // The pages frame shows as soon as the panel opens, before any conversation exists.
       this.journal.direct(null, connection.sink, { type: 'tabs', tabs: await this.scope.scopeTabs() });
+      // The tab the agent last worked in, remembered across a restart, marks the frame from the start.
+      if (this.#lastFollow !== null)
+        this.journal.direct(null, connection.sink, { type: 'acting', tabId: this.#lastFollow });
       this.#deliverSelections(connection, tabId);
       return;
     }
@@ -726,6 +739,8 @@ export class RunManager {
       type: 'tabs',
       tabs: await this.scope.scopeTabs(conversationId),
     });
+    if (this.#lastFollow !== null)
+      this.journal.direct(conversationId, connection.sink, { type: 'acting', tabId: this.#lastFollow });
     this.#deliverSelections(connection, tabId);
     this.#handBack(conversationId, connection);
   }

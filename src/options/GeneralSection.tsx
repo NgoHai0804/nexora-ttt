@@ -1,7 +1,7 @@
 // Settings → General: the default mode and the turn cap, the interface and answer languages, the theme and the page
 // border, and the keyboard shortcut that opens the panel.
 import { useEffect, useState } from 'react';
-import { DEFAULT_SETTINGS, settingsStorage } from '@src/store/settings';
+import { clampFontSize, DEFAULT_SETTINGS, FONT_SIZE_MAX, FONT_SIZE_MIN, settingsStorage } from '@src/store/settings';
 import type { Theme, UiLanguage } from '@src/store/settings';
 import { AutoNotice } from '@src/ui/auto-notice';
 import { Button, Input, Select, Switch } from '@src/ui/components';
@@ -10,6 +10,7 @@ import { t } from '@src/ui/i18n';
 import { KeyboardIcon } from '@src/ui/icons';
 import { LANGUAGE_NAMES, RESPONSE_LANGUAGES } from '@src/ui/language';
 import { ModeMenu } from '@src/ui/mode-menu';
+import { applyFont } from '@src/ui/theme';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 
 /**
@@ -93,6 +94,38 @@ export function UiLanguageRow() {
   );
 }
 
+/** The text size: the root font size in px, one up or down at a time, applied at once and stored; the ends are disabled. */
+function FontSizeRow() {
+  const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
+  const set = (next: number) => {
+    const size = clampFontSize(next);
+    if (size === settings.fontSize) return;
+    applyFont(size);
+    void settingsStorage.set(s => ({ ...s, fontSize: size }));
+  };
+  return (
+    <SettingsRow label={t('general.fontSize')} description={t('general.fontSizeHint')}>
+      <div className="flex items-center gap-2">
+        <Button
+          aria-label={t('general.fontSmaller')}
+          disabled={settings.fontSize <= FONT_SIZE_MIN}
+          onClick={() => set(settings.fontSize - 1)}>
+          −
+        </Button>
+        <span aria-live="polite" className="min-w-16 text-center tabular-nums text-nb-fg">
+          {settings.fontSize}px
+        </span>
+        <Button
+          aria-label={t('general.fontLarger')}
+          disabled={settings.fontSize >= FONT_SIZE_MAX}
+          onClick={() => set(settings.fontSize + 1)}>
+          +
+        </Button>
+      </div>
+    </SettingsRow>
+  );
+}
+
 export function GeneralSection() {
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
   return (
@@ -142,6 +175,7 @@ export function GeneralSection() {
             <option value="dark">{t('theme.dark')}</option>
           </Select>
         </SettingsRow>
+        <FontSizeRow />
         <SettingsRow label={t('general.pageBorder')} description={t('general.pageBorderHint')}>
           <Switch
             aria-label={t('general.pageBorder')}

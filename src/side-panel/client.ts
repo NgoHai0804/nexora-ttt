@@ -79,3 +79,17 @@ export async function panelTabId(): Promise<number> {
   if (tab?.id === undefined) throw new Error('The panel has no tab');
   return tab.id;
 }
+
+/**
+ * The tab the user is on now: the active tab of the panel's window, resolved when a command is sent rather than when the
+ * panel loaded, so a screenshot after switching tabs aims at the tab the user is looking at. An unattended build runs
+ * the panel as a tab of its own, so it takes the tab named in the address, as `panelTabId` does.
+ */
+export async function currentTabId(fallback: number): Promise<number> {
+  if (import.meta.env.WXT_AUTORUN_URL) {
+    const named = /[#&]tab=(\d+)/.exec(location.hash)?.[1];
+    if (named) return Number(named);
+  }
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab?.id ?? fallback;
+}

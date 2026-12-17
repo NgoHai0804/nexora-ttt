@@ -5,9 +5,17 @@ import { describe, expect, it } from 'vitest';
 import en from '../locales/en.json';
 import zhCN from '../locales/zh_CN.json';
 import zhTW from '../locales/zh_TW.json';
+import vi from '../locales/vi.json';
 
-const SAME_IN_EVERY_LANGUAGE = new Set(['act.other', 'models.fix.ollama.linux']);
-const catalogues: Record<string, Record<string, string>> = { zh_CN: zhCN, zh_TW: zhTW };
+const SAME_IN_EVERY_LANGUAGE = new Set([
+  'act.other',
+  'models.fix.ollama.linux',
+  'general.agent',
+  'skill.modelBadge',
+  'skill.sourceAgent',
+  'shortcut.text',
+]);
+const catalogues: Record<string, Record<string, string>> = { zh_CN: zhCN, zh_TW: zhTW, vi };
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
 /** What a translator needs to know about a catalogue. */
@@ -48,12 +56,16 @@ describe('the runtime', () => {
     expect(t('models.listed', { count: 3 })).toBe('已列出 3 個模型');
     await setLanguage('zh_CN');
     expect(t('panel.newChat')).toBe('新对话');
+    await setLanguage('vi');
+    expect(t('panel.newChat')).toBe('Trò chuyện mới');
+    expect(t('models.listed', { count: 3 })).toBe('Đã liệt kê 3 model');
     await setLanguage('en');
     expect(t('panel.newChat')).toBe('New chat');
-    expect([browserLanguage('zh-HK'), browserLanguage('zh-Hans-CN'), browserLanguage('fr-FR')]).toEqual([
-      'zh_TW',
-      'zh_CN',
-      'en',
-    ]);
+    expect([
+      browserLanguage('zh-HK'),
+      browserLanguage('zh-Hans-CN'),
+      browserLanguage('fr-FR'),
+      browserLanguage('vi-VN'),
+    ]).toEqual(['zh_TW', 'zh_CN', 'en', 'vi']);
   });
 });

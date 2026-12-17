@@ -167,7 +167,7 @@ export function Transcript({
 }
 
 const action =
-  'rounded-md px-1.5 py-0.5 text-[11px] text-nb-muted transition-colors hover:bg-nb-surface hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent';
+  'rounded-md px-1.5 py-0.5 text-[0.6875rem] text-nb-muted transition-colors hover:bg-nb-surface hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent';
 const iconAction =
   'flex size-6 items-center justify-center rounded-md text-nb-muted transition-colors hover:bg-nb-surface hover:text-nb-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent';
 
@@ -346,7 +346,7 @@ function UserMessage({
           value={value}
           onChange={e => setValue(e.target.value)}
           rows={3}
-          className="rounded-2xl border border-nb-border bg-nb-bg px-3.5 py-2 text-[15px] focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
+          className="rounded-2xl border border-nb-border bg-nb-bg px-3.5 py-2 text-[0.9375rem] focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
         />
         <div className="flex justify-end gap-1">
           <button type="button" className={action} onClick={() => setEditing(false)}>
@@ -362,7 +362,7 @@ function UserMessage({
   return (
     <div className="group relative ml-8 flex flex-col items-end">
       <div
-        className="flex max-w-full flex-col gap-1 whitespace-pre-wrap break-words rounded-2xl bg-nb-surface px-3.5 py-2 text-[15px] leading-normal"
+        className="flex max-w-full flex-col gap-1 whitespace-pre-wrap break-words rounded-2xl bg-nb-surface px-3.5 py-2 text-[0.9375rem] leading-normal"
         data-role="user">
         {(quotes ?? []).map((q, i) => (
           <blockquote key={i} className="border-l-2 border-nb-sky pl-2 text-xs">

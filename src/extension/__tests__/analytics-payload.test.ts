@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   COUNT_KEYS,
+  LANGUAGES,
   browserOf,
   dayOf,
   destinationOf,
@@ -66,6 +67,12 @@ describe('ping flags', () => {
     const now = at('2026-10-13T09:00:00Z');
     const p = pingProperties({ installWeek: '2026-W42', newInstall: true, ranTaskOn: '2026-10-13' }, now, env, true);
     expect(p).toMatchObject({ install_week: '2026-W42', new_install: true, ran_task: true });
+  });
+});
+
+describe('languages', () => {
+  it('counts Vietnamese with the other interface languages', () => {
+    expect(LANGUAGES).toContain('vi');
   });
 });
 

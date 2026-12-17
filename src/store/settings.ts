@@ -8,8 +8,19 @@ import type { ReasoningEffort, ReasoningSupport } from '../llm/catalogue';
 import { createStorage } from './storage';
 import type { LivePair, ModelRef, PermissionMode } from './types';
 
-export type UiLanguage = 'auto' | 'en' | 'zh_CN' | 'zh_TW';
+export type UiLanguage = 'auto' | 'en' | 'zh_CN' | 'zh_TW' | 'vi';
 export type Theme = 'system' | 'light' | 'dark';
+/** The interface size is the root font size in px, which every rem-sized style follows. */
+export const FONT_SIZE_DEFAULT = 11;
+export const FONT_SIZE_MIN = 8;
+export const FONT_SIZE_MAX = 20;
+
+/** A whole px value within the range; anything else falls back to the default, so an old value never breaks the UI. */
+export function clampFontSize(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return FONT_SIZE_DEFAULT;
+  return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(n)));
+}
 
 export interface Settings {
   defaultMode: PermissionMode;
@@ -20,6 +31,8 @@ export interface Settings {
   /** Custom instructions; at most CUSTOM_INSTRUCTIONS_MAX characters reach the prompt. */
   customInstructions: string;
   theme: Theme;
+  /** The root font size in px; the whole interface scales with it. */
+  fontSize: number;
   uiLanguage: UiLanguage;
   /** 'auto': answer in the language of the user's message. */
   responseLanguage: string;
@@ -49,6 +62,7 @@ export const DEFAULT_SETTINGS: Settings = {
   turnCap: 100,
   customInstructions: '',
   theme: 'system',
+  fontSize: FONT_SIZE_DEFAULT,
   uiLanguage: 'auto',
   responseLanguage: 'auto',
   voiceModel: null,
@@ -64,7 +78,11 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** Stored settings over the defaults, so a field added later has its default. */
 export function mergeSettings(stored: unknown): Settings {
-  return { ...DEFAULT_SETTINGS, ...(stored && typeof stored === 'object' ? (stored as Partial<Settings>) : {}) };
+  const merged = {
+    ...DEFAULT_SETTINGS,
+    ...(stored && typeof stored === 'object' ? (stored as Partial<Settings>) : {}),
+  };
+  return { ...merged, fontSize: clampFontSize(merged.fontSize) };
 }
 
 export const settingsStorage = createStorage<Settings>('nexora.settings', DEFAULT_SETTINGS, {

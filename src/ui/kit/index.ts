@@ -8,3 +8,6 @@ export type { NoticeTone } from './Notice';
 export { Switch } from './Switch';
 export { Chip } from './Chip';
 export { EmptyState } from './EmptyState';
+export { Dropdown } from './Dropdown';
+export type { DropdownOption } from './Dropdown';
+export { ComboBox } from './ComboBox';

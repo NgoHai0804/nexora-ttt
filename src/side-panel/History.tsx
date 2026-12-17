@@ -174,8 +174,8 @@ function HistoryRow({
         title={new Date(item.updatedAt).toLocaleString()}
         aria-current={current || undefined}
         onClick={onOpen}>
-        <span className="w-full truncate text-[15px] text-nb-fg">{item.title || t('history.untitled')}</span>
-        <span className="text-[13px] text-nb-muted">
+        <span className="w-full truncate text-[0.9375rem] text-nb-fg">{item.title || t('history.untitled')}</span>
+        <span className="text-[0.8125rem] text-nb-muted">
           {day(item.updatedAt)}
           {status ? <span className={statusClass(item.status)}> · {status}</span> : null}
         </span>

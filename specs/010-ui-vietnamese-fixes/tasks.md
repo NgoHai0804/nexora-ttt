@@ -8,32 +8,32 @@
 ## Phase 1: Setup
 
 - [ ] T001 [US1] Tạo `src/ui/locales/vi.json` **đủ 535 khoá** như `src/ui/locales/en.json`, giữ đúng placeholder `{...}`; các chuỗi giống hệt tiếng Anh để nguyên.
-- [ ] T002 [P] [US1] Trong `src/store/settings.ts`, thêm `'vi'` vào `UiLanguage`; thêm `fontSize: FontSize` (`FontSize = 'xs'|'s'|'m'|'l'|'xl'`) và `DEFAULT_SETTINGS.fontSize = 's'`. Cập nhật doc-comment.
+- [ ] T002 [P] [US1] Trong `src/store/settings.ts`, thêm `'vi'` vào `UiLanguage`; thêm `fontSize: number` (px cỡ gốc), `FONT_SIZE_DEFAULT = 11`/`MIN`/`MAX` (8..20), `clampFontSize()`, `DEFAULT_SETTINGS.fontSize = 11`. Cập nhật doc-comment.
 - [ ] T003 [P] [US6] Tạo `src/ui/kit/Dropdown.tsx` theo plan §1.F.22 (nút + `role="menu"`/`menuitemradio`, ↑/↓/Home/End, Escape trả focus, Tab rời, đóng khi bấm ngoài, mở lên khi thiếu chỗ, `renderItem`, `footer`).
 - [ ] T004 [P] [US6] Tạo `src/ui/kit/ComboBox.tsx` theo plan §1.F.23 (input `role="combobox"` + `role="listbox"`/`option`, lọc khi gõ, cho giá trị tự do, phát `onChange`).
 
 ## Phase 2: Foundational
 
 - [ ] T005 [US6] Xuất `Dropdown`/`ComboBox` ở `src/ui/kit/index.ts` và `src/ui/components.tsx`.
-- [ ] T006 [US1] Trong `src/ui/theme.ts`, thêm map bậc cỡ chữ và `applyFont(size)` (đặt `document.documentElement.style.fontSize`); gương vào `localStorage` khoá `nexora.font`. Thêm phần đọc/áp cỡ vào `public/theme-init.js` cạnh theme.
+- [ ] T006 [US1] Trong `src/ui/theme.ts`, thêm `applyFont(px)` (đặt `document.documentElement.style.fontSize = '<n>px'`, kẹp qua `clampFontSize`); gương vào `localStorage` khoá `nexora.font`. Thêm phần đọc/áp số px vào `public/theme-init.js` cạnh theme.
   **Phụ thuộc**: T002.
 
 ## Phase 3: US1 — Tiếng Việt và cỡ chữ (Priority: P1) 🎯 MVP
 
-**Goal**: chọn Tiếng Việt dùng ngay; có điều khiển cỡ chữ, mặc định nhỏ hơn hiện tại một bậc.
+**Goal**: chọn Tiếng Việt dùng ngay; có điều khiển cỡ chữ (số px, mặc định 11).
 **Independent Test**: `catalogues.test.ts` đạt với `vi`; đổi ngôn ngữ đổi tức thì; đổi cỡ chữ đổi tức thì và giữ sau khi mở lại.
 
 - [ ] T007 [US1] Trong `src/ui/i18n.ts`: thêm `'vi'` vào `Language`; `LOADERS.vi`; `browserLanguage` trả `'vi'` khi tag bắt đầu `vi`; `resolveLanguage` nhận `'vi'`.
 - [ ] T008 [US1] Trong `src/ui/language.tsx`: thêm `vi: 'Tiếng Việt'` vào `LANGUAGE_NAMES`; thêm `{ value: 'Vietnamese', name: 'Tiếng Việt' }` vào `RESPONSE_LANGUAGES`.
 - [ ] T009 [P] [US1] Trong `src/extension/analytics-payload.ts`, thêm `'vi'` vào `LANGUAGES`.
-- [ ] T010 [US1] Trong `src/options/GeneralSection.tsx`, thêm `SettingsRow` "Cỡ chữ" ở thẻ Appearance: nút `−` / nhãn bậc / nút `+`, kẹp `xs..xl`; đổi ⇒ `settingsStorage.set` + `applyFont` ngay. **Phụ thuộc**: T006.
+- [ ] T010 [US1] Trong `src/options/GeneralSection.tsx`, thêm `SettingsRow` "Cỡ chữ" ở thẻ Appearance: nút `−` / **số px** (mặc định 11) / nút `+`, kẹp 8..20; đổi ⇒ `settingsStorage.set` + `applyFont` ngay. **Phụ thuộc**: T006.
 - [ ] T011 [US1] Áp `applyFont` khi tải ở các bề mặt: `src/side-panel/index.tsx`, `src/options/index.tsx`, welcome, permission (cùng chỗ gọi `applyTheme`).
 - [ ] T012 [US1] Đổi cỡ px cố định sang rem để scale đồng nhất: `Composer.tsx` `text-[15px]→text-[0.9375rem]`, `App.tsx` `text-[24px]→text-[1.5rem]`, `ControlledPages.tsx` `text-[11px]→text-[0.6875rem]`; rà các cỡ px còn lại trong `src/ui/**`, `src/side-panel/**`, `src/options/**`.
-- [ ] T013 [US1] Thêm nhãn UI mới (cỡ chữ, tên bậc nếu hiển thị) vào **cả bốn** catalogue `en`/`zh_CN`/`zh_TW`/`vi`.
+- [ ] T013 [US1] Thêm nhãn UI mới (cỡ chữ) vào **cả bốn** catalogue `en`/`zh_CN`/`zh_TW`/`vi`.
 - [ ] T014 [P] [US1] Mở rộng `src/ui/__tests__/catalogues.test.ts`: thêm `vi` vào `catalogues`; khẳng định `vi` đủ khoá/placeholder; `browserLanguage('vi-VN')==='vi'`; `setLanguage('vi')` cho một chuỗi Việt đã biết.
 - [ ] T015 [P] [US1] `src/extension/__tests__/analytics-payload.test.ts`: `LANGUAGES` gồm `'vi'`.
 - [ ] T016 [P] [US1] `src/side-panel/__tests__/message-time.test.ts`: thêm khẳng định cho `'vi'`.
-- [ ] T017 [US1] `src/store/__tests__/storage.test.ts`: `mergeSettings` giữ `fontSize` mặc định `'s'`; profile cũ nhận `'s'`; `'vi'` là `UiLanguage` hợp lệ.
+- [ ] T017 [US1] `src/store/__tests__/storage.test.ts`: `mergeSettings` giữ `fontSize` mặc định `11`; giá trị cũ kiểu bậc/ngoài khoảng về mặc định/kẹp; `'vi'` là `UiLanguage` hợp lệ.
 
 ## Phase 4: US2 — Chụp màn hình đúng tab, không gửi ngay (Priority: P1)
 
@@ -88,7 +88,7 @@
 ## Edge Cases
 
 - [ ] T038 [US1] `vi.json`: không tự rút gọn khoá; chuỗi giống tiếng Anh (tên sản phẩm/phím tắt) thêm vào `SAME_IN_EVERY_LANGUAGE` khi đúng; test khẳng định 0 thiếu/0 thừa/đúng placeholder.
-- [ ] T039 [US1] Cỡ chữ: `xs` vẫn đọc được, `xl` không phá layout panel hẹp; đổi cỡ không cần tải lại.
+- [ ] T039 [US1] Cỡ chữ: 8px vẫn đọc được, 20px không phá layout panel hẹp; đổi cỡ không cần tải lại.
 - [ ] T040 [US2] Chụp: tab agent đang chạy vẫn báo như cũ và không chụp; Esc không gửi gì; ảnh chờ chung giới hạn số tệp.
 - [ ] T041 [US4] Auto-switch tắt ⇒ vẫn nhớ tab nhưng **không** switch; tab làm việc cuối đã đóng ⇒ bỏ mốc, không lỗi.
 - [ ] T042 [US5] Provider **không** cần key (Ollama/LM Studio) và provider custom đều liệt kê được; không có model ⇒ control cho biết chưa có model.

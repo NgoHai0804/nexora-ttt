@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_SETTINGS, settingsStorage } from '@src/store/settings';
 import { useStorage } from '@src/ui/hooks';
 import { setLanguage, t, useLanguage } from '@src/ui/i18n';
-import { applyTheme } from '@src/ui/theme';
+import { applyFont, applyTheme } from '@src/ui/theme';
 import type { MessageKey } from '@src/ui/i18n';
 import { GeneralSection } from './GeneralSection';
 import { ProvidersSection } from './ProvidersSection';
@@ -45,6 +45,7 @@ export function App() {
   }, []);
   useEffect(() => void setLanguage(settings.uiLanguage), [settings.uiLanguage]);
   useEffect(() => applyTheme(settings.theme), [settings.theme]);
+  useEffect(() => applyFont(settings.fontSize), [settings.fontSize]);
   const active = SECTIONS.find(s => s.id === section) ?? SECTIONS[0];
   const go = (id: string) => {
     setSection(id);
@@ -56,7 +57,7 @@ export function App() {
     <div className="nb-field min-h-full">
       <div className="mx-auto flex min-h-full max-w-6xl flex-col px-3 py-5 sm:px-6 sm:py-8">
         <header className="mb-6 sm:mb-10 sm:px-3">
-          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-2 font-sans text-xl font-normal leading-tight sm:text-[28px]">
+          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-2 font-sans text-xl font-normal leading-tight sm:text-[1.75rem]">
             <Logo height={28} />
             <span>{t('settings.title')}</span>
           </h1>
@@ -73,7 +74,7 @@ export function App() {
                 key={s.id}
                 type="button"
                 aria-current={s.id === section ? 'page' : undefined}
-                className={`rounded-lg px-3 py-2.5 text-left text-[15px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent ${s.id === section ? 'bg-nb-surface text-nb-fg' : 'text-nb-fg/80 hover:bg-nb-surface/60 hover:text-nb-fg'}`}
+                className={`rounded-lg px-3 py-2.5 text-left text-[0.9375rem] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent ${s.id === section ? 'bg-nb-surface text-nb-fg' : 'text-nb-fg/80 hover:bg-nb-surface/60 hover:text-nb-fg'}`}
                 onClick={() => go(s.id)}>
                 {t(s.label)}
               </button>

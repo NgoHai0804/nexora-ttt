@@ -1,7 +1,7 @@
 // Settings → Providers: the default model with its reasoning effort and context window, then voice input, whose voice
 // model comes from an OpenAI or Gemini provider, then the list of providers with their keys, base URLs and models. Test models calls
 // src/llm from this page; settings are written through chrome.storage, with no worker command.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { listModels, MAX_CONTEXT_WINDOW, MIN_CONTEXT_WINDOW } from '@src/llm';
 import type { ConnectionResult, ModelList, ProviderKind } from '@src/llm';
@@ -22,14 +22,15 @@ import {
 import type { ModelEntry, ProviderConfig } from '@src/store/settings';
 import type { ModelRef } from '@src/store/types';
 import { newId } from '@src/store/conversations';
-import { Button, Input, Notice, Select } from '@src/ui/components';
+import { Button, ComboBox, Dropdown, Input, Notice, Select } from '@src/ui/components';
 import { EmptyState } from '@src/ui/kit';
+import { defaultModelOf, defaultModelOptions, defaultModelValue } from './default-model';
 import { SettingsCard } from './SettingsCard';
 import { VoiceCard } from './VoiceCard';
 import { listProblem, saveTest, testModel, wholeTestOnAdd } from './model-test';
 import { effortRow } from '@src/side-panel/ModelMenu';
 import { useStorage } from '@src/ui/hooks';
-import { CheckIcon, ChevronIcon, CloseIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from '@src/ui/icons';
+import { CheckIcon, CloseIcon, EyeIcon, EyeOffIcon, PlusIcon, TrashIcon } from '@src/ui/icons';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 
@@ -141,14 +142,8 @@ export function ProvidersSection() {
     await providersStorage.set(list => [...list, provider]);
   };
 
-  const choices = providers.flatMap(p =>
-    p.models
-      .filter(m => !m.noToolCalling)
-      .map(m => ({ value: `${p.id}\u0000${m.name}`, label: `${p.name} · ${m.name}` })),
-  );
-  const current = settings.defaultModel
-    ? `${settings.defaultModel.providerId}\u0000${settings.defaultModel.model}`
-    : '';
+  const choices = defaultModelOptions(providers);
+  const current = defaultModelValue(settings.defaultModel);
   // The effort for new conversations, the one place it is set outside the composer, offered as the picker's row is for
   // this model: none for a model that does not reason, Low to High for one that cannot stop.
   const effort = current ? effortRow(capabilityOf(providers, settings.defaultModel), settings.reasoning) : null;
@@ -162,21 +157,14 @@ export function ProvidersSection() {
         className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <label className="flex min-w-0 max-w-full items-center gap-3">
           <span className="text-nb-muted">{t('models.model')}</span>
-          <Select
-            aria-label={t('models.defaultModel')}
-            className="min-w-0 sm:max-w-xs"
+          <Dropdown
+            label={t('models.defaultModel')}
             value={current}
-            onChange={e => {
-              const [providerId, model] = e.target.value.split('\u0000');
-              void settingsStorage.set(s => ({ ...s, defaultModel: providerId ? { providerId, model } : null }));
-            }}>
-            <option value="">{t('models.none')}</option>
-            {choices.map(c => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
+            options={[{ value: '', label: t('models.none') }, ...choices]}
+            onSelect={value => void settingsStorage.set(s => ({ ...s, defaultModel: defaultModelOf(value) }))}
+            buttonClassName="flex min-w-0 items-center gap-2 rounded-lg border border-nb-border bg-nb-bg px-2.5 py-1.5 text-sm transition-colors focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25 sm:max-w-xs"
+            menuClassName="w-64"
+          />
         </label>
         {effort ? (
           <label className="flex items-center gap-3">
@@ -295,8 +283,8 @@ function AddProvider({ onAdd }: { onAdd: (choice: string) => void }) {
 }
 
 /**
- * A menu in place of a select, so it can open above its button when there is not room for it below (the browser
- * places a native select's list itself). Built like the composer's mode menu: arrow keys move, Escape closes.
+ * The picker of a provider kind or preset, on the shared Dropdown so the list opens above its button when there is no
+ * room below.
  */
 function ChoiceMenu({
   label,
@@ -309,90 +297,17 @@ function ChoiceMenu({
   value: string;
   onChoose: (value: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [above, setAbove] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
   const current = choices.find(c => c.value === value) ?? choices[0];
-
-  // Measured before the menu is painted: above when it does not fit below and there is more room above.
-  useLayoutEffect(() => {
-    if (!open || !button.current || !menu.current) return;
-    const box = button.current.getBoundingClientRect();
-    const below = window.innerHeight - box.bottom;
-    setAbove(menu.current.offsetHeight + 8 > below && box.top > below);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    menu.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
-    const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
-
   return (
-    <div ref={root} className="relative">
-      <button
-        ref={button}
-        type="button"
-        aria-label={`${label}: ${current.label}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        data-label={label}
-        data-value={current.value}
-        className="flex items-center gap-2 rounded-lg border border-nb-border bg-nb-bg py-1.5 pl-2.5 pr-2 text-sm focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
-        onClick={() => setOpen(o => !o)}>
-        {current.label}
-        <ChevronIcon size={14} className={`transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} />
-      </button>
-      {open ? (
-        <div
-          ref={menu}
-          role="menu"
-          aria-label={label}
-          tabIndex={-1}
-          onKeyDown={e => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              close();
-            } else if (e.key === 'Tab') {
-              setOpen(false);
-            } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault();
-              const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-              const at = items.indexOf(document.activeElement as HTMLElement);
-              items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-            }
-          }}
-          className={`absolute left-0 z-10 flex w-56 flex-col rounded-xl border border-nb-border bg-nb-bg p-1 text-sm shadow-pop ${above ? 'bottom-full mb-1' : 'top-full mt-1'}`}>
-          {choices.map(c => (
-            <button
-              key={c.value}
-              type="button"
-              role="menuitemradio"
-              aria-checked={c.value === value}
-              data-value={c.value}
-              className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
-              onClick={() => {
-                close();
-                onChoose(c.value);
-              }}>
-              <span className="flex-1">{c.label}</span>
-              <CheckIcon size={16} className={c.value === value ? 'text-nb-accent' : 'invisible'} />
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
+    <Dropdown
+      label={label}
+      value={value}
+      ariaLabel={`${label}: ${current.label}`}
+      options={choices.map(c => ({ value: c.value, label: c.label }))}
+      onSelect={onChoose}
+      buttonClassName="flex items-center gap-2 rounded-lg border border-nb-border bg-nb-bg py-1.5 pl-2.5 pr-2 text-sm focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
+      menuClassName="w-56"
+    />
   );
 }
 
@@ -614,22 +529,15 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
             </ul>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <Input
-              aria-label={t('models.addModel')}
-              className="w-48"
-              list={`models-${provider.id}`}
+            <ComboBox
+              label={t('models.addModel')}
               value={newModel}
+              options={showAll ? [...listed.models, ...listed.hidden] : listed.models}
+              onChange={setNewModel}
+              onEnter={() => void addModel(newModel)}
               placeholder={t('models.modelNamePlaceholder')}
-              onChange={e => setNewModel(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') void addModel(newModel);
-              }}
+              inputClassName="w-48 rounded-lg border border-nb-border bg-nb-bg px-2.5 py-1.5 text-sm transition-colors focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
             />
-            <datalist id={`models-${provider.id}`}>
-              {(showAll ? [...listed.models, ...listed.hidden] : listed.models).map(n => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
             <Button onClick={() => void addModel(newModel)}>{t('common.add')}</Button>
             <Button variant="ghost" onClick={() => void fetchModels()}>
               {t('models.fetchModels')}

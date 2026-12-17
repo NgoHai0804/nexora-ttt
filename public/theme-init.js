@@ -1,5 +1,5 @@
-// Applies the theme before first paint. A classic script, so it runs while the head is parsed; src/ui/theme.ts keeps
-// the same key up to date when the user changes the setting.
+// Applies the theme and the interface size before first paint. A classic script, so it runs while the head is parsed;
+// src/ui/theme.ts keeps the same keys up to date when the user changes either setting.
 (function () {
   var pref = 'system';
   try {
@@ -9,4 +9,14 @@
   }
   var dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.classList.toggle('dark', dark);
+
+  var min = 8;
+  var max = 20;
+  try {
+    var raw = localStorage.getItem('nexora.font');
+    var n = raw === null || raw === '' ? NaN : Number(raw);
+    if (isFinite(n)) document.documentElement.style.fontSize = Math.min(max, Math.max(min, Math.round(n))) + 'px';
+  } catch (e) {
+    // Storage unavailable: keep the root size.
+  }
 })();

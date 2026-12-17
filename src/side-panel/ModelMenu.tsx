@@ -1,10 +1,8 @@
-// The composer's model picker: a menu built like the mode menu, with the models and, under them, the reasoning effort
-// as one row of pills.
-import { useEffect, useRef, useState } from 'react';
+// The composer's model picker: a Dropdown of the models with, under them, the reasoning effort as one row of pills.
 import type { ReasoningEffort, ReasoningSupport } from '@src/llm/catalogue';
 import type { ModelRef } from '@src/store/types';
+import { Dropdown } from '@src/ui/kit';
 import { t } from '@src/ui/i18n';
-import { CheckIcon, ChevronIcon } from '@src/ui/icons';
 
 export interface ModelChoice {
   ref: ModelRef;
@@ -51,111 +49,41 @@ export function ModelMenu({
   onModel: (model: ModelRef) => void;
   onReasoning: (reasoning: ReasoningEffort) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   const chosen = models.find(m => sameRef(model, m.ref));
   const row = chosen ? effortRow(chosen.capability, reasoning) : null;
   // The button names the effort for a model known to reason.
   const showEffort = !!row && (chosen?.capability === 'optional' || chosen?.capability === 'always');
-  const label = chosen ? chosen.name : t(models.length ? 'composer.noModel' : 'composer.noModels');
-
-  useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')?.focus();
-    const outside = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
+  const name = chosen ? chosen.name : t(models.length ? 'composer.noModel' : 'composer.noModels');
 
   return (
-    // Not positioned itself: the menu opens over the composer, from its left edge, so it fits a narrow panel. It closes
-    // when focus leaves it, so Escape never reaches the panel's Stop while it stays open.
-    <div
-      ref={root}
-      className="flex min-w-0 shrink-[2]"
-      onBlur={e => {
-        if (open && !root.current?.contains(e.relatedTarget as Node | null)) setOpen(false);
-      }}>
-      <button
-        ref={button}
-        type="button"
+    // Not positioned itself: the menu opens over the composer, from its left edge, so it fits a narrow panel.
+    <div className="flex min-w-0 shrink-[2]">
+      <Dropdown
+        label={t('composer.model')}
+        value={model ? valueOf(model) : ''}
         disabled={!models.length}
-        aria-label={`${t('composer.model')}: ${label}${showEffort && row ? ` · ${t(`reasoning.${row.shown}`)}` : ''}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        data-label={t('composer.model')}
-        data-value={model ? valueOf(model) : ''}
-        className="flex min-w-0 items-center gap-1 rounded-full border border-transparent px-2 py-1 text-xs text-nb-muted hover:border-nb-border hover:text-nb-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-accent/40 disabled:hover:border-transparent disabled:hover:text-nb-muted"
-        onClick={() => setOpen(o => !o)}>
-        <span className="truncate">{label}</span>
-        {/* In a narrow panel the effort goes first, then the name is cut. */}
-        {showEffort && row ? (
-          <span className="shrink-0 whitespace-nowrap max-[340px]:hidden">· {t(`reasoning.${row.shown}`)}</span>
-        ) : null}
-        <ChevronIcon size={12} className={`shrink-0 transition-transform ${open ? '-rotate-90' : 'rotate-90'}`} />
-      </button>
-      {open ? (
-        <div
-          role="menu"
-          aria-label={t('composer.model')}
-          tabIndex={-1}
-          onKeyDown={e => {
-            if (e.key === 'Escape') {
-              e.stopPropagation();
-              close();
-            } else if (
-              e.key === 'Tab' &&
-              !e.shiftKey &&
-              (e.target as HTMLElement).getAttribute('role') === 'menuitemradio'
-            ) {
-              // From any model, Tab goes to the effort row's checked pill.
-              const pill = e.currentTarget.querySelector<HTMLElement>('[role="radio"][tabindex="0"]');
-              if (pill) {
-                e.preventDefault();
-                pill.focus();
-              }
-            } else if (
-              (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-              !(e.target as HTMLElement).closest('[role="radiogroup"]')
-            ) {
-              e.preventDefault();
-              const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-              const at = items.indexOf(document.activeElement as HTMLElement);
-              items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-            }
-          }}
-          className="absolute bottom-11 left-2 z-10 flex w-64 max-w-[calc(100%-1rem)] flex-col rounded-xl border border-nb-border bg-nb-bg p-1 text-xs shadow-pop">
-          <div className="flex max-h-60 flex-col overflow-y-auto">
-            {models.map(m => (
-              <button
-                key={valueOf(m.ref)}
-                type="button"
-                role="menuitemradio"
-                aria-checked={sameRef(model, m.ref)}
-                // One Tab stop for the list, so Tab goes on to the effort row; the arrow keys move within it.
-                tabIndex={sameRef(model, m.ref) || (!chosen && m === models[0]) ? 0 : -1}
-                data-value={valueOf(m.ref)}
-                className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-nb-surface focus-visible:bg-nb-surface focus-visible:outline-none"
-                onClick={() => {
-                  close();
-                  if (!sameRef(model, m.ref)) onModel(m.ref);
-                }}>
-                <span className="min-w-0 flex-1 truncate text-nb-fg">{m.label}</span>
-                <CheckIcon size={14} className={sameRef(model, m.ref) ? 'text-nb-accent' : 'invisible'} />
-              </button>
-            ))}
-          </div>
-          {row ? <EffortRow row={row} value={reasoning} onReasoning={onReasoning} running={running} /> : null}
-        </div>
-      ) : null}
+        direction="up"
+        align="left"
+        ariaLabel={`${t('composer.model')}: ${name}${showEffort && row ? ` · ${t(`reasoning.${row.shown}`)}` : ''}`}
+        buttonClassName="flex min-w-0 max-w-full items-center gap-1 rounded-full border border-transparent px-2 py-1 text-xs text-nb-muted hover:border-nb-border hover:text-nb-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-nb-accent/40 disabled:hover:border-transparent disabled:hover:text-nb-muted"
+        menuClassName="w-64 max-w-[calc(100%-1rem)] text-xs"
+        tabToFooter
+        options={models.map(m => ({ value: valueOf(m.ref), label: m.label }))}
+        onSelect={value => {
+          const picked = models.find(m => valueOf(m.ref) === value);
+          if (picked && !sameRef(model, picked.ref)) onModel(picked.ref);
+        }}
+        renderButton={() => (
+          <>
+            <span className="min-w-0 truncate">{name}</span>
+            {/* In a narrow panel the effort goes first, then the name is cut. */}
+            {showEffort && row ? (
+              <span className="shrink-0 whitespace-nowrap max-[340px]:hidden">· {t(`reasoning.${row.shown}`)}</span>
+            ) : null}
+          </>
+        )}
+        footer={row ? <EffortRow row={row} value={reasoning} onReasoning={onReasoning} running={running} /> : null}
+      />
     </div>
   );
 }

@@ -8,8 +8,8 @@ import { makePair } from '@src/llm/profiles';
 import type { ReasoningEffort } from '@src/llm/catalogue';
 import { useStorage } from '@src/ui/hooks';
 import { setLanguage, t, useLanguage } from '@src/ui/i18n';
-import { applyTheme } from '@src/ui/theme';
-import { PanelClient, panelTabId } from './client';
+import { applyFont, applyTheme } from '@src/ui/theme';
+import { PanelClient, currentTabId, panelTabId } from './client';
 import { Composer, pickModel, sameModel } from './Composer';
 import type { LauncherItem, ModelChoice, PendingFile } from './Composer';
 import { attachmentKind, MAX_FILE, MAX_FILES } from '@src/store/attachments';
@@ -170,6 +170,7 @@ export function App() {
 
   useEffect(() => void setLanguage(settings.uiLanguage), [settings.uiLanguage]);
   useEffect(() => applyTheme(settings.theme), [settings.theme]);
+  useEffect(() => applyFont(settings.fontSize), [settings.fontSize]);
 
   useEffect(() => {
     let created: PanelClient | null = null;
@@ -438,7 +439,7 @@ export function App() {
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             {state.loaded ? <LogoMark size={40} className="text-nb-accent" /> : null}
             {state.loaded ? (
-              <p className="max-w-xs text-[24px] font-normal leading-tight text-nb-fg">{t('panel.empty')}</p>
+              <p className="max-w-xs text-[1.5rem] font-normal leading-tight text-nb-fg">{t('panel.empty')}</p>
             ) : (
               <p className="text-sm text-nb-muted">{t('panel.loading')}</p>
             )}
@@ -453,7 +454,7 @@ export function App() {
                     type="button"
                     title={s.title}
                     disabled={!model}
-                    className="max-w-full truncate rounded-full border border-nb-border/60 bg-nb-bg px-4 py-2 text-[15px] text-nb-fg shadow-sm transition-colors hover:bg-nb-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:opacity-40"
+                    className="max-w-full truncate rounded-full border border-nb-border/60 bg-nb-bg px-4 py-2 text-[0.9375rem] text-nb-fg shadow-sm transition-colors hover:bg-nb-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:opacity-40"
                     onClick={s.run}>
                     {s.label}
                   </button>
@@ -585,15 +586,12 @@ export function App() {
             actingTabId={state.actingTabId}
             autoSwitch={settings.autoSwitch}
             onOpen={showTab}
-            onExclude={
-              state.conversationId
-                ? tabId => client?.send({ type: 'exclude-tab', conversationId: state.conversationId!, tabId })
-                : undefined
+            // A page can be opted in or out before the first message; the rule is kept and applies to the first run.
+            onExclude={tabId =>
+              client?.send({ type: 'exclude-tab', conversationId: state.conversationId ?? '', tabId })
             }
-            onInclude={
-              state.conversationId
-                ? tabId => client?.send({ type: 'include-tab', conversationId: state.conversationId!, tabId })
-                : undefined
+            onInclude={tabId =>
+              client?.send({ type: 'include-tab', conversationId: state.conversationId ?? '', tabId })
             }
             onAutoSwitch={on => void settingsStorage.set(s => ({ ...s, autoSwitch: on }))}
           />
@@ -603,9 +601,16 @@ export function App() {
         transcribe={transcribe}
         onOpenSettings={section => void chrome.tabs.create({ url: chrome.runtime.getURL(`/options.html#${section}`) })}
         onAttach={list => void attach(list)}
-        onScreenshot={() =>
-          client?.send({ type: 'screenshot-tab', tabId: client.tabId, conversationId: state.conversationId })
-        }
+        onScreenshot={() => {
+          if (!client) return;
+          // A new capture clears the error left by an earlier one, then aims at the tab the user is on now, not the one
+          // the panel opened on.
+          dispatch({ type: 'clear-error' });
+          const panel = client;
+          void currentTabId(panel.tabId)
+            .catch(() => panel.tabId)
+            .then(tabId => panel.send({ type: 'screenshot-tab', tabId, conversationId: state.conversationId }));
+        }}
         shot={shot}
         onStop={() => state.conversationId && client?.send({ type: 'stop', conversationId: state.conversationId })}
         onMode={changeMode}

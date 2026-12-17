@@ -13,7 +13,7 @@ import { Button, Input, Notice, Select, Switch } from '@src/ui/components';
 import { useStorage } from '@src/ui/hooks';
 import { setLanguage, t, useLanguage } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
-import { applyTheme } from '@src/ui/theme';
+import { applyFont, applyTheme } from '@src/ui/theme';
 import { KeyInput, KeyLink, KINDS, ListedCount, OriginFix } from './ProvidersSection';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 import { BrowserFeaturesRow } from './BrowserFeaturesCard';
@@ -34,6 +34,7 @@ export function Welcome() {
   const tabId = useRef<number | undefined>();
   useEffect(() => void setLanguage(settings.uiLanguage), [settings.uiLanguage]);
   useEffect(() => applyTheme(settings.theme), [settings.theme]);
+  useEffect(() => applyFont(settings.fontSize), [settings.fontSize]);
   useEffect(() => {
     void chrome.tabs.getCurrent().then(tab => (tabId.current = tab?.id));
   }, []);
@@ -52,19 +53,19 @@ export function Welcome() {
     <div className="nb-wave min-h-full">
       <div className="mx-auto flex min-h-full max-w-2xl flex-col gap-6 p-6 sm:pt-12">
         <Logo height={30} className="self-start" />
-        <h1 className="font-sans text-[28px] font-normal leading-tight">{t('welcome.title')}</h1>
+        <h1 className="font-sans text-[1.75rem] font-normal leading-tight">{t('welcome.title')}</h1>
         <ol aria-label={t('welcome.steps')} className="flex flex-wrap gap-1">
           {STEPS.map((label, i) => (
             <li
               key={label}
               aria-current={i === step ? 'step' : undefined}
               // Not clickable: the open step on a white pill with a soft blue ring and blue text.
-              className={`rounded-lg px-3 py-2 text-[15px] ${i === step ? 'bg-nb-bg font-medium text-nb-link ring-1 ring-nb-accent/30' : 'text-nb-muted'}`}>
+              className={`rounded-lg px-3 py-2 text-[0.9375rem] ${i === step ? 'bg-nb-bg font-medium text-nb-link ring-1 ring-nb-accent/30' : 'text-nb-muted'}`}>
               {i + 1}. {t(label)}
             </li>
           ))}
         </ol>
-        <main className="flex flex-col gap-6 text-[15px] leading-relaxed">
+        <main className="flex flex-col gap-6 text-[0.9375rem] leading-relaxed">
           <h2 className="text-xl font-semibold leading-tight">{t(STEPS[step])}</h2>
           {step === 0 ? <WelcomeStep /> : step === 2 ? <TipsStep /> : null}
           {/* Kept mounted, so the chosen provider and model are still there after Next and Back. */}

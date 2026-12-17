@@ -32,7 +32,7 @@ function Tip({ label, children }: { label: string; children: ReactNode }) {
       {children}
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full right-0 z-10 mb-1 hidden max-w-[220px] rounded-md border border-nb-border bg-nb-bg px-2 py-1 text-[11px] leading-snug text-nb-fg shadow-md group-focus-within:block group-hover:block">
+        className="pointer-events-none absolute bottom-full right-0 z-10 mb-1 hidden max-w-[220px] rounded-md border border-nb-border bg-nb-bg px-2 py-1 text-[0.6875rem] leading-snug text-nb-fg shadow-md group-focus-within:block group-hover:block">
         {label}
       </span>
     </span>

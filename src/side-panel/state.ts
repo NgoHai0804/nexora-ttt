@@ -74,7 +74,10 @@ function updateRow(entries: DisplayEntry[], messageId: string, row: ToolRow): Di
   });
 }
 
-export function reduce(state: PanelState, event: PanelEvent): PanelState {
+/** A panel-only action, one the worker never sends. */
+export type PanelAction = PanelEvent | { type: 'clear-error' };
+
+export function reduce(state: PanelState, event: PanelAction): PanelState {
   switch (event.type) {
     case 'bound':
       return event.conversationId === state.conversationId
@@ -132,10 +135,13 @@ export function reduce(state: PanelState, event: PanelEvent): PanelState {
       return { ...state, actingTabId: event.tabId };
     case 'error':
       return { ...state, error: event.message };
+    case 'clear-error':
+      return { ...state, error: null };
     case 'selection':
       return { ...state, selections: [...state.selections, { text: event.text, url: event.url, title: event.title }] };
     case 'attached':
-      return { ...state, attached: [...state.attached, { ref: event.ref, preview: event.preview }] };
+      // A capture that arrived clears any error left by an earlier one, so a stale message never sticks.
+      return { ...state, error: null, attached: [...state.attached, { ref: event.ref, preview: event.preview }] };
     default:
       return state;
   }

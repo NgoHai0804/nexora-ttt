@@ -44,16 +44,16 @@ export function SkillsSection() {
                     <StarIcon filled={s.pinned} size={16} />
                   </button>
                   <span className="font-mono text-sm font-medium">/{s.name}</span>
-                  <span className="rounded-full border border-nb-border px-1.5 py-0.5 text-[10px] text-nb-muted">
+                  <span className="rounded-full border border-nb-border px-1.5 py-0.5 text-[0.625rem] text-nb-muted">
                     {s.source === 'agent' ? t('skill.sourceAgent') : t('skill.sourceUser')}
                   </span>
                   {s.modelInvocable ? (
-                    <span className="rounded-full border border-nb-border px-1.5 py-0.5 text-[10px] text-nb-muted">
+                    <span className="rounded-full border border-nb-border px-1.5 py-0.5 text-[0.625rem] text-nb-muted">
                       {t('skill.modelBadge')}
                     </span>
                   ) : null}
                   {s.source === 'agent' && !s.enabled ? (
-                    <span className="rounded-full border border-amber-400 px-1.5 py-0.5 text-[10px] text-amber-700 dark:border-amber-600 dark:text-amber-300">
+                    <span className="rounded-full border border-amber-400 px-1.5 py-0.5 text-[0.625rem] text-amber-700 dark:border-amber-600 dark:text-amber-300">
                       {t('skill.agentOff')}
                     </span>
                   ) : null}

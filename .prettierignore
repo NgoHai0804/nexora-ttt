@@ -5,3 +5,4 @@ node_modules
 pnpm-lock.yaml
 *.md
 fixtures/pages
+.kilo/

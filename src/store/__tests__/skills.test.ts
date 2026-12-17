@@ -214,7 +214,7 @@ describe('the builtin skills', () => {
       expect(s).toMatchObject({ source: 'builtin', enabled: true, userInvocable: true, modelInvocable: true });
       // The body must fit the store's limit, so nothing is silently cut on load.
       expect(s.body.length).toBeLessThanOrEqual(20_000);
-      expect(s.body).toContain('Tình huống dừng');
+      expect(s.body).toContain('When to stop');
     }
     // Running again seeds nothing new.
     expect(await ensureBuiltinSkills()).toEqual([]);

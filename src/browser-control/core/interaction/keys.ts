@@ -1,6 +1,6 @@
 // Which key a press or a typed text actually dispatches, for the confirmation gate and policy layer 2.
 // The classification follows the key Puppeteer sends, not the name the agent wrote: its US layout sends Enter for
-// "Enter", "NumpadEnter", "\r" and "\n", and Space for "Space" and " ".
+// "Enter", "NumpadEnter", "\r" and "\n", Space for "Space" and " ", and Tab for a typed "\t".
 
 export type KeyMode = 'activate' | 'enter' | 'none';
 
@@ -21,9 +21,10 @@ export function splitChord(keys: string): { modifiers: string[]; key: string } {
   return { modifiers: parts, key };
 }
 
-/** The key Puppeteer dispatches for a key name or a typed character, as far as the gate cares. */
+/** The key a press or a typed character dispatches, as far as the gate cares: Enter for "\r"/"\n", Tab for "\t". */
 export function dispatchedKey(key: string): string {
   if (key === 'Enter' || key === 'NumpadEnter' || key === '\r' || key === '\n') return 'Enter';
+  if (key === '\t') return 'Tab';
   if (key === ' ' || key === 'Space') return 'Space';
   return key;
 }

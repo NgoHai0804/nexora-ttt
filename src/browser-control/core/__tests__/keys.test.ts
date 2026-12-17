@@ -18,6 +18,7 @@ describe('keys the gate classifies', () => {
   it('follows the key Puppeteer dispatches, not the name written', () => {
     for (const k of ['Enter', 'NumpadEnter', '\r', '\n']) expect(dispatchedKey(k)).toBe('Enter');
     for (const k of [' ', 'Space']) expect(dispatchedKey(k)).toBe('Space');
+    expect(dispatchedKey('\t')).toBe('Tab');
     expect(dispatchedKey('Escape')).toBe('Escape');
   });
 

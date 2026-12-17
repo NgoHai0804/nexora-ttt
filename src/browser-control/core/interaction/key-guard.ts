@@ -238,6 +238,8 @@ export class KeyPresser {
 
   /** One character, as typing sends it: a key when the layout has one, inserted text otherwise. */
   async type(char: string): Promise<DialogInfo | undefined> {
+    // A tab is the Tab key, so a typed text can move off the field or cell; the layout has no "\t" key of its own.
+    if (char === '\t') return this.press('Tab');
     if (this.port.isKey(char)) return this.press(char);
     return this.guard.unit(() => this.port.insertCharacter(char));
   }

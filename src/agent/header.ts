@@ -37,9 +37,7 @@ export function browserState(input: HeaderInput): string {
   const lines = [`time: ${time(input.now, input.timeZone)} · mode: ${input.mode}`];
   const active = input.tabs.tabs.find(t => t.tabId === input.tabs.activeTabId);
   const others = input.tabs.tabs.filter(t => t.tabId !== input.tabs.activeTabId);
-  lines.push(
-    active ? `active tab: ${tabLine(active, input.tabInfo(active.tabId)?.rev)}` : 'active tab: none (open a tab)',
-  );
+  lines.push(active ? `active tab: ${tabLine(active, input.tabInfo(active.tabId)?.rev)}` : 'active tab: none');
   if (others.length) lines.push(`other tabs: ${others.map(t => tabLine(t, input.tabInfo(t.tabId)?.rev)).join(' · ')}`);
   for (const tab of input.tabs.tabs) {
     for (const p of input.tabInfo(tab.tabId)?.pending ?? [])

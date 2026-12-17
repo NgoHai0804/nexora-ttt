@@ -1,5 +1,3 @@
-// The activity block's status line: Thinking…, Working… or Waiting for you… with the time so far while the run works,
-// then "Worked for", from when the run began to its last reply.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { elapsed, phaseOf } from '../Activity';
@@ -29,7 +27,7 @@ describe('activity status line', () => {
     expect(phaseOf([row('done')], false)).toBe('thinking');
   });
 
-  it('a finished run reads "Worked for", from when the run began to its last reply', () => {
+  it('a finished run keeps expandable steps without a summary', () => {
     const html = renderToStaticMarkup(
       <Transcript
         entries={[
@@ -40,22 +38,22 @@ describe('activity status line', () => {
         streaming={null}
       />,
     );
-    expect(text(html)).toContain('Worked for 1m 12s');
+    expect(text(html)).not.toContain('Worked for');
     expect(html).toContain('aria-expanded="false"');
   });
 
-  it('a reply stored without the run start counts from its model call', () => {
+  it('an empty reply has no visible step', () => {
     const html = renderToStaticMarkup(
       <Transcript
         entries={[user('u', '2026-10-08T10:00:00.000Z'), reply('a', '2026-10-08T10:00:09.000Z', { durationMs: 3000 })]}
         streaming={null}
       />,
     );
-    expect(text(html)).toContain('Worked for 3s');
+    expect(text(html)).not.toContain('Worked for');
     expect(html).not.toContain('aria-expanded');
   });
 
-  it('a working run shows its phase and the time since it began, and its rows are open', () => {
+  it('a working run shows its phase and the time since it began, with expandable rows', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-08T10:00:20.000Z'));
     const entries = [
@@ -65,7 +63,7 @@ describe('activity status line', () => {
     const html = renderToStaticMarkup(<Transcript entries={entries} streaming={null} live={{ waiting: false }} />);
     expect(text(html)).toContain('Working… 19s');
     expect(text(html)).not.toContain('Worked for');
-    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('aria-expanded="false"');
   });
 
   it('before the first reply the line stands alone, and a message sent during the run starts its own time', () => {
@@ -83,7 +81,7 @@ describe('activity status line', () => {
         live={{ startedAt: '2026-10-08T10:00:01.000Z', waiting: false }}
       />,
     );
-    expect(text(html)).toContain('Worked for 4s');
+    expect(text(html)).not.toContain('Worked for');
     expect(text(html)).toContain('Thinking… 4s');
   });
 

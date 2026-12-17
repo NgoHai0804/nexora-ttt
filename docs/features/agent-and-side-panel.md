@@ -6,6 +6,9 @@ Bạn giao việc cho agent bằng ngôn ngữ tự nhiên trong bảng điều 
 
 ## Hành vi người dùng thấy
 
+- Lời cập nhật hiện ngay khi agent gửi. Mỗi thao tác xuất hiện khi bắt đầu, rồi cập nhật kết quả trên cùng một dòng. Bấm từng bước để xem chi tiết. Dòng trạng thái và thời gian chạy biến mất khi lượt kết thúc.
+- Câu trả lời, câu hỏi, mục đích thao tác và mô tả kỹ năng của agent dùng Markdown đã lọc. Ảnh từ xa chỉ tải khi bạn bấm. Tên trang và đối tượng thao tác giữ nguyên văn.
+- Với câu hỏi `ask_user`, bạn có thể chọn một hoặc nhiều gợi ý hoặc tự nhập. Dùng ↑/↓ để di chuyển, Space để chọn, Enter để xác nhận lựa chọn và Esc để bỏ qua. Nhiều nhãn được gửi theo thứ tự hiển thị, ngăn cách bằng dấu phẩy.
 - Mở bảng điều khiển và mô tả việc cần làm bằng lời.
 - Agent đọc và thao tác được trên **mọi tab http/https đang mở ở mọi cửa sổ** (trừ tab thuộc site bạn đã chặn, và tab bạn chọn "bỏ điều khiển"), không cần chia sẻ hay gộp nhóm tab nào.
 - **Một hội thoại duy nhất**: mọi tab dùng chung lịch sử; đóng bảng điều khiển ở một tab thì đóng ở mọi tab, nhưng hội thoại và công việc đang chạy vẫn tiếp tục.

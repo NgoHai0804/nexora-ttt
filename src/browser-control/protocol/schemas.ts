@@ -191,6 +191,19 @@ export const AskUserArgsSchema = z.strictObject({
   tabId: readCommon.tabId,
   message: z.string().min(1).max(2000),
   kind: z.enum(['takeover', 'input']),
+  header: z.string().trim().min(1).max(60).optional(),
+  options: z
+    .array(
+      z.strictObject({
+        label: z.string().trim().min(1).max(80),
+        description: z.string().trim().min(1).max(200).optional(),
+      }),
+    )
+    .min(1)
+    .max(6)
+    .optional()
+    .describe('Choices for kind "input".'),
+  multiple: z.boolean().default(false),
   timeoutMs: z.number().int().min(1000).max(900_000).optional(),
 });
 

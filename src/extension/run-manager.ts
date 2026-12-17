@@ -180,7 +180,8 @@ export class RunManager {
     if (conversationId) {
       const session = this.#sessions.get(conversationId);
       if (session) {
-        for (const tabId of added) if (!session.hasTab(tabId)) await session.share(tabId).catch(() => undefined);
+        for (const tabId of added)
+          if (!session.hasTab(tabId)) await session.share(tabId, { activate: false }).catch(() => undefined);
         for (const tabId of removed) if (session.hasTab(tabId)) await session.unshareTab(tabId).catch(() => undefined);
       }
     }
@@ -569,7 +570,13 @@ export class RunManager {
         return;
       case 'queue': {
         const queue = this.#queues.get(command.conversationId) ?? [];
-        queue.push({ id: command.id, text: command.text, attachments: [], at: new Date().toISOString() });
+        queue.push({
+          id: command.id,
+          tabId: command.tabId,
+          text: command.text,
+          attachments: [],
+          at: new Date().toISOString(),
+        });
         this.#queues.set(command.conversationId, queue);
         this.#emitQueue(command.conversationId);
         return;
@@ -890,7 +897,7 @@ export class RunManager {
       // The live pair is written before the conversation's state is published.
       if (command.model) await setLive(conversation.id, { model: command.model, reasoning: command.reasoning });
       await this.#subscribe(connection, command.tabId, conversation.id);
-      await this.scope.add(conversation.id, command.tabId, 'start', { move: true });
+      await this.scope.makeLive(conversation.id);
     }
     const conversationId = conversation.id;
     // Every send writes the live pair it carries; a run started now uses it, a run going on keeps its own (5.2).
@@ -904,6 +911,7 @@ export class RunManager {
       // A message sent while the agent works joins the queue, with a skill's instructions in the same text.
       return this.handle(connection, {
         type: 'queue',
+        tabId: command.tabId,
         conversationId,
         id: newId(),
         text: hasSkill ? [skillBody, text].filter(Boolean).join('\n\n') : text,
@@ -962,6 +970,7 @@ export class RunManager {
       conversationId,
       undefined,
       command.model ? { model: command.model, reasoning: command.reasoning } : undefined,
+      command.tabId,
     );
   }
 
@@ -1376,7 +1385,7 @@ export class RunManager {
    * Starts a run. Its model and effort are the pair given (the message's), or the live pair read now, before anything
    * awaits, so a choice made while the run starts applies to the next run.
    */
-  #launch(conversationId: string, restore?: RunRecord, pair?: LivePair): void {
+  #launch(conversationId: string, restore?: RunRecord, pair?: LivePair, sourceTabId?: number): void {
     const starting = pair ? Promise.resolve(pair) : livePair(conversationId);
     starting.catch(() => undefined);
     const controller = new AbortController();
@@ -1416,6 +1425,11 @@ export class RunManager {
         }
         this.#modes.set(conversationId, conversation.mode);
         const session = await this.#openSession(conversationId);
+        // Sharing the browser's tabs does not tell us which page the user meant.
+        const focusSource = (tabId?: number) => {
+          if (tabId !== undefined) session.setActive(session.hasTab(tabId) ? tabId : null);
+        };
+        focusSource(sourceTabId);
         // A point target needs the `vision` capability, and only a vision model may use one; it is enabled for the
         // session once the run's model is known, so a non-vision model's session never reaches the layer with it.
         if (model.profile.vision) session.setCapabilities([...session.capabilities, 'vision']);
@@ -1447,7 +1461,11 @@ export class RunManager {
           takeSteering: () => {
             const queue = this.#queues.get(conversationId)?.splice(0) ?? [];
             if (queue.length) this.#emitQueue(conversationId);
-            return queue.map(q => q.text);
+            focusSource(queue.at(-1)?.tabId);
+            return queue.map(({ text, tabId }) => ({
+              text,
+              tabId: tabId !== undefined && !session.hasTab(tabId) ? null : tabId,
+            }));
           },
         });
         const active = this.#runs.get(conversationId);
@@ -1496,17 +1514,15 @@ export class RunManager {
     const left = this.#queues.get(conversationId)?.splice(0) ?? [];
     if (!left.length || this.#runs.has(conversationId) || !(await getConversation(conversationId))) return;
     this.#emitQueue(conversationId);
+    const writer = new RunWriter(conversationId, 'note');
     for (const item of left) {
-      const entry = await appendEntry(conversationId, {
-        type: 'message',
-        message: { role: 'user', parts: [{ type: 'text', text: item.text }] },
-      });
+      const entry = await writer.queuedMessage(item.text, item.tabId);
       this.emit(conversationId, {
         type: 'message_end',
         entry: { kind: 'user', id: entry.id, text: item.text, at: entry.at },
       });
     }
-    this.#launch(conversationId);
+    this.#launch(conversationId, undefined, undefined, left.at(-1)?.tabId);
   }
 
   async #notice(conversationId: string, text: string, tone: 'info' | 'warn' | 'error'): Promise<void> {

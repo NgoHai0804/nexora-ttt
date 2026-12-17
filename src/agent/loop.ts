@@ -75,7 +75,7 @@ export interface LoopOptions {
   /** A run continued after Continue or Resume keeps the debt and guard state it had. */
   restore?: { debt: DebtEntry[]; guards: GuardState };
   /** Messages the user sent while the run worked, taken once each. */
-  takeSteering?: () => string[];
+  takeSteering?: () => Array<{ text: string; tabId?: number | null }>;
   /** Makes a small thumbnail of a screenshot for the activity block; none when absent. */
   thumbnail?: (base64: string, mimeType: string) => Promise<string | undefined>;
   /** Runs an agent tool (read_attachment, save_file); `done` is the loop's own. */
@@ -867,9 +867,9 @@ export class AgentLoop {
   }
 
   async #deliverSteering(): Promise<void> {
-    const texts = this.options.takeSteering?.() ?? [];
-    for (const text of texts) {
-      const entry = await this.writer.userMessage(text);
+    const messages = this.options.takeSteering?.() ?? [];
+    for (const { text, tabId } of messages) {
+      const entry = await this.writer.queuedMessage(text, tabId);
       this.options.emit({ type: 'message_end', entry: { kind: 'user', id: entry.id, text, at: entry.at } });
     }
   }

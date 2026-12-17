@@ -49,6 +49,7 @@ export type PanelCommand =
     }
   | {
       type: 'queue';
+      tabId?: number;
       conversationId: string;
       id: string;
       text: string;

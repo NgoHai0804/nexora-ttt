@@ -43,7 +43,7 @@ export function Dropdown({
   renderItem?: (option: DropdownOption, checked: boolean) => ReactNode;
   /** Content under the list, such as the model menu's effort row. */
   footer?: ReactNode;
-  /** Tab from an item goes to the checked control in the footer (the model menu's effort pills) instead of leaving. */
+  /** Tab from an item goes to the reasoning slider instead of leaving. */
   tabToFooter?: boolean;
   align?: 'left' | 'right';
   /** Where the list opens: `down` and `up` are fixed, `auto` measures the room. */
@@ -118,19 +118,27 @@ export function Dropdown({
               e.stopPropagation();
               close();
             } else if (e.key === 'Tab') {
-              // From any model, Tab goes on to the effort row's checked pill; otherwise it leaves the menu.
+              // From any model, Tab goes on to the reasoning slider; otherwise it leaves the menu.
               if (tabToFooter && !e.shiftKey && target.getAttribute('role') === 'menuitemradio') {
-                const pill = e.currentTarget.querySelector<HTMLElement>('[role="radio"][tabindex="0"]');
-                if (pill) {
+                const slider = e.currentTarget.querySelector<HTMLInputElement>('input[type="range"]');
+                if (slider) {
                   e.preventDefault();
-                  pill.focus();
+                  slider.focus();
+                  return;
+                }
+              }
+              if (tabToFooter && e.shiftKey && target.matches('input[type="range"]')) {
+                const model = e.currentTarget.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
+                if (model) {
+                  e.preventDefault();
+                  model.focus();
                   return;
                 }
               }
               setOpen(false);
             } else if (
               (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') &&
-              !target.closest('[role="radiogroup"]')
+              target.getAttribute('role') === 'menuitemradio'
             ) {
               e.preventDefault();
               const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];

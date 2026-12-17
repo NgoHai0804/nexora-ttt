@@ -179,6 +179,8 @@ export interface Conversation {
 }
 
 export interface QueuedMessage {
+  /** Active tab when the panel submitted this message. */
+  tabId?: number;
   id: string;
   text: string;
   attachments: string[];

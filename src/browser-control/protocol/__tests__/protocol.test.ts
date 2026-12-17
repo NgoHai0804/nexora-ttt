@@ -93,3 +93,25 @@ describe('errors', () => {
     expect(hintFor('USER_DECLINED', true)).toBe(DEFAULT_HINTS.USER_DECLINED);
   });
 });
+
+it('bounds input choices while keeping older calls valid', () => {
+  const schema = toolSpec('ask_user')!.args;
+  const ask = { kind: 'input', message: 'Which?' };
+  expect(schema.parse(ask)).toMatchObject({ multiple: false });
+  const option = { label: 'Blue', description: 'Sky' };
+  expect(schema.parse({ ...ask, header: 'Palette', options: [option], multiple: true })).toMatchObject({
+    options: [option],
+    multiple: true,
+  });
+  for (const options of [
+    [],
+    Array(7).fill(option),
+    [{ label: '' }],
+    [{ label: ' '.repeat(5) }],
+    [{ label: 'x'.repeat(81) }],
+    [{ ...option, description: '' }],
+    [{ ...option, description: 'x'.repeat(201) }],
+  ])
+    expect(schema.safeParse({ ...ask, options }).success).toBe(false);
+  for (const header of ['', 'x'.repeat(61)]) expect(schema.safeParse({ ...ask, header }).success).toBe(false);
+});

@@ -311,7 +311,7 @@ describe('the loop', () => {
       ],
       layer,
       {
-        takeSteering: () => queue.splice(0),
+        takeSteering: () => queue.splice(0).map(text => ({ text, tabId: 7 })),
       },
     );
     loop.hasSteering = () => queue.length > 0;
@@ -319,6 +319,7 @@ describe('the loop', () => {
     expect((await results(c.id)).b).toBe('skipped: the user sent a message.');
     const second = scripted.calls[1].prompt.at(-1) as { role: string; content: Array<{ text?: string }> };
     expect(second.role).toBe('user');
+    expect(JSON.stringify(scripted.calls[1].prompt)).toContain('sent from tab [7]');
     expect(JSON.stringify(second.content)).toContain('Use the second address instead');
   });
 });

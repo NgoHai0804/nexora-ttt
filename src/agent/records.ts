@@ -76,6 +76,17 @@ export class RunWriter {
     return this.message({ role: 'user', parts: [{ type: 'text', text }, ...attached] });
   }
 
+  async queuedMessage(text: string, tabId?: number | null) {
+    if (tabId !== undefined) {
+      await this.appNote(
+        tabId === null || tabId < 0
+          ? 'The page for the next message is unavailable. Ask before using a different page.'
+          : 'The next message was sent from tab [' + tabId + ']. Use it for "this page" only if it is still available.',
+      );
+    }
+    return this.userMessage(text);
+  }
+
   /** A note with no tool result to carry it: an app-owned user message, flagged so it is never the user's. */
   appNote(text: string) {
     return appendEntry(this.conversationId, {

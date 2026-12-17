@@ -26,10 +26,15 @@ defineCheck({
     await seedFixtureModel();
     const page = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/g-writes.html`, active: false });
     await waitForLoad(page.id!);
-    const view = await chrome.tabs.create({
-      url: chrome.runtime.getURL(`/sidepanel.html#tab=${page.id}`),
-      active: true,
+    const win = await chrome.windows.create({
+      url: chrome.runtime.getURL('/sidepanel.html#tab=' + page.id),
+      width: 475,
+      height: 760,
+      focused: true,
     });
+    const view = win?.tabs?.[0];
+    if (!view?.id || !win?.id) throw new Error('Could not open the panel test window');
+    await chrome.windows.update(win.id, { width: 475, height: 760 });
     await waitForLoad(view.id!);
     await sleep(600);
     const id = page.id!;
@@ -40,12 +45,18 @@ defineCheck({
       // 1. Activity: a write allowed on the card, a navigate the agent wrote, and the run's answer.
       await scriptReplies([
         {
+          text: 'I found the send button.',
           toolCalls: [
             { name: 'click', input: { target: { role: 'button', name: 'Send' }, intent: 'Send the reply to Dana' } },
           ],
         },
-        { toolCalls: [{ name: 'navigate', input: { url: `${FIXTURE_ORIGIN}/c-text.html` } }] },
-        { toolCalls: [{ name: 'snapshot', input: {} }] },
+        {
+          text: 'Opening the text page next.',
+          toolCalls: [{ name: 'navigate', input: { url: `${FIXTURE_ORIGIN}/c-text.html` } }],
+        },
+        { text: 'Checking the new page.', toolCalls: [{ name: 'snapshot', input: {} }] },
+        { toolCalls: [{ name: 'read', input: {} }] },
+        { toolCalls: [{ name: 'find', input: { role: 'button' } }] },
         { toolCalls: [{ name: 'done', input: { outcome: 'success', summary: 'Sent it and opened the text page.' } }] },
       ]);
       await panel(id, 'type-send', { text: 'Send the reply' });
@@ -54,6 +65,9 @@ defineCheck({
         b => b.includes('Send this?'),
         'write card',
       );
+      const progress = (await read()).transcript;
+      if (!progress.includes('I found the send button.') || progress.includes('Opening the text page next.'))
+        throw new Error('Progress during confirmation was out of order');
       await panel(id, 'click', { label: 'Allow' });
       await waitForText(id, 'Sent it and opened the text page.');
       await until(
@@ -61,10 +75,26 @@ defineCheck({
         s => s === 'Done',
         'done 1',
       );
-      const steps = (await read()).transcript.split('\n').find(l => /^Worked for /.test(l.trim()));
-      await panel(id, 'click', { label: steps?.trim() });
-      await sleep(200);
       const activity = (await read()).transcript;
+      if (
+        /Worked for /.test(activity) ||
+        !/I found the send button.*Clicked.*Opening the text page next.*Went to.*Checking the new page.*Looked at the page.*Sent it and opened/s.test(
+          activity,
+        )
+      )
+        throw new Error('Unexpected step order');
+      await chrome.tabs.update(view.id!, { active: true });
+      const initial = await settingsStorage.get();
+      try {
+        await settingsStorage.set({ ...initial, theme: 'light' });
+        await sleep(350);
+        report.lightImage = await chrome.tabs.captureVisibleTab(view.windowId, { format: 'png' });
+        await settingsStorage.set({ ...initial, theme: 'dark' });
+        await sleep(350);
+        report.progressImage = await chrome.tabs.captureVisibleTab(view.windowId, { format: 'png' });
+      } finally {
+        await settingsStorage.set(initial);
+      }
       report.activity = activity.split('\n').filter(l => /Clicked|Went to|allowed|written/.test(l));
       if (!/Clicked .*Send/.test(activity) || !/submit · allowed by you/.test(activity) || !/Went to /.test(activity)) {
         throw new Error(`activity:\n${activity}`);
@@ -95,7 +125,7 @@ defineCheck({
       await panel(id, 'fill', { label: 'Edit', text: 'An edited question', submit: true });
       const edited = await waitForText(id, 'Answer to the edited question.');
       report.edited = edited.transcript.includes('An edited question') && !edited.transcript.includes('Send the reply');
-      const requests = (await (await fetch('http://localhost:8787/__llm/requests')).json()) as unknown[];
+      const requests = (await (await fetch(FIXTURE_ORIGIN + '/__llm/requests')).json()) as unknown[];
       report.editedSent = JSON.stringify(requests.at(-1)).includes('An edited question');
       await until(
         async () => (await read()).status,
@@ -148,6 +178,97 @@ defineCheck({
       await siteRulesStorage.set({});
       await chrome.tabs.remove(view.id!).catch(() => undefined);
       await chrome.tabs.remove(page.id!).catch(() => undefined);
+    }
+  },
+});
+
+defineCheck({
+  name: 'panel-questions',
+  title: 'Questions and Auto approve',
+  description: 'Answer requests using the keyboard and custom text, and switch Auto twice.',
+  async run() {
+    await seedFixtureModel();
+    const previous = await settingsStorage.get();
+    await settingsStorage.set({ ...previous, autoNoticeShown: false });
+    const page = await chrome.tabs.create({ url: FIXTURE_ORIGIN + '/c-text.html', active: false });
+    const id = page.id!;
+    await waitForLoad(id);
+    const view = await chrome.tabs.create({ url: chrome.runtime.getURL('/sidepanel.html#tab=' + id), active: true });
+    try {
+      await waitForLoad(view.id!);
+      await sleep(600);
+      const read = () => panel(id, 'read');
+      const click = async (label: string) => {
+        if (!(await panel(id, 'click', { label })).ok) throw new Error('Missing button ' + label);
+      };
+      const toggle = async (on: boolean) => {
+        if (!(await panel(id, 'narrow-toolbar')).ok) throw new Error('Auto and mic must fit together');
+        const prefix = 'Auto approve ' + (on ? 'off' : 'on');
+        const label = (await read()).buttons?.find(v => v.startsWith(prefix));
+        if (!label) throw new Error('Missing ' + prefix);
+        await click(label);
+        await until(read, v => !!v.buttons?.some(b => b.startsWith('Auto approve ' + (on ? 'on' : 'off'))), 'mode');
+      };
+      await toggle(true);
+      await click('Got it');
+      await until(
+        () => settingsStorage.get(),
+        s => s.autoNoticeShown,
+        'dismiss',
+      );
+      await toggle(false);
+      const options = [{ label: 'Red' }, { label: 'Sky  Blue', description: 'Sky' }, { label: 'Green' }];
+      const cases = [
+        { name: 'single', args: { options }, expected: 'answer: Sky  Blue' },
+        { name: 'multiple', args: { options, multiple: true }, expected: 'answer: Red, Sky  Blue' },
+        { name: 'custom', args: { options }, expected: 'answer: Violet' },
+        { name: 'plain', args: {}, expected: 'answer: Indigo' },
+        { name: 'skip', args: { options }, expected: 'USER_DECLINED' },
+        { name: 'takeover', args: { options, kind: 'takeover' }, expected: 'the user continued' },
+      ];
+      for (const { name, args, expected } of cases) {
+        const message = 'Pick a colour for ' + name;
+        await scriptReplies([
+          { toolCalls: [{ name: 'ask_user', input: { kind: 'input', message: '**' + message + '**', ...args } }] },
+          { text: 'Finished ' + name },
+        ]);
+        await panel(id, 'type-send', { text: 'Question ' + name });
+        await until(read, v => v.body.includes(message), name);
+        if (name === 'takeover') await click('Done');
+        else if (name === 'custom' || name === 'plain') {
+          if (name === 'custom') await click('Red');
+          await panel(id, 'fill', {
+            label: 'Your answer',
+            text: name === 'custom' ? 'Violet' : 'Indigo',
+            submit: true,
+          });
+        } else {
+          if (name === 'single') {
+            await toggle(true);
+            if ((await read()).body.includes('Got it')) throw new Error('Repeated Auto notice');
+            await toggle(false);
+          }
+          await panel(id, 'focus-answer');
+          const keys =
+            name === 'skip'
+              ? ['Escape']
+              : name === 'multiple'
+                ? ['ArrowDown', ' ', 'ArrowDown', ' ', 'Enter']
+                : ['ArrowUp', 'ArrowUp', 'Enter', 'Enter'];
+          for (const key of keys) await panel(id, 'key', { key });
+        }
+        await waitForText(id, 'Finished ' + name);
+        const requests = (await (await fetch(FIXTURE_ORIGIN + '/__llm/requests')).json()) as {
+          messages: { role: string; content: unknown }[];
+        }[];
+        const last = JSON.stringify(requests.at(-1)?.messages.findLast(m => m.role === 'tool')?.content ?? '');
+        if (!last.includes(expected)) throw new Error('Unexpected tool result for ' + name);
+        await until(read, v => v.status === 'Done', name + ' done');
+      }
+      return { questions: cases.length, auto: true };
+    } finally {
+      await chrome.tabs.remove([view.id!, id]);
+      await settingsStorage.set(previous);
     }
   },
 });

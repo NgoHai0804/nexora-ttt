@@ -233,6 +233,39 @@ describe('toModelMessages', () => {
 });
 
 describe('toDisplay', () => {
+  it('keeps queued steps out of a reopened conversation until each starts', () => {
+    const reply = entry({
+      type: 'message',
+      message: {
+        role: 'assistant',
+        parts: [
+          { type: 'text', text: 'Checking the form.' },
+          { type: 'tool-call', toolCallId: 'a', toolName: 'click', input: {} },
+          { type: 'tool-call', toolCallId: 'b', toolName: 'press', input: {} },
+        ],
+      },
+    });
+    const start = entry({ type: 'intent', toolCallId: 'a', tool: 'click', args: {} });
+    const end = entry({
+      type: 'message',
+      message: {
+        role: 'tool',
+        parts: [{ type: 'tool-result', toolCallId: 'a', toolName: 'click', text: 'clicked', isError: false }],
+      },
+    });
+    const next = entry({ type: 'intent', toolCallId: 'b', tool: 'press', args: {} });
+    expect(toDisplay([reply])).toMatchObject([{ text: 'Checking the form.', tools: [] }]);
+    expect(toDisplay([reply, start])).toMatchObject([{ tools: [{ tool: 'click', status: 'running' }] }]);
+    expect(toDisplay([reply, start, end, next])).toMatchObject([
+      {
+        tools: [
+          { tool: 'click', status: 'done' },
+          { tool: 'press', status: 'running' },
+        ],
+      },
+    ]);
+  });
+
   it('shows user messages, replies with tool rows and notices, and hides notes', () => {
     const branch = [
       entry({

@@ -22,6 +22,12 @@ function Svg({ size = 16, className = '', children }: IconProps & { children: Re
   );
 }
 
+export const AutoApproveIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M14 2 4 14h7l-1 8 10-12h-7z" />
+  </Svg>
+);
+
 /** New chat: a pen over an open square. */
 export const NewChatIcon = (p: IconProps) => (
   <Svg {...p}>
@@ -251,31 +257,20 @@ export const SlantedPinIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** The brand's mark: a rounded browser window with a cursor, drawn in the current colour. */
+/** The same mark is used for the toolbar and extension notifications. */
 export function LogoMark({ size = 20, className = '' }: { size?: number; className?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      role="img"
-      aria-label="Nexora"
-      className={`shrink-0 ${className}`}>
-      <rect x="3" y="4" width="18" height="16" rx="4" fill="currentColor" opacity="0.14" />
-      <rect x="3" y="4" width="18" height="16" rx="4" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M3 8.5h18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="12" cy="14.5" r="2.6" fill="currentColor" />
-    </svg>
-  );
+  return <img src="/nexora.svg" alt="Nexora" width={size} height={size} className={`shrink-0 ${className}`} />;
 }
 
-/** The brand's wordmark: the mark and "Nexora", as text (no image asset needed). */
+/** The brand's wordmark: the mark and "Nexora", as text. */
 export function Logo({ height = 28, className = '' }: { height?: number; className?: string }) {
   return (
     <span
       className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}
       style={{ fontSize: Math.round(height * 0.62) }}>
-      <LogoMark size={height} className="text-nb-accent" />
+      <span aria-hidden>
+        <LogoMark size={height} />
+      </span>
       <span>Nexora</span>
     </span>
   );

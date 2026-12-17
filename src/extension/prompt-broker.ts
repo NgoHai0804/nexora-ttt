@@ -138,7 +138,15 @@ export class PromptBroker {
         const answer = await this.open<AskAnswer>(
           conversationId,
           request.kind === 'takeover' ? 'ask-takeover' : 'ask-input',
-          { message: request.message, site },
+          {
+            message: request.message,
+            site,
+            ...(request.kind === 'input' && {
+              header: request.header,
+              options: request.options,
+              multiple: request.multiple,
+            }),
+          },
           signal,
           { tabId: request.tabId },
         );

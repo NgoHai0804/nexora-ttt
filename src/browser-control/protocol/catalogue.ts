@@ -213,7 +213,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'ask_user',
     description:
-      'Hand a step to the user (a login, a CAPTCHA, a one-time code) and wait until they continue or cancel. "input" asks for a short typed answer.',
+      'Hand over a login or CAPTCHA, or ask for input in brief Markdown. Offer options (label, description) and multiple for several choices. Users can type instead.',
     args: AskUserArgsSchema,
     readOnly: false,
     capability: 'human',

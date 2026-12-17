@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sunset" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#ff9d42"/>
+      <stop offset="1" stop-color="#ed4c24"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sunset)" d="M64 2 C111 2 126 11 126 64 C126 112 116 126 64 126 C13 126 2 114 2 64 C2 12 15 2 64 2 Z"/>
+  <path fill="#ffe2c4" d="M20 99 L31 35 Q32 28 40 28 L53 28 L41 94 Q40 100 34 100 L21 100 Q20 100 20 99 Z"/>
+  <path fill="#fffcf6" d="M31 36 Q32 28 40 28 L48 28 Q54 28 57 34 L87 91 Q90 100 82 100 L73 100 Q67 100 64 94 L38 44 Q35 38 31 36 Z"/>
+  <path fill="#ffe2c4" d="M67 98 Q71 100 73 88 L79 57 Q80 52 86 52 L100 52 L93 92 Q92 100 84 100 L73 100 Q69 100 67 98 Z"/>
+  <path fill="#fffcf6" d="M92 13 Q93 13 94 17 Q97 29 109 31 Q114 32 109 34 Q97 36 94 48 Q92 53 90 48 Q87 36 75 34 Q70 32 75 31 Q87 29 90 17 Q91 13 92 13 Z"/>
+</svg>

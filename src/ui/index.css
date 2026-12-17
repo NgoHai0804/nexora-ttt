@@ -200,10 +200,50 @@ h3 {
   }
 }
 
+/* Keep a wide hit area even with a thin track. The label and value share a line in narrow panels. */
+.nb-effort-row {
+  grid-template-columns: auto 1fr 6em;
+}
+.nb-effort-row > :last-child {
+  grid-area: 1 / 2;
+}
+@container (max-width: 19rem) {
+  .nb-effort-row {
+    grid-template-columns: 1fr auto;
+  }
+  .nb-effort-row > :last-child {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}
+.nb-effort-slider::-webkit-slider-thumb {
+  @apply size-4 appearance-none rounded-full border-2 border-solid border-blue-500 bg-white shadow-sm;
+}
+
+/* The model name takes the remaining space after the toolbar controls. */
+.nb-composer-tools {
+  container-type: inline-size;
+}
+@container (max-width: 320px) {
+  .nb-model-effort {
+    display: none;
+  }
+}
+@container (max-width: 270px) {
+  .nb-stop-label {
+    @apply sr-only;
+  }
+  .nb-composer-tools button[data-label] {
+    @apply gap-0 px-1;
+  }
+}
+
 /* An answer in the transcript: Inter at reading size (no serif, so Vietnamese diacritics render cleanly). Code stays
    monospaced. */
 .nb-answer {
-  @apply font-sans text-[0.9375rem] leading-[1.45];
+  @apply font-sans text-[0.9375rem] font-normal leading-[1.55] text-nb-fg/85;
+}
+.nb-answer .nb-markdown :is(strong, h1, h2, h3, h4, h5, h6) {
+  @apply font-medium text-nb-fg;
 }
 
 .nb-markdown {
@@ -243,6 +283,18 @@ h3 {
 }
 .nb-markdown blockquote {
   @apply border-l-2 border-nb-sky pl-2 text-nb-muted;
+}
+.nb-markdown hr {
+  @apply border-nb-border;
+}
+.nb-markdown .task-list-item {
+  @apply list-none;
+}
+.nb-card-markdown {
+  @apply min-w-0 text-xs leading-normal;
+}
+.nb-card-markdown > * + * {
+  @apply mt-1;
 }
 /* Tables: a rounded frame, a tinted header, lines between rows only. */
 .nb-table-frame {

@@ -27,6 +27,24 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+it('keeps the chosen tab or no target when other tabs join passively', async () => {
+  const controller = await Controller.create({
+    attacher: { attach: vi.fn() },
+    tabs,
+    epochStore: { read: async () => null, write: async () => undefined },
+  });
+  const session = controller.createSession();
+  session.shareTab(7);
+  session.shareTab(8, 'shared', false);
+  expect(session.activeTabId).toBe(7);
+  session.setActive(null);
+  session.shareTab(9, 'shared', false);
+  expect(session.activeTabId).toBeNull();
+  expect(() => session.setActive(10)).toThrow(LayerError);
+  session.setActive(8);
+  expect(session.activeTabId).toBe(8);
+});
+
 describe('release while attaching (an unshared tab is left detached)', () => {
   it('closes an attachment that completes after the tab was released', async () => {
     const pending = deferred<TabAttachment>();

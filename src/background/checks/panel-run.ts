@@ -48,8 +48,8 @@ defineCheck({
       );
       // The queue is in the run record too, so a worker restart would hand it back.
       const scope = (await chrome.storage.session.get('nexora.scope'))['nexora.scope'] as
-        { tabs: Record<string, { conversationId: string }> } | undefined;
-      const stored = await getRun(scope?.tabs[id]?.conversationId ?? '');
+        { live: string | null } | undefined;
+      const stored = await getRun(scope?.live ?? '');
       report.queueStored = !!stored?.steering.some(q => q.text === 'Also count the words');
       await waitForText(id, 'Answered with the steering.');
       const requests = (await (await fetch('http://localhost:8787/__llm/requests')).json()) as unknown[];

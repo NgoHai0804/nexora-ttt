@@ -103,3 +103,26 @@ describe('helpers', () => {
     ).toBe('a,"b,c"\n"""q""",x');
   });
 });
+
+it('renders GFM blocks and completes a streaming fence', () => {
+  const start = '# One\n\n## Two\n\n### Three\n\n- [x] Ready\n  - nested\n\n> ~~old~~\n\n---\n\n```js\nconst';
+  const html = render(start);
+  for (const part of [
+    '<h1>',
+    '<h2>',
+    '<h3>',
+    'type="checkbox"',
+    'checked=""',
+    '<li>nested',
+    '<blockquote>',
+    '<del>old</del>',
+    '<hr',
+    '<pre',
+    'language-js',
+    'Copy',
+  ])
+    expect(html).toContain(part);
+  const final = render(start + ' x = 1;\n```');
+  expect(final.split('<pre')[0]).toBe(html.split('<pre')[0]);
+  expect(final).toContain('const x = 1;');
+});

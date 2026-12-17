@@ -115,3 +115,50 @@ defineCheck({
     }
   },
 });
+
+defineCheck({
+  name: 'panel-current-tab',
+  title: 'Current page in a shared panel',
+  description: 'Switch tabs between a starter and a follow-up, then ask from an unsupported page.',
+  async run() {
+    await seedFixtureModel();
+    const first = await chrome.tabs.create({ url: FIXTURES + '/c-text.html', active: false });
+    const second = await chrome.tabs.create({ url: FIXTURES + '/g-writes.html', active: false });
+    const view = await openPanelTab();
+    const id = view.id!;
+    try {
+      await scriptReplies([{ text: 'Summary one' }, { text: 'Summary two' }, { text: 'No page' }]);
+      async function check(answer: string, target: number | null, marker?: string) {
+        await waitForText(id, answer);
+        const requests = (await (await fetch(FIXTURES + '/__llm/requests')).json()) as Array<{ messages: unknown[] }>;
+        const sent = JSON.stringify(requests.at(-1)?.messages);
+        const active = sent.match(/active tab: (none|\[\d+\])/g)?.at(-1);
+        if (
+          active !== 'active tab: ' + (target === null ? 'none' : '[' + target + ']') ||
+          (marker && !sent.includes(marker))
+        )
+          throw new Error('Wrong page for ' + answer + ': ' + active + ', expected ' + target);
+      }
+      await chrome.tabs.update(first.id!, { active: true });
+      await panel(id, 'click', { label: 'Summarize this page' });
+      await check('Summary one', first.id!, 'Controlled name');
+      await chrome.tabs.update(second.id!, { active: true });
+      await panel(id, 'type-send', { text: 'Tóm tắt trang này' });
+      await check('Summary two', second.id!, 'Delete draft');
+      await chrome.tabs.update(id, { active: true });
+      await panel(id, 'type-send', { text: 'What about this page?' });
+      await check('No page', null);
+
+      await scriptReplies([{ toolCalls: [{ name: 'read', input: {} }], delayMs: 1500 }, { text: 'Queued summary' }]);
+      await chrome.tabs.update(first.id!, { active: true });
+      await panel(id, 'type-send', { text: 'Read this page' });
+      await sleep(400);
+      await chrome.tabs.update(second.id!, { active: true });
+      await panel(id, 'type-send', { text: 'Now summarize this page' });
+      await check('Queued summary', second.id!, 'sent from tab [' + second.id + ']');
+      return { starter: true, followUp: true, unsupported: true, queued: true };
+    } finally {
+      await chrome.tabs.remove([id, first.id!, second.id!]);
+    }
+  },
+});

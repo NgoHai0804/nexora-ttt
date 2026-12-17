@@ -1,13 +1,10 @@
-// The activity block: a status line for the run, "Thinking…", "Working…" or "Waiting for you…" with the time so far
-// while it works, then "Worked for 12s", which opens one row per tool call in plain language, with its status, the
-// effect when the page did not react, how a write was allowed, and on expanding, the arguments (typed values masked),
-// the receipt and the error hint. Page strings are text nodes only.
-import { useEffect, useRef, useState } from 'react';
+// Each tool has its own expandable row. Only the live status needs a timer.
+import { useEffect, useState } from 'react';
 import type { ToolRow } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { activityLine, maskArgs } from './activity-label';
-import { ChevronIcon, SpinnerIcon } from '@src/ui/icons';
+import { SpinnerIcon } from '@src/ui/icons';
 
 /** What a working run is doing: waiting for the model, running a tool, or waiting for the user's answer. */
 export type Phase = 'thinking' | 'working' | 'waiting';
@@ -21,7 +18,7 @@ const PHASES: Record<Phase, MessageKey> = {
 const ICONS: Record<ToolRow['status'], string> = { running: '…', done: '✓', failed: '✗', skipped: '–', waiting: '!' };
 const TONES: Record<ToolRow['status'], string> = {
   running: 'text-nb-link',
-  done: 'text-emerald-600 dark:text-emerald-400',
+  done: 'text-nb-muted',
   failed: 'text-red-600 dark:text-red-400',
   skipped: 'text-nb-muted',
   waiting: 'text-amber-600 dark:text-amber-400',
@@ -50,66 +47,31 @@ export function elapsed(ms: number): string {
   return t('activity.seconds', { s });
 }
 
-/** The current time, every second while `live`. */
-function useNow(live: boolean): number {
+export function StatusLine({ phase, start }: { phase: Phase; start: number }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!live) return;
-    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [live]);
-  return now;
-}
-
-/**
- * `phase` is set while the run works and `start` is when it began, in ms; `end`, when its last reply came, gives
- * "Worked for" once it has stopped.
- */
-export function Activity({ rows, phase, start, end }: { rows: ToolRow[]; phase?: Phase; start: number; end?: number }) {
-  // While the run works the block opens, so its steps can be followed as they happen; it folds away again when the run
-  // stops. A choice made by hand during the run is left alone.
-  const live = !!phase;
-  const [open, setOpen] = useState(live);
-  const wasLive = useRef(live);
-  useEffect(() => {
-    if (live === wasLive.current) return;
-    wasLive.current = live;
-    setOpen(live);
-  }, [live]);
-  const now = useNow(!!phase);
-  const time = elapsed((phase ? now : (end ?? start)) - start);
-  const status = phase ? (
-    <>
+  }, []);
+  return (
+    <div role="status" data-role="run-status" className="flex items-center gap-1.5 text-sm text-nb-muted">
       <SpinnerIcon size={14} className="text-nb-link motion-safe:animate-spin" />
       <span>{t(PHASES[phase])}</span>
-      <span className="tabular-nums opacity-60">{time}</span>
-    </>
-  ) : (
-    <span>{t('activity.worked', { time })}</span>
-  );
-  return (
-    <div className="flex flex-col gap-1" data-role="activity">
-      {rows.length ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          className="flex items-center gap-1.5 self-start rounded-md py-0.5 pr-1 text-left text-nb-muted transition-colors hover:text-nb-fg"
-          onClick={() => setOpen(o => !o)}>
-          {status}
-          <ChevronIcon size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
-        </button>
-      ) : (
-        <div className="flex items-center gap-1.5 py-0.5 text-nb-muted">{status}</div>
-      )}
-      {open && rows.length ? (
-        <ul className="flex flex-col gap-0.5 rounded-xl border border-nb-border bg-nb-bg px-2.5 py-1.5 text-xs shadow-sm">
-          {rows.map(row => (
-            <Row key={row.toolCallId} row={row} />
-          ))}
-        </ul>
-      ) : null}
+      <span aria-live="off" className="tabular-nums opacity-60">
+        {elapsed(now - start)}
+      </span>
     </div>
+  );
+}
+
+export function StepList({ rows }: { rows: ToolRow[] }) {
+  if (!rows.length) return null;
+  return (
+    <ul data-role="activity" className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm leading-snug text-nb-muted">
+      {rows.map(row => (
+        <Row key={row.toolCallId} row={row} />
+      ))}
+    </ul>
   );
 }
 
@@ -123,10 +85,23 @@ function Row({ row }: { row: ToolRow }) {
       <button
         type="button"
         aria-expanded={open}
-        className="flex items-start gap-1.5 rounded-md px-1 py-0.5 text-left hover:bg-nb-surface"
+        className="-mx-1 flex items-start gap-1.5 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-nb-surface hover:text-nb-fg aria-expanded:bg-nb-surface aria-expanded:text-nb-fg"
         onClick={() => setOpen(o => !o)}>
-        <span aria-hidden className={`w-3 shrink-0 text-center font-semibold ${TONES[row.status]}`}>
-          {ICONS[row.status]}
+        <span aria-hidden className={`w-3.5 shrink-0 text-center font-semibold ${TONES[row.status]}`}>
+          {row.status === 'done' ? (
+            <svg
+              className="mt-0.5 size-3.5 opacity-75"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round">
+              <rect x="1.5" y="2" width="13" height="12" rx="2.5" />
+              <path d="m4.5 6 2 2-2 2M8.5 10h3" />
+            </svg>
+          ) : (
+            ICONS[row.status]
+          )}
         </span>
         <span className="min-w-0 flex-1 break-words">
           {line.label}
@@ -145,7 +120,7 @@ function Row({ row }: { row: ToolRow }) {
         />
       ) : null}
       {line.details.map(d => (
-        <span key={d} className="ml-5 text-[0.6875rem] text-nb-muted">
+        <span key={d} className="ml-5 break-words text-xs leading-snug text-nb-muted">
           {d}
         </span>
       ))}

@@ -31,7 +31,17 @@ import { installTestHook } from './test-hook';
 import { useLauncherShortcuts } from '@src/ui/skills';
 import type { LauncherShortcut } from '@src/ui/skills';
 import { AutoNotice } from '@src/ui/auto-notice';
-import { HistoryIcon, LogoMark, NewChatIcon, SettingsIcon } from '@src/ui/icons';
+import {
+  ChevronIcon,
+  GlobeIcon,
+  HistoryIcon,
+  InfoIcon,
+  ListIcon,
+  LogoMark,
+  NewChatIcon,
+  SettingsIcon,
+  StarIcon,
+} from '@src/ui/icons';
 import { IconButton } from '@src/ui/kit';
 
 const NO_PROVIDERS: ProviderConfig[] = [];
@@ -42,9 +52,9 @@ const TAB_SYNC_MS = 4000;
 
 /** The starters a new conversation offers when no shortcut is pinned: a short label and the text it sends. */
 const STARTERS = [
-  { label: 'panel.starter.explain', text: 'panel.starter.explainText' },
-  { label: 'panel.starter.summarize', text: 'panel.starter.summarizeText' },
-  { label: 'panel.starter.news', text: 'panel.starter.newsText' },
+  { icon: InfoIcon, label: 'panel.starter.explain', text: 'panel.starter.explainText' },
+  { icon: ListIcon, label: 'panel.starter.summarize', text: 'panel.starter.summarizeText' },
+  { icon: GlobeIcon, label: 'panel.starter.news', text: 'panel.starter.newsText' },
 ] as const;
 
 /**
@@ -368,11 +378,23 @@ export function App() {
   };
 
   if (failure) return <p className="p-4 text-sm text-red-700 dark:text-red-300">{failure}</p>;
-  // The quick start above the composer: at most three pinned shortcuts, or the fixed starters.
+  // The quick start below the greeting: at most three pinned shortcuts, or the fixed starters.
   const pinned = shortcuts.filter(s => s.pinned).slice(0, 3);
   const starters = pinned.length
-    ? pinned.map(s => ({ key: s.id, label: s.description || `/${s.name}`, title: s.text, run: () => runShortcut(s) }))
-    : STARTERS.map(s => ({ key: s.label, label: t(s.label), title: t(s.text), run: () => sendMessage(t(s.text)) }));
+    ? pinned.map(s => ({
+        icon: StarIcon,
+        key: s.id,
+        label: s.description || `/${s.name}`,
+        title: s.text,
+        run: () => runShortcut(s),
+      }))
+    : STARTERS.map(s => ({
+        icon: s.icon,
+        key: s.label,
+        label: t(s.label),
+        title: t(s.text),
+        run: () => sendMessage(t(s.text)),
+      }));
   const empty = !state.entries.length && !state.streaming;
 
   return (
@@ -436,32 +458,34 @@ export function App() {
         />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-            {state.loaded ? <LogoMark size={40} className="text-nb-accent" /> : null}
+          <div className="m-auto flex w-full max-w-sm shrink-0 flex-col items-center px-5 py-6 text-center">
             {state.loaded ? (
-              <p className="max-w-xs text-[1.5rem] font-normal leading-tight text-nb-fg">{t('panel.empty')}</p>
+              <>
+                <LogoMark size={52} className="mb-4 drop-shadow-sm" />
+                <p className="text-[1.5rem] font-medium leading-tight tracking-tight text-nb-fg">{t('panel.empty')}</p>
+              </>
             ) : (
               <p className="text-sm text-nb-muted">{t('panel.loading')}</p>
             )}
+            {state.loaded && models.length > 0 && !whatsNew ? (
+              <ul className="mt-6 flex w-full max-w-[21rem] flex-col gap-2" aria-label={t('panel.starters')}>
+                {starters.map(({ key, icon: Icon, title, label, run }) => (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      title={title}
+                      disabled={!model}
+                      onClick={run}
+                      className="group flex w-full items-center gap-3 rounded-xl border border-nb-border bg-nb-bg/80 px-3.5 py-3 text-left text-[0.9375rem] text-nb-fg transition-colors hover:border-nb-accent/60 hover:bg-nb-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:opacity-40">
+                      <Icon size={16} className="text-nb-link" />
+                      <span className="min-w-0 flex-1 break-words">{label}</span>
+                      <ChevronIcon size={14} className="text-nb-muted/60 group-hover:text-nb-link" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
-          {/* With no model, the no-model card above the composer takes the quick start's place. */}
-          {/* The quick start stays hidden while the What's new card shows. */}
-          {state.loaded && models.length && !whatsNew ? (
-            <ul className="flex flex-col items-start gap-2 px-3 pb-2" aria-label={t('panel.starters')}>
-              {starters.map(s => (
-                <li key={s.key} className="max-w-full">
-                  <button
-                    type="button"
-                    title={s.title}
-                    disabled={!model}
-                    className="max-w-full truncate rounded-full border border-nb-border/60 bg-nb-bg px-4 py-2 text-[0.9375rem] text-nb-fg shadow-sm transition-colors hover:bg-nb-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:opacity-40"
-                    onClick={s.run}>
-                    {s.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       )}
       <HistoryDrawer

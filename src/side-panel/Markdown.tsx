@@ -198,8 +198,12 @@ const schema = {
 };
 
 export function Markdown({ text }: { text: string }) {
+  return <MarkdownText text={text} className="" />;
+}
+
+export function MarkdownText({ text, className = 'nb-card-markdown' }: { text: string; className?: string }) {
   return (
-    <div className="nb-markdown">
+    <div className={['nb-markdown', className].filter(Boolean).join(' ')}>
       <ReactMarkdown
         skipHtml
         remarkPlugins={[remarkGfm]}

@@ -3,6 +3,7 @@
 // tab before the run and sends its text as the user's message with its mode; a start page on a blocked site is refused
 // before anything is sent; Settings → Shortcuts lists them.
 import { deleteShortcut, listShortcuts, saveShortcut } from '@src/store/shortcuts';
+import { settingsStorage } from '@src/store/settings';
 import { getConversation } from '@src/store/conversations';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
@@ -66,7 +67,7 @@ defineCheck({
       const pinnedOnEmpty =
         empty.body.includes('Say the title of the start page') &&
         !empty.body.includes('A start page on a blocked site') &&
-        !empty.body.includes('Star us on GitHub');
+        !empty.body.includes('Explain this page');
 
       // The blocked start page: nothing is sent, the panel says why.
       await panel(id, 'type-send', { text: '/blocked' });
@@ -81,8 +82,8 @@ defineCheck({
       const tab = await chrome.tabs.get(id);
       const userText = await lastUserText();
       const scope = (await chrome.storage.session.get('nexora.scope'))['nexora.scope'] as
-        { tabs: Record<string, { conversationId: string }> } | undefined;
-      const conversation = await getConversation(scope?.tabs[id]?.conversationId ?? '');
+        { live: string | null } | undefined;
+      const conversation = await getConversation(scope?.live ?? '');
       const image = await chrome.tabs.captureVisibleTab(view.windowId, { format: 'png' });
 
       const settings = await chrome.tabs.create({
@@ -114,7 +115,7 @@ defineCheck({
         modeAuto: conversation?.mode === 'auto',
         messageShown: after.transcript.includes('Kq7Shortcut'),
         settingsList: settingsPage.includes('/page-title'),
-        startersShown: ['Star us on GitHub', 'Summarize this page', 'Today on Hacker News'].every(x =>
+        startersShown: ['Explain this page', 'Summarize this page', 'Today on Hacker News'].every(x =>
           starters.includes(x),
         ),
         starterSent: starterText.includes('Summarize this page in a few bullet points.'),
@@ -137,6 +138,41 @@ defineCheck({
       for (const s of await listShortcuts()) await deleteShortcut(s.id);
       await chrome.tabs.remove(view.id!).catch(() => undefined);
       await chrome.tabs.remove(page.id!).catch(() => undefined);
+    }
+  },
+});
+
+defineCheck({
+  name: 'panel-starters',
+  title: 'Centered chat starters',
+  description: 'Check the new chat layout in a narrow window with Vietnamese labels and both themes.',
+  async run() {
+    await seedFixtureModel();
+    const original = await settingsStorage.get();
+    const page = await chrome.tabs.create({ url: FIXTURE_ORIGIN + '/c-text.html', active: false });
+    await waitForLoad(page.id!);
+    const win = await chrome.windows.create({
+      url: chrome.runtime.getURL('/sidepanel.html#tab=' + page.id),
+      width: 475,
+      height: 860,
+      focused: true,
+    });
+    const view = win?.tabs?.[0];
+    if (!view?.id || !win?.id) throw new Error('Missing panel window');
+    const images: Record<string, string> = {};
+    try {
+      await waitForLoad(view.id);
+      await chrome.windows.update(win.id, { width: 475, height: 860 });
+      for (const theme of ['dark', 'light'] as const) {
+        await settingsStorage.set({ ...original, theme, uiLanguage: 'vi' });
+        await sleep(850);
+        if (!(await panel(page.id!, 'starter-layout')).ok) throw new Error('Missing or misaligned starter content');
+        images[theme] = await chrome.tabs.captureVisibleTab(win.id, { format: 'png' });
+      }
+      return images;
+    } finally {
+      await settingsStorage.set(original);
+      await chrome.tabs.remove([view.id, page.id!]);
     }
   },
 });

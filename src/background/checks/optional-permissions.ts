@@ -136,7 +136,7 @@ defineCheck({
       report.notificationSkipped = true;
 
       // Saving in Auto mode: the card still asks, and Save without a click is refused and leaves it open.
-      await panel(id, 'select', { label: 'Mode', value: 'auto' }).catch(() => undefined);
+      await panel(id, 'key', { key: 'P', ctrl: true, shift: true });
       await scriptReplies([
         {
           toolCalls: [

@@ -1,6 +1,6 @@
-// Cards. Titles and fixed lines are the extension's own strings; page and agent text is shown as plain text with
-// control, zero-width and bidirectional characters removed. A card never takes focus when it appears, and its keys work
-// only while it has focus.
+// Fixed titles identify the card. Page text stays plain, and only agent text uses sanitised Markdown.
+// A card never takes focus when it appears.
+import { MarkdownText } from './Markdown';
 import { useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { OpenPrompt } from '@src/ui/protocol';
@@ -112,7 +112,12 @@ function WriteCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
       <Line>{t('card.onSite', { site: site || t('card.noSite') })}</Line>
       {d.frameHost ? <Line muted>{t('card.frameHost', { host: plain(d.frameHost) })}</Line> : null}
       {d.destinationHost ? <Line muted>{t('card.destinationHost', { host: plain(d.destinationHost) })}</Line> : null}
-      {d.intent ? <Line muted>{t('card.agentPurpose', { purpose: plain(d.intent) })}</Line> : null}
+      {d.intent ? (
+        <div className="text-xs text-nb-muted">
+          {t('card.agentPurpose', { purpose: '' })}
+          <MarkdownText text={block(d.intent)} />
+        </div>
+      ) : null}
       {script ? (
         <pre
           aria-label={t('card.script.code')}
@@ -189,7 +194,7 @@ function TakeoverCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unkn
   const d = prompt.data;
   return (
     <Frame title={t('card.takeover.title')} tone="agent">
-      <Line>{plain(d.message)}</Line>
+      <MarkdownText text={block(d.message)} />
       <Line>{t('card.onSite', { site: plain(d.site) || t('card.noSite') })}</Line>
       <Line muted>{t('card.takeover.secrets')}</Line>
       <Buttons>
@@ -212,34 +217,115 @@ function InputCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unknown
   const [value, setValue] = useState('');
   /** An answer that looks like a card number is held once, with the composer's warning. */
   const [held, setHeld] = useState<string | null>(null);
-  const site = plain(d.site);
+  const options = (d.options ?? []) as { label: string; description?: string }[];
+  const multiple = d.multiple === true;
+  const [selected, setSelected] = useState<number[]>([]);
+  const response = selected.length
+    ? options
+        .filter((_, i) => selected.includes(i))
+        .map(o => o.label)
+        .join(', ')
+    : value;
+  const groupLabel = t(multiple ? 'card.input.many' : 'card.input.one');
+  function choose(index: number) {
+    setValue('');
+    setHeld(null);
+    setSelected(prev =>
+      !multiple ? [index] : prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index],
+    );
+  }
+  function submit() {
+    if (!response.trim()) return;
+    if (held !== response && containsCardNumber(response)) {
+      setHeld(response);
+      return;
+    }
+    answer({ outcome: 'continue', data: response });
+  }
+  function onKeyDown(e: KeyboardEvent<HTMLElement>) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      e.preventDefault();
+      answer({ outcome: 'cancel' });
+      return;
+    }
+    if (!options.length) return;
+    const fields = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-answer]')];
+    const i = fields.indexOf(e.target as HTMLElement);
+    if (i < 0 && e.target !== e.currentTarget) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = e.key === 'ArrowDown' ? i + 1 : i <= 0 ? options.length : i - 1;
+      fields[next % fields.length].focus();
+    } else if (i >= 0 && i < options.length && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.key === 'Enter' && selected.includes(i)) submit();
+      else choose(i);
+    }
+  }
   return (
-    <Frame title={t('card.input.title')} tone="agent">
-      <blockquote className="border-l-2 border-nb-sky pl-2">{plain(d.message)}</blockquote>
-      <Line muted>{t('card.onSite', { site: site || t('card.noSite') })}</Line>
+    <Frame title={t('card.input.title')} tone="agent" onKeyDown={onKeyDown}>
+      {d.header ? <strong className="break-words">{plain(d.header)}</strong> : null}
+      <blockquote className="border-l-2 border-nb-sky pl-2">
+        <MarkdownText text={block(d.message)} />
+      </blockquote>
+      <Line muted>{t('card.onSite', { site: plain(d.site) || t('card.noSite') })}</Line>
       <Line muted>{t('card.input.noSecrets')}</Line>
-      {held !== null && held === value ? (
+      {options.length ? (
+        <div className="flex flex-col gap-1" role={multiple ? 'group' : 'radiogroup'} aria-label={groupLabel}>
+          <Line muted>{groupLabel}</Line>
+          {options.map((option, i) => {
+            const checked = selected.includes(i);
+            return (
+              <button
+                key={i}
+                data-answer
+                type="button"
+                role={multiple ? 'checkbox' : 'radio'}
+                aria-checked={checked}
+                tabIndex={multiple || i === (selected[0] ?? 0) ? 0 : -1}
+                className="flex items-start gap-2 rounded-lg border border-nb-border px-2 py-1.5 text-left aria-checked:border-nb-accent aria-checked:bg-nb-surface"
+                onClick={() => choose(i)}>
+                <span aria-hidden className={multiple ? '' : 'rounded-full'}>
+                  {multiple ? (checked ? '☑' : '☐') : checked ? '◉' : '○'}
+                </span>
+                <span className="min-w-0 whitespace-pre-wrap break-words font-medium">
+                  {block(option.label)}
+                  {option.description ? (
+                    <span className="block text-xs font-normal text-nb-muted">{plain(option.description)}</span>
+                  ) : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      {held !== null && held === response ? (
         <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">
           {t('composer.cardWarning')} {t('card.input.sendAgain')}
         </p>
       ) : null}
       <form
-        className="flex gap-2"
+        className="flex flex-wrap gap-2"
         onSubmit={e => {
           e.preventDefault();
-          if (held !== value && containsCardNumber(value)) {
-            setHeld(value);
-            return;
-          }
-          answer({ outcome: 'continue', data: value });
+          submit();
         }}>
         <input
+          data-answer
           aria-label={t('card.input.answer')}
+          placeholder={options.length ? t('card.input.custom') : undefined}
           value={value}
-          onChange={e => setValue(e.target.value)}
+          onChange={e => {
+            setSelected([]);
+            setHeld(null);
+            setValue(e.target.value);
+          }}
           className="min-w-0 flex-1 rounded-lg border border-nb-border bg-nb-bg px-2 py-1 text-sm focus:border-nb-accent focus:outline-none focus:ring-2 focus:ring-nb-accent/25"
         />
-        <button type="submit" className={primary}>
+        <button type="submit" disabled={!response.trim()} className={primary}>
           {t('composer.send')}
         </button>
         <button type="button" className={secondary} onClick={() => answer({ outcome: 'cancel' })}>
@@ -342,9 +428,10 @@ function SkillSaveCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unk
       }
       tone="write">
       <Line>{enabled ? t('card.skill.agentWroteOn') : t('card.skill.agentWroteOff')}</Line>
-      <Line muted>
-        {t('card.skill.descriptionLine', { description: plain(d.description) || t('card.skill.none') })}
-      </Line>
+      <div className="text-xs text-nb-muted">
+        {t('card.skill.descriptionLine', { description: '' })}
+        <MarkdownText text={block(d.description) || t('card.skill.none')} />
+      </div>
       <Line muted>
         {t('card.skill.onSites', { sites: scope.length ? scope.join(', ') : t('card.skill.allSites') })}
       </Line>
@@ -401,7 +488,7 @@ function SkillSaveCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unk
 export function Cards({ prompts, answer }: { prompts: OpenPrompt[]; answer: (id: string, a: unknown) => void }) {
   if (!prompts.length) return null;
   return (
-    <div className="flex flex-col gap-2 px-2 pb-2">
+    <div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto px-2 pb-2">
       {prompts.map(p => {
         const reply = (a: unknown) => answer(p.id, a);
         switch (p.kind) {

@@ -43,12 +43,6 @@ export function assistantDisplay(entry: EntryOf<'message'>): Extract<DisplayEntr
     .filter(p => p.type === 'text')
     .map(p => (p as { text: string }).text)
     .join('');
-  const tools: ToolRow[] = entry.message.parts
-    .filter(p => p.type === 'tool-call')
-    .map(p => {
-      const call = p as Extract<typeof p, { type: 'tool-call' }>;
-      return { toolCallId: call.toolCallId, tool: call.toolName, args: call.input, status: 'running' };
-    });
   return {
     kind: 'assistant',
     id: entry.id,
@@ -59,14 +53,22 @@ export function assistantDisplay(entry: EntryOf<'message'>): Extract<DisplayEntr
     durationMs: entry.meta?.durationMs,
     runStartedAt: entry.meta?.runStartedAt,
     stopReason: entry.meta?.stopReason,
-    tools,
+    // A proposed call has not started. The panel appends rows on tool_execution_start or a skipped result.
+    tools: [],
   };
 }
 
 /** Builds the display entries of a branch. */
 export function toDisplay(branch: Entry[]): DisplayEntry[] {
   const out: DisplayEntry[] = [];
-  const rows = new Map<string, ToolRow>();
+  // On reopen, replay only calls with an intent or a result. Later calls in a batch may still be queued.
+  const calls = new Map<string, { row: ToolRow; tools: ToolRow[] }>();
+  function showCall(id: string) {
+    const call = calls.get(id);
+    if (!call) return;
+    if (!call.tools.includes(call.row)) call.tools.push(call.row);
+    return call.row;
+  }
   for (const e of branch) {
     if (e.type === 'message') {
       if (e.appOwned) continue;
@@ -74,12 +76,18 @@ export function toDisplay(branch: Entry[]): DisplayEntry[] {
         out.push(userDisplay(e));
       } else if (e.message.role === 'assistant') {
         const display = assistantDisplay(e);
-        for (const row of display.tools) rows.set(row.toolCallId, row);
+        for (const part of e.message.parts) {
+          if (part.type !== 'tool-call') continue;
+          calls.set(part.toolCallId, {
+            tools: display.tools,
+            row: { toolCallId: part.toolCallId, tool: part.toolName, args: part.input, status: 'running' },
+          });
+        }
         out.push(display);
       } else {
         for (const p of e.message.parts) {
           if (p.type !== 'tool-result') continue;
-          const row = rows.get(p.toolCallId);
+          const row = showCall(p.toolCallId);
           if (!row) continue;
           row.text = p.text;
           row.result = e.result;
@@ -89,6 +97,8 @@ export function toDisplay(branch: Entry[]): DisplayEntry[] {
           row.status = skipped ? 'skipped' : p.isError ? 'failed' : 'done';
         }
       }
+    } else if (e.type === 'intent') {
+      showCall(e.toolCallId);
     } else if (e.type === 'ui' && e.kind === 'download') {
       const data = e.data as { name: string; downloadId: number; bytes: number };
       out.push({

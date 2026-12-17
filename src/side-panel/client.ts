@@ -43,6 +43,17 @@ export class PanelClient {
   }
 
   send(command: PanelCommand): void {
+    // The shared panel can stay open across many tab switches.
+    if (command.type === 'send' || command.type === 'queue') {
+      void currentTabId(chrome.tabs.TAB_ID_NONE)
+        .catch(() => chrome.tabs.TAB_ID_NONE)
+        .then(tabId => this.#post({ ...command, tabId }));
+      return;
+    }
+    this.#post(command);
+  }
+
+  #post(command: PanelCommand): void {
     try {
       this.#connect().postMessage(command);
     } catch {
@@ -67,17 +78,11 @@ export class PanelClient {
   }
 }
 
-/** The tab this panel belongs to: the active tab of its window when the panel loads. */
+/** Initial tab for the panel subscription. */
 export async function panelTabId(): Promise<number> {
-  // Unattended checks open the panel page in a tab of its own and name the tab it stands for. Only autorun builds read
-  // this; a normal build takes nothing from the address.
-  if (import.meta.env.WXT_AUTORUN_URL) {
-    const named = /[#&]tab=(\d+)/.exec(location.hash)?.[1];
-    if (named) return Number(named);
-  }
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined) throw new Error('The panel has no tab');
-  return tab.id;
+  const tabId = await currentTabId(chrome.tabs.TAB_ID_NONE);
+  if (tabId === chrome.tabs.TAB_ID_NONE) throw new Error('The panel has no tab');
+  return tabId;
 }
 
 /**

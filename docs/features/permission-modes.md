@@ -6,6 +6,7 @@ Bạn quyết định agent được tự thay đổi bao nhiêu, và **không l
 
 ## Hành vi người dùng thấy
 
+- Bấm biểu tượng tia sét cạnh mic hoặc nhấn Ctrl+Shift+P (⌘⇧P trên Mac) để chuyển giữa Ask và Auto cho hội thoại hiện tại hoặc tiếp theo. Nút vẫn hiện khi ẩn mic. Lần đầu bật Auto, bạn sẽ thấy giải thích về quyền. Quy tắc Ask của từng site vẫn có hiệu lực và việc chạy mã trên trang luôn cần bạn xác nhận.
 - **Đọc và di chuyển** (đọc trang, bấm liên kết, cuộn, chuyển tab) **không bao giờ hỏi**.
 - **Một thao tác ghi được phát hiện** (nộp, gửi, xóa, tải lên):
   - hỏi bạn trước ở **chế độ Ask** (mặc định),

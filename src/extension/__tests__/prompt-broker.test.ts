@@ -101,3 +101,25 @@ describe('PromptBroker', () => {
     expect(await b.userPrompt().confirm({ ...request, tabId: 99 }, new AbortController().signal)).toBe('decline');
   });
 });
+
+it('passes input choices and returns a single string or withdraws the question', async () => {
+  for (const cancel of [false, true]) {
+    const { b } = broker();
+    const signal = new AbortController();
+    const data = {
+      message: 'Choose',
+      options: [{ label: 'Red' }, { label: 'Blue' }],
+      header: 'Palette',
+      multiple: true,
+    };
+    const pending = b.userPrompt().ask({ ...data, id: 'a', tabId: 7, kind: 'input', origin: '' }, signal.signal);
+    await new Promise(r => setTimeout(r, 0));
+    const [question] = b.promptsOf('c1');
+    expect(question.data).toMatchObject({ ...data, site: 'mail.example.com' });
+    const result = { outcome: 'continue', data: 'Red, Blue' };
+    if (cancel) signal.abort();
+    else await b.answer(question.id, result);
+    expect(await pending).toEqual(cancel ? { outcome: 'cancel' } : result);
+    expect(b.promptsOf('c1')).toEqual([]);
+  }
+});

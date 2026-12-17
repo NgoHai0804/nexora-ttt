@@ -50,7 +50,7 @@ describe('cards', () => {
       }),
     );
     expect(html).toMatch(/<h2[^>]*>Send this\?<\/h2>/);
-    expect(html).toContain('Agent&#x27;s purpose (its own words): Send the reply');
+    expect(html).toMatch(/Agent&#x27;s purpose \(its own words\): .*<p>Send the reply<\/p>/);
     expect(html).toContain('>Allow on this site<');
     // The button no longer names the site, so the card's own line does.
     expect(html).toContain('on mail.example.com');
@@ -132,5 +132,44 @@ describe('cards', () => {
     expect(containsCardNumber('my card is 4242 4242 4242 4242 thanks')).toBe(true);
     expect(containsCardNumber('order 4242 4242 4242 4241')).toBe(false);
     expect(containsCardNumber('call 555-1234')).toBe(false);
+  });
+});
+
+describe('questions', () => {
+  const options = [{ label: 'Red', description: 'Warm' }, { label: 'Blue' }, { label: 'Green' }];
+  it.each([true, false])('presents all choices with multiple=%s', multiple => {
+    const html = render(
+      card('ask-input', {
+        header: 'Palette',
+        message: '**Choose**\n\n- `code`\n\n[bad](javascript:alert(1)) ![pic](https://img.example/a)',
+        options,
+        multiple,
+        site: '# **plain**',
+      }),
+    );
+    expect(html.match(multiple ? /role="checkbox"/g : /role="radio"/g)).toHaveLength(3);
+    for (const part of [
+      'Palette',
+      'Warm',
+      '<strong>Choose</strong>',
+      '<ul>',
+      '<code>code</code>',
+      '# **plain**',
+      'Your answer',
+      'Skip',
+      'disabled=""',
+      'img.example',
+    ])
+      expect(html).toContain(part);
+    expect(html).not.toMatch(/<img|javascript:/);
+  });
+  it('keeps page labels literal and distinguishes takeover from input', () => {
+    expect(render(card('write-card', { target: '**Send**', intent: '**plan**' }))).toMatch(
+      /\*\*Send\*\*.*<strong>plan<\/strong>/,
+    );
+    expect(render(card('ask-input', { options: [] }))).not.toContain('role="radio"');
+    const html = render(card('ask-takeover', { message: '**Login**', options }));
+    expect(html).toContain('<strong>Login</strong>');
+    expect(html).not.toMatch(/Warm|Your answer/);
   });
 });

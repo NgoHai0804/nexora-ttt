@@ -1,7 +1,4 @@
-// The transcript: the user's messages, answers as sanitised Markdown, notices. The replies of one run share one
-// activity block. Under a user's message, on hover: its time, Copy, Edit and Restart from here. Under an answer,
-// always: Copy and its time. Retry after an error. A new turn keeps the question in view; auto-scroll resumes only at
-// the bottom, with a jump-to-latest arrow otherwise.
+// Replies appear in order with their own tool steps, answer and actions.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { AttachmentRef, DisplayEntry, ToolRow } from '@src/ui/protocol';
@@ -11,7 +8,7 @@ import { t, useLanguage } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import en from '@src/ui/locales/en.json';
 import { Markdown } from './Markdown';
-import { Activity, phaseOf } from './Activity';
+import { StepList, StatusLine, phaseOf } from './Activity';
 import { messageTime, messageTimeFull } from './message-time';
 import { ArrowDownIcon, CheckIcon, CopyIcon, FileIcon, PencilIcon, RestartIcon } from '@src/ui/icons';
 import { useGrantedPermissions } from '@src/ui/optional-permissions';
@@ -26,46 +23,9 @@ export interface MessageActions {
 }
 
 type AssistantEntry = Extract<DisplayEntry, { kind: 'assistant' }>;
-type Opened = { messageId: string };
-type RunItem = { kind: 'run'; id: string; replies: AssistantEntry[]; opened?: Opened; start: number };
-type Item = Exclude<DisplayEntry, AssistantEntry> | RunItem;
-
 /** When the run that wrote a reply began; a reply stored without it, from when its model call began. */
 function runStart(e: AssistantEntry): number {
   return e.runStartedAt ? Date.parse(e.runStartedAt) : Date.parse(e.at) - (e.durationMs ?? 0);
-}
-
-/**
- * Consecutive replies form one run: one activity block, then the answers. The page the loop read when the run began,
- * attached to the user's message before it, is the run's first step. A run's time starts when it began, or at the
- * message or reply above it when that came later (a message sent while it worked, a file saved between replies).
- * `floor` is the time of the last message or reply, where the next run's time starts at the latest.
- */
-function group(entries: DisplayEntry[]): { items: Item[]; floor: number } {
-  const items: Item[] = [];
-  let opened: Opened | undefined;
-  let floor = 0;
-  for (const e of entries) {
-    const last = items.at(-1);
-    if (e.kind === 'assistant') {
-      if (last?.kind === 'run') last.replies.push(e);
-      else {
-        items.push({
-          kind: 'run',
-          id: e.id,
-          replies: [e],
-          start: Math.max(floor, runStart(e)),
-          ...(opened ? { opened } : {}),
-        });
-        opened = undefined;
-      }
-    } else {
-      if (e.kind === 'user') opened = e.opened ? { messageId: e.id } : undefined;
-      items.push(e);
-    }
-    if (e.kind === 'assistant' || e.kind === 'user') floor = Math.max(floor, Date.parse(e.at) || 0);
-  }
-  return { items, floor };
 }
 
 export function Transcript({
@@ -98,15 +58,40 @@ export function Transcript({
   });
 
   const now = useMinute();
-  const { items, floor } = group(entries);
-  const lastItem = items.at(-1);
+  const lastItem = entries.at(-1);
   const pending = streaming && !entries.some(e => e.id === streaming.id) ? streaming : null;
-  // The working run's block is the last one; before its first reply, its status line stands alone.
-  const working = !!live || !!pending;
-  const liveRun = working && lastItem?.kind === 'run' ? lastItem : undefined;
-  // Every block after the last user message belongs to the working run, also one a saved file split off: none of them
-  // shows its answer's line until the run stops.
-  const settledBefore = working ? items.findLastIndex(i => i.kind === 'user') + 1 : items.length;
+  const working = !!live || !!streaming;
+  const lastUserIndex = entries.findLastIndex(e => e.kind === 'user');
+  const turn = entries.slice(lastUserIndex + 1).filter((e): e is AssistantEntry => e.kind === 'assistant');
+  const start = live?.startedAt ? Date.parse(live.startedAt) : turn.length ? runStart(turn[0]) : 0;
+  const floor = lastUserIndex < 0 ? 0 : Date.parse(entries[lastUserIndex].at);
+  const items = entries.map((item, i) => {
+    const answer = item.kind === 'assistant' ? (streaming?.id === item.id ? streaming.text : item.text) : '';
+    const rows = item.kind === 'assistant' ? runRows(item.tools) : [];
+    if (item.kind === 'assistant' && !rows.length && !answer) return null;
+    return (
+      <li
+        key={item.id}
+        className={
+          item.kind === 'user'
+            ? 'mt-4 flex flex-col gap-3 first:mt-0'
+            : item.kind === 'assistant' && !answer
+              ? ''
+              : 'mt-1.5'
+        }>
+        <ItemView
+          item={item}
+          now={now}
+          answer={answer}
+          rows={rows}
+          settled={!working || i < lastUserIndex}
+          actions={actions}
+          retry={item === lastItem && item.kind === 'notice' && item.tone === 'error'}
+        />
+        {item.kind === 'user' && item.opened ? <StepList rows={runRows([], { messageId: item.id })} /> : null}
+      </li>
+    );
+  });
   return (
     <div className="relative min-h-0 flex-1">
       <div
@@ -116,34 +101,24 @@ export function Transcript({
           const el = e.currentTarget;
           setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40);
         }}>
-        <ol className="flex flex-col gap-6" aria-label={t('panel.transcript')} data-role="transcript">
-          {items.map((item, i) => (
-            <li key={item.id}>
-              <ItemView
-                item={item}
-                now={now}
-                streaming={streaming}
-                live={item === liveRun ? { waiting: !!live?.waiting } : undefined}
-                settled={i < settledBefore}
-                actions={actions}
-                retry={item === lastItem && item.kind === 'notice' && item.tone === 'error'}
-              />
-            </li>
-          ))}
-          {working && !liveRun ? (
-            <li className="text-sm">
-              <Activity
-                rows={[]}
-                phase={live?.waiting ? 'waiting' : 'thinking'}
-                start={Math.max(floor, live?.startedAt ? Date.parse(live.startedAt) : 0) || Date.now()}
-              />
-            </li>
-          ) : null}
+        <ol className="flex flex-col gap-0.5" aria-label={t('panel.transcript')} data-role="transcript">
+          {items}
           {pending?.text ? (
-            <li>
+            <li className="mt-1.5">
               <div className="nb-answer">
                 <Markdown text={pending.text} />
               </div>
+            </li>
+          ) : null}
+          {working ? (
+            <li className="mt-1">
+              <StatusLine
+                phase={phaseOf(
+                  turn.flatMap(e => e.tools),
+                  !!live?.waiting,
+                )}
+                start={Math.max(floor, start) || Date.now()}
+              />
             </li>
           ) : null}
         </ol>
@@ -224,16 +199,16 @@ function CopyButton({ text }: { text: string }) {
 function ItemView({
   item,
   now,
-  streaming,
-  live,
+  answer,
+  rows,
   settled,
   actions,
   retry,
 }: {
-  item: Item;
+  item: DisplayEntry;
   now: number;
-  streaming: { id: string; text: string } | null;
-  live?: { waiting: boolean };
+  answer: string;
+  rows: ToolRow[];
   /** The run this block belongs to has stopped. */
   settled: boolean;
   actions?: MessageActions;
@@ -271,7 +246,31 @@ function ItemView({
     );
   }
   if (item.kind === 'download') return <SavedFile name={item.name} downloadId={item.downloadId} bytes={item.bytes} />;
-  return <RunView item={item} now={now} streaming={streaming} live={live} settled={settled} />;
+  return (
+    <div className="group/reply flex flex-col gap-1.5 text-sm" data-role="assistant">
+      {answer ? (
+        <div className="nb-answer">
+          <Markdown text={answer} />
+        </div>
+      ) : null}
+      {rows.length || (settled && answer) ? (
+        <div className="flex items-start justify-between gap-1">
+          <StepList rows={rows} />
+          {settled && answer ? (
+            <div
+              className={
+                rows.length
+                  ? 'flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100'
+                  : '-ml-1 flex items-center gap-0.5'
+              }>
+              <CopyButton text={answer} />
+              <Time at={item.at} now={now} />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -362,12 +361,12 @@ function UserMessage({
   return (
     <div className="group relative ml-8 flex flex-col items-end">
       <div
-        className="flex max-w-full flex-col gap-1 whitespace-pre-wrap break-words rounded-2xl bg-nb-surface px-3.5 py-2 text-[0.9375rem] leading-normal"
+        className="flex max-w-full flex-col gap-1 whitespace-pre-wrap break-words rounded-2xl bg-orange-300 px-3.5 py-2 text-[0.9375rem] leading-normal text-orange-950 dark:bg-orange-400 [&_[data-role=chips]]:text-nb-fg"
         data-role="user">
         {(quotes ?? []).map((q, i) => (
-          <blockquote key={i} className="border-l-2 border-nb-sky pl-2 text-xs">
+          <blockquote key={i} className="border-l-2 border-orange-950/40 pl-2 text-xs">
             <span className="line-clamp-3 italic">“{q.text}”</span>
-            <span className="block truncate text-nb-muted">{q.title || q.url}</span>
+            <span className="block truncate text-orange-950/80">{q.title || q.url}</span>
           </blockquote>
         ))}
         {skill ? (
@@ -407,61 +406,6 @@ function UserMessage({
           </>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function RunView({
-  item,
-  now,
-  streaming,
-  live,
-  settled,
-}: {
-  item: RunItem;
-  now: number;
-  streaming: { id: string; text: string } | null;
-  live?: { waiting: boolean };
-  settled: boolean;
-}) {
-  const { replies, opened, start } = item;
-  const rows: ToolRow[] = runRows(
-    replies.flatMap(r => r.tools),
-    opened,
-  );
-  const last = replies.at(-1)!;
-  const answer = replies
-    .map(r => r.text)
-    .filter(Boolean)
-    .join('\n\n');
-  return (
-    <div className="flex flex-col gap-2 text-sm" data-role="assistant">
-      <Activity
-        rows={rows}
-        phase={live ? phaseOf(rows, live.waiting) : undefined}
-        start={start}
-        end={Date.parse(last.at)}
-      />
-      {replies.map(r =>
-        streaming?.id === r.id ? (
-          streaming.text ? (
-            <div key={r.id} className="nb-answer">
-              <Markdown text={streaming.text} />
-            </div>
-          ) : null
-        ) : r.text ? (
-          <div key={r.id} className="nb-answer">
-            <Markdown text={r.text} />
-          </div>
-        ) : null,
-      )}
-      {/* Model, tokens and cost stay in the conversation's record and are not shown for now. */}
-      {settled && streaming?.id !== last.id ? (
-        <div className="-ml-1 flex items-center gap-0.5">
-          {answer ? <CopyButton text={answer} /> : null}
-          <Time at={last.at} now={now} />
-        </div>
-      ) : null}
     </div>
   );
 }

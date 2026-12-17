@@ -104,7 +104,7 @@ defineCheck({
       await panel(id, 'click', { label: 'Save' });
       const ask = await waitForText(id, 'Saved the prices.');
       // Auto mode: no card; the same name again gets a number.
-      await panel(id, 'select', { label: 'Mode', value: 'auto' }).catch(() => undefined);
+      await panel(id, 'key', { key: 'P', ctrl: true, shift: true });
       await scriptReplies([save('nb-check-prices.csv'), { text: 'Saved again.' }]);
       await panel(id, 'type-send', { text: 'Save them again' });
       const auto = await waitForText(id, 'Saved again.');
@@ -121,7 +121,7 @@ defineCheck({
           names[0] === 'nb-check-prices.csv' &&
           /^nb-check-prices \(\d+\)\.csv$/.test(names[1] ?? ''),
         names,
-        modeShown: modeButton.includes('Mode: Auto (Make changes on its own)'),
+        modeShown: modeButton.some(label => label.startsWith('Auto approve on')),
         image,
       };
       const failed = Object.entries(report).filter(([, v]) => v === false);

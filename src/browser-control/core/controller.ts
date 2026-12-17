@@ -623,9 +623,9 @@ export class Session {
   }
 
   /** Shares a tab after checking its site: the host's way to add a tab to a product session. */
-  async share(tabId: number): Promise<void> {
+  async share(tabId: number, { activate = true } = {}): Promise<void> {
     await this.checkTabSite(tabId);
-    this.shareTab(tabId);
+    this.shareTab(tabId, 'shared', activate);
   }
 
   get urlPolicy(): UrlPolicy {
@@ -651,9 +651,9 @@ export class Session {
   }
 
   /** The user shares a tab with the session (or the session opened it). It becomes the active tab. */
-  shareTab(tabId: number, how: 'shared' | 'opened' = 'shared'): void {
+  shareTab(tabId: number, how: 'shared' | 'opened' = 'shared', activate = true): void {
     this.#tabs.add(tabId);
-    this.#active = tabId;
+    if (activate) this.#active = tabId;
     this.controller.tabState(tabId).detachedByUser = false;
     void this.controller.syncPolicies();
     this.controller.held(tabId);
@@ -686,8 +686,10 @@ export class Session {
     if (this.#active === tabId) this.#active = this.#tabs.values().next().value ?? null;
   }
 
-  setActive(tabId: number): void {
-    if (!this.#tabs.has(tabId)) throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session`);
+  /** Pass null to leave implicit actions without a target when the requested page is unavailable. */
+  setActive(tabId: number | null): void {
+    if (tabId !== null && !this.#tabs.has(tabId))
+      throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session`);
     this.#active = tabId;
   }
 

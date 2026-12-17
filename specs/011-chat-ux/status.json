@@ -1,0 +1,11 @@
+{
+  "feature": "011-chat-ux",
+  "specification": "ready",
+  "analysis": "clean",
+  "unresolved_clarifications": 0,
+  "approved_by": "ngong",
+  "approved_at": "2026-12-17T08:47:33Z",
+  "implementation": "completed",
+  "pr": null,
+  "converge_passes": 2
+}

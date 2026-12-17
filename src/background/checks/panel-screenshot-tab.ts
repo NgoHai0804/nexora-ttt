@@ -43,13 +43,6 @@ defineCheck({
       await panel(id, 'type-send', { text: 'Take a look at this page.' });
       await waitForText(id, 'I saw the page.');
       const agentImage = JSON.stringify((await requests()).at(-1)?.messages ?? []);
-      const steps = (await panel(id, 'read')).transcript
-        .split('\n')
-        .map(l => l.trim())
-        .filter(l => /^Worked for /.test(l))
-        .at(-1);
-      if (steps) await panel(id, 'click', { label: steps });
-      await sleep(200);
       report.rowThumbnail = ((await panel(id, 'read')).activityImages ?? 0) > 0;
 
       // The + menu captures the tab: the image becomes an attachment, and nothing is sent until the user sends.

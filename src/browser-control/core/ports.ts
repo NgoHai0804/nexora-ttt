@@ -170,6 +170,9 @@ export interface AskRequest {
   id: string;
   tabId: number;
   kind: 'takeover' | 'input';
+  header?: string;
+  options?: { label: string; description?: string }[];
+  multiple?: boolean;
   message: string;
   origin: string;
 }

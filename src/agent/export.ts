@@ -36,21 +36,18 @@ export function conversationMarkdown(conversation: Conversation, branch: Entry[]
     `_Exported from Nexora on ${stamp(now.toISOString())}._`,
     '',
   ];
-  // The page read when a run began goes with the run's first steps, as in the panel.
-  let opened: { messageId: string } | undefined;
   for (const e of toDisplay(branch)) {
     if (e.kind === 'user') {
-      opened = e.opened ? { messageId: e.id } : undefined;
       lines.push(`## You · ${stamp(e.at)}`, '');
       for (const q of e.quotes ?? []) lines.push(`> ${q.text.replace(/\n/g, '\n> ')}`, `> — ${q.title || q.url}`, '');
       lines.push(e.text);
       if (e.attachments?.length) lines.push('', `Attached: ${e.attachments.map(a => a.name).join(', ')}`);
       lines.push('');
+      if (e.opened) lines.push('Steps:', ...steps(runRows([], { messageId: e.id })), '');
     } else if (e.kind === 'assistant') {
-      const rows = runRows(e.tools, opened);
-      opened = undefined;
-      if (rows.length) lines.push('Steps:', ...steps(rows), '');
       if (e.text) lines.push(`## Nexora · ${stamp(e.at)}`, '', e.text, '');
+      const rows = runRows(e.tools);
+      if (rows.length) lines.push('Steps:', ...steps(rows), '');
     } else if (e.kind === 'notice') {
       lines.push(`> ${e.text}`, '');
     } else if (e.kind === 'download') {

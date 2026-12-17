@@ -1,5 +1,5 @@
 // The composer: a growing input where Enter sends and Shift+Enter adds a line (IME composition handled), ↑ recalls
-// earlier prompts, the mode menu and the model picker beside it, and Send (an arrow) turning into Stop while a run is
+// earlier prompts, the Auto toggle and the model picker, and Send (an arrow) turning into Stop while a run is
 // active.
 import { useEffect, useRef, useState } from 'react';
 import type { ModelRef, PermissionMode } from '@src/store/types';
@@ -10,7 +10,6 @@ import type { MessageKey } from '@src/ui/i18n';
 import type { LauncherShortcut } from '@src/ui/skills';
 import { MAX_FILES } from '@src/store/attachments';
 import { NoticeCard } from './NoticeCard';
-import { ModeMenu } from '@src/ui/mode-menu';
 import { ModelMenu } from './ModelMenu';
 import type { ModelChoice } from './ModelMenu';
 import type { ReasoningEffort } from '@src/llm/catalogue';
@@ -18,6 +17,7 @@ import {
   CameraIcon,
   CloseIcon,
   FileIcon,
+  AutoApproveIcon,
   MicIcon,
   PlusIcon,
   SendIcon,
@@ -242,6 +242,9 @@ export function Composer({
   /** No model is set up: nothing can be typed, attached or recorded until one is. */
   noModel?: boolean;
 }) {
+  const modeKeys = /Mac/i.test(navigator.userAgent) ? '⌘⇧P' : 'Ctrl+Shift+P';
+  const auto = mode === 'auto';
+  const autoLabel = t(auto ? 'composer.autoOn' : 'composer.autoOff', { keys: modeKeys });
   const [text, setText] = useState('');
   /** A skill picked in the launcher: it waits here until the user sends it, with or without words of their own. */
   const [skill, setSkill] = useState<PendingSkill | null>(null);
@@ -567,7 +570,7 @@ export function Composer({
             }
           }}
         />
-        <div className="flex items-center gap-1.5 px-2 pb-2 max-[279px]:gap-1">
+        <div className="nb-composer-tools relative flex items-center gap-1 px-2 pb-2">
           {onAttach ? (
             <>
               <div className="relative shrink-0">
@@ -632,11 +635,6 @@ export function Composer({
               />
             </>
           ) : null}
-          <ModeMenu
-            mode={mode}
-            onMode={onMode}
-            title={t('composer.modeShortcut', { keys: /Mac/i.test(navigator.userAgent) ? '⌘⇧P' : 'Ctrl+Shift+P' })}
-          />
           <ModelMenu
             models={models}
             model={model}
@@ -646,13 +644,23 @@ export function Composer({
             onReasoning={next => onReasoning?.(next)}
           />
           <span className="flex-1" />
-          {transcribe !== undefined ? (
-            <>
-              {voice === 'recording' ? (
-                <span className="shrink-0 text-xs tabular-nums text-red-600 dark:text-red-300" aria-hidden="true">
-                  {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-                </span>
-              ) : null}
+          {transcribe !== undefined && voice === 'recording' ? (
+            <span className="shrink-0 text-xs tabular-nums text-red-600 dark:text-red-300" aria-hidden="true">
+              {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+            </span>
+          ) : null}
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-role="auto-approve"
+              title={autoLabel}
+              aria-label={autoLabel}
+              aria-pressed={auto}
+              onClick={() => onMode(auto ? 'ask' : 'auto')}
+              className="flex size-7 shrink-0 items-center justify-center rounded-lg text-nb-muted hover:bg-nb-surface focus-visible:ring-2 focus-visible:ring-nb-accent aria-pressed:bg-nb-auto/10 aria-pressed:text-nb-auto">
+              <AutoApproveIcon size={17} />
+            </button>
+            {transcribe !== undefined ? (
               <button
                 type="button"
                 aria-label={t(
@@ -680,15 +688,15 @@ export function Composer({
                   <MicIcon size={17} />
                 )}
               </button>
-            </>
-          ) : null}
+            ) : null}
+          </div>
           {active ? (
             <button
               type="button"
               className="flex shrink-0 items-center gap-1 rounded-full bg-red-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-red-700 active:scale-95"
               onClick={onStop}>
               <StopIcon size={13} />
-              <span className="max-[279px]:sr-only">{t('composer.stop')}</span>
+              <span className="nb-stop-label max-[279px]:sr-only">{t('composer.stop')}</span>
             </button>
           ) : (
             <button

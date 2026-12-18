@@ -49,6 +49,7 @@ const GROUPS: Record<string, AgentTool['group']> = {
 /** Parameters the wrapper sets or the session decides, removed from what the model sees. */
 const HIDDEN: Record<string, string[]> = {
   '*': ['observe'],
+  snapshot: ['scope'],
   ask_user: ['timeoutMs'],
   // The agent names attached files by id; the wrapper turns them into bytes.
   upload: ['paths', 'attachments'],
@@ -113,7 +114,10 @@ export function allTools(agentTools: AgentTool[] = []): AgentTool[] {
         source: 'layer',
         group: GROUPS[spec.name],
         required: spec.name === 'snapshot',
-        description: spec.description,
+        description:
+          spec.name === 'snapshot'
+            ? 'Observe the tab with roles, names, states, values and actionable refs. Use window "page" for the whole page, "viewport" for the visible area. Use read or find for specific elements.'
+            : spec.description,
         parameters: ((p: unknown) => (spec.name === 'upload' ? withAttachmentIds(p) : p))(
           schemaWithout(argsJsonSchema(spec), [...HIDDEN['*'], ...(HIDDEN[spec.name] ?? [])]),
         ),

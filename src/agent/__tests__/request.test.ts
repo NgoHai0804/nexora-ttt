@@ -157,7 +157,7 @@ describe('the tool guidance', () => {
   it('covers same-name controls, post-alert transitions and a declined step', () => {
     const p = agentSystemPrompt({ tools: allToolNames });
     expect(p).toContain('When controls share a name');
-    expect(p).toContain('never invent a ref or scope');
+    expect(p).toContain('never invent a ref');
     expect(p).toContain('Set expect only to a result you can name');
     expect(p).toContain('On OBSCURED nothing was dispatched');
     expect(p).toContain('expect a document change');

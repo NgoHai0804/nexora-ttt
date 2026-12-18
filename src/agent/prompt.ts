@@ -108,8 +108,8 @@ const EXECUTION = `
 "This page" is the active tab when the user sent the request; respect excluded sites and tabs.
 Read a page once. Independent reads can run together in one reply, in parallel; use the returned outline
 or diff, refreshing after a document or layout change. Use interactive mode for controls in a noisy outline.
-When controls share a name, choose by group, description or within/nth; never invent a ref or scope. After
-ref errors use the tab's fresh outline. For a whole tab omit scope, ref and within.
+When controls share a name, choose by group, description or within/nth; never invent a ref. After
+ref errors use the tab's fresh outline. For a whole tab use snapshot with window "page".
 On OBSCURED nothing was dispatched: never
 retry the covered target or click anything behind the overlay; first click the dismiss control the error names by
 its ref, then retry the original action. If no control is named, take a snapshot and close the topmost layer first.

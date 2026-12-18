@@ -118,6 +118,53 @@ defineCheck({
 });
 
 defineCheck({
+  name: 'panel-snapshot-scope',
+  title: 'Agent snapshots ignore guessed subtree refs',
+  description: 'Check the actual snapshot results and the next request after the model supplies obsolete scope fields.',
+  async run() {
+    await seedFixtureModel();
+    const page = await chrome.tabs.create({ url: FIXTURES + '/c-text.html', active: false });
+    const view = await openPanelTab();
+    try {
+      const scopes = ['page1', 'main1', 'cu11'];
+      await scriptReplies([
+        ...scopes.map(scope => ({
+          toolCalls: [
+            {
+              name: 'snapshot',
+              input: {
+                tabId: page.id,
+                scope,
+                mode: scope === 'cu11' ? 'interactive' : 'all',
+                window: scope === 'cu11' ? 'viewport' : 'page',
+                timeoutMs: 5000,
+              },
+            },
+          ],
+        })),
+        { text: 'Snapshots finished' },
+      ]);
+      await chrome.tabs.update(page.id!, { active: true });
+      await panel(view.id!, 'type-send', { text: 'Inspect this page' });
+      const state = await waitForText(view.id!, 'Snapshots finished');
+      const requests = await (await fetch(FIXTURES + '/__llm/requests')).json();
+      const messages = requests.at(-1).messages as Array<{ role: string; content: unknown }>;
+      const observed = messages.filter(m => m.role === 'tool' && JSON.stringify(m.content).includes('Controlled name'));
+      if (
+        observed.length !== scopes.length ||
+        state.transcript.includes('REF_UNKNOWN') ||
+        scopes.some(s => JSON.stringify(messages).includes(s))
+      ) {
+        throw new Error(`Expected three clean snapshots, received ${observed.length}`);
+      }
+      return { snapshots: observed.length };
+    } finally {
+      await chrome.tabs.remove([view.id!, page.id!]);
+    }
+  },
+});
+
+defineCheck({
   name: 'panel-current-tab',
   title: 'Current page in a shared panel',
   description: 'Switch tabs between a starter and a follow-up, then ask from an unsupported page.',

@@ -78,7 +78,7 @@ describe('tab observations and ref recovery', () => {
     expect(JSON.stringify(scripted.calls[1].prompt)).toContain('verified destination and remaining goal');
   });
 
-  it('can continue with a presented ref after a bad scoped snapshot', async () => {
+  it('can use a presented ref on the next turn without a recovery request', async () => {
     const layer = new FakeLayer({
       snapshot: args => (args.scope ? failed('REF_UNKNOWN') : outline()),
       read: args => (args.ref === 'ab42' ? ok('Inbox opened') : failed('REF_UNKNOWN')),
@@ -92,10 +92,10 @@ describe('tab observations and ref recovery', () => {
       layer,
     );
     expect((await loop.run()).outcome).toBe('success');
-    expect(JSON.stringify(scripted.calls[1].prompt)).toContain('what failed and the different step to try');
+    expect(JSON.stringify(scripted.calls[1].prompt)).not.toContain('what failed and the different step to try');
     expect(JSON.stringify(scripted.calls[1].prompt)).toContain('[ab42]');
     expect(JSON.stringify(scripted.calls[2].prompt)).toContain('Inbox opened');
-    expect(layer.calls.map(c => c.tool)).toEqual(['snapshot', 'snapshot', 'read']);
+    expect(layer.calls.map(c => c.tool)).toEqual(['snapshot', 'read']);
   });
 
   it.each(['REF_UNKNOWN', 'REF_TAB_MISMATCH', 'REF_NOT_PRESENTED'])(
@@ -117,50 +117,44 @@ describe('tab observations and ref recovery', () => {
     },
   );
 
-  it('refreshes the whole page on later turns despite guessed scopes, once per parallel batch', async () => {
-    let revision = 0;
-    const layer = new FakeLayer({
-      read: () => failed('REF_UNKNOWN'),
-      snapshot: args => {
-        if (args.scope) return failed('REF_UNKNOWN');
-        if (args.window !== 'page') return outline();
-        return ok(`<<<page-content 000000000000>>>\nPhone status ${++revision}\n<<<end-page-content 000000000000>>>`);
-      },
-    });
-    const page = (scope: string, id: string) => call('snapshot', { tabId, scope, mode: 'all', window: 'page' }, id);
+  it('does not advertise subtree snapshots to the agent', () => {
+    const tool = toolsForRun({ vision: true }).find(t => t.name === 'snapshot')!;
+    expect(tool.parameters).not.toHaveProperty('properties.scope');
+    expect(tool.description).not.toContain('scope');
+    expect(tool.parameters).toHaveProperty('properties.window');
+  });
+
+  it.each([
+    ['page1', 'all', 'page'],
+    ['main1', 'all', 'page'],
+    ['cu11', 'interactive', 'viewport'],
+  ])('drops %s before dispatch and history while preserving the requested view', async (scope, mode, window) => {
+    const layer = new FakeLayer({ snapshot: args => (args.scope ? failed('REF_UNKNOWN') : outline()) });
+    const args = { tabId, mode, window, timeoutMs: 5000, intent: 'Observe' };
     const { loop, scripted, c } = await setup(
-      [
-        { toolCalls: [call('read', { tabId, ref: 'x1' }, 'r')] },
-        { toolCalls: [page('x1', 'first')] },
-        { toolCalls: [page('e1', 'second'), page('e2', 'parallel')] },
-        done(),
-      ],
+      [{ toolCalls: [call('snapshot', { ...args, scope }, 'first')] }, done()],
       layer,
     );
-    await loop.run();
-    const full = { tabId, mode: 'all', window: 'page' };
-    expect(layer.calls.filter(c => c.tool === 'snapshot' && !c.args.scope).map(c => c.args)).toEqual([
-      { tabId },
-      full,
-      full,
-    ]);
-    expect((await results(c.id)).first).toContain('error REF_UNKNOWN');
-    expect(JSON.stringify(scripted.calls[2].prompt)).toContain('Phone status 1');
-    expect(JSON.stringify(scripted.calls[3].prompt)).toContain('Phone status 2');
+    expect((await loop.run()).outcome).toBe('success');
+    expect(layer.calls.map(c => c.args)).toEqual([args]);
+    expect((await results(c.id)).first).toContain('subtree argument was ignored');
+    expect(JSON.stringify(scripted.calls[1].prompt)).not.toContain(scope);
+    expect(loop.guards.state.errorsInRow).toBe(0);
   });
 
   it('uses one default recovery for repeated bad refs across tools and keeps the five-error stop', async () => {
     const reject = () => failed('REF_UNKNOWN');
     const layer = new FakeLayer({
-      snapshot: args => (args.scope ? reject() : outline()),
+      snapshot: outline,
+      find: reject,
       read: reject,
       screenshot: reject,
     });
     const { loop, c } = await setup(
       [
-        ...['e1', 'e1', 'e0'].map((scope, i) => ({ toolCalls: [call('snapshot', { tabId, scope }, 's' + i)] })),
+        ...['e1', 'e1', 'e0'].map((within, i) => ({ toolCalls: [call('find', { tabId, within }, 's' + i)] })),
         { toolCalls: [call('read', { tabId, ref: 'e1' }, 'r')] },
-        { toolCalls: [call('screenshot', { tabId, ref: 'e1', fullPage: true }, 'p')] },
+        { toolCalls: [call('screenshot', { tabId, ref: 'e1' }, 'p')] },
         done(),
       ],
       layer,
@@ -170,7 +164,7 @@ describe('tab observations and ref recovery', () => {
     expect(layer.calls.filter(c => c.tool === 'snapshot' && !c.args.scope).map(c => c.args)).toEqual([{ tabId }]);
     const texts = await results(c.id);
     expect(texts.s0).toContain('[ab42]');
-    expect(texts.r).toContain('omit scope, ref and within');
+    expect(texts.r).toContain('For the whole tab use snapshot');
     expect(texts.p).toContain('Invalid refs');
   });
 

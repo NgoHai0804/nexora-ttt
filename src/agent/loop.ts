@@ -8,7 +8,7 @@ import { activeBranch, appendEntry, getEntries, newId, putEntry } from '@src/sto
 import type { Entry, EntryOf, GuardState, MessagePart, PermissionMode, RunStatus, Usage } from '@src/store/types';
 import { addUsage, ZERO_USAGE } from '@src/store/types';
 import type { AgentEvent, ToolRow } from '@src/ui/protocol';
-import { contextChars, KEEP_SCREENSHOTS, toModelMessages } from './context';
+import { agentToolInput, contextChars, KEEP_SCREENSHOTS, toModelMessages } from './context';
 import { browserState } from './header';
 import { assistantDisplay, userDisplay } from './display';
 import type { HostPort, LayerPort } from './ports';
@@ -176,8 +176,8 @@ export class AgentLoop {
   #toolNames: Set<string>;
   /** The address the model last saw for each tab, for the header's "changed" line. */
   #seen = new Map<number, string>();
-  // Parallel reads share a recovery. A later page snapshot may need fresh, off-screen text.
-  #recoveringRefs = new Map<number, number>();
+  // Parallel reads share one recovery per tab until a successful page observation.
+  #recoveringRefs = new Set<number>();
   /** The input tokens the provider last reported, and the request's characters then. */
   #reported: { input: number; chars: number } | null = null;
   /** Verification debt. */
@@ -606,7 +606,6 @@ export class AgentLoop {
     if (outcome.result?.ok && outcome.result.page) this.#recoveringRefs.delete(outcome.result.page.tabId);
     const badRef = invalidRef(outcome.result);
     const repeated = badRef && tabId !== null && this.#recoveringRefs.has(tabId);
-    const pageSnapshot = badRef && outcome.call.toolName === 'snapshot' && args.window === 'page';
     const uncertain =
       error?.code === 'STALE_DOCUMENT' ||
       error?.code === 'FRAME_DETACHED' ||
@@ -616,12 +615,10 @@ export class AgentLoop {
       !outcome.skipped &&
       !this.options.signal.aborted &&
       tabId !== null &&
-      (selected ||
-        uncertain ||
-        (badRef && (!repeated || (pageSnapshot && this.#recoveringRefs.get(tabId) !== this.#turns))))
+      (selected || uncertain || (badRef && !repeated))
     ) {
-      if (badRef) this.#recoveringRefs.set(tabId, this.#turns);
-      const refresh = await this.#refreshOutline(outcome, tabId, selected, pageSnapshot);
+      if (badRef) this.#recoveringRefs.add(tabId);
+      const refresh = await this.#refreshOutline(outcome, tabId, selected);
       outcome = refresh.outcome;
       refreshed = refresh.seen;
       if (!badRef && refreshed) this.#recoveringRefs.delete(tabId);
@@ -637,7 +634,7 @@ export class AgentLoop {
           : 'The requested ref was rejected.';
       notes.push(
         note(
-          `${reason} Use only refs shown for tab ${tabId}. For the whole tab omit scope, ref and within. Example: snapshot(${JSON.stringify({ tabId })}).`,
+          `${reason} Use only refs shown for tab ${tabId}. For the whole tab use snapshot(${JSON.stringify({ tabId, window: 'page' })}).`,
         ),
       );
     }
@@ -674,12 +671,10 @@ export class AgentLoop {
     outcome: CallOutcome,
     tabId: number,
     selected: boolean,
-    pageSnapshot: boolean,
   ): Promise<{ outcome: CallOutcome; seen?: Result }> {
     let seen: Result;
     try {
-      const args = pageSnapshot ? { tabId, window: 'page', mode: 'all' } : { tabId };
-      seen = await this.options.layer.call('snapshot', args, this.options.signal);
+      seen = await this.options.layer.call('snapshot', { tabId }, this.options.signal);
     } catch {
       return { outcome: { ...outcome, text: outcome.text + '\nAutomatic snapshot unavailable.' } };
     }
@@ -1108,7 +1103,7 @@ export class AgentLoop {
           type: 'tool-call',
           toolCallId: c.toolCallId,
           toolName: c.toolName,
-          input: c.input ?? {},
+          input: agentToolInput(c.toolName, c.input) ?? {},
           ...(c.providerOptions ? { providerOptions: c.providerOptions } : {}),
         });
       }
@@ -1274,8 +1269,10 @@ export class AgentLoop {
   /** Whether the user has sent a message while the run works. Set by the extension. */
   hasSteering: () => boolean = () => false;
 
-  async #execute(call: ToolCallRequest): Promise<CallOutcome> {
+  async #execute(request: ToolCallRequest): Promise<CallOutcome> {
     const { emit, signal } = this.options;
+    const input = agentToolInput(request.toolName, request.input);
+    const call = input === request.input ? request : { ...request, input };
     const args = (call.input ?? {}) as Record<string, unknown>;
     const kind = kindOf(call.toolName, args);
     emit({ type: 'tool_execution_start', messageId: this.#replyId, row: this.#row(call, 'running') });
@@ -1316,6 +1313,9 @@ export class AgentLoop {
       const sent = kind === 'mutate' && call.toolName !== 'tabs' ? { ...args, observe: 'diff' } : args;
       const result = await this.options.layer.call(call.toolName, sent, signal);
       outcome = { call, kind, text: result.text, isError: !result.ok, result };
+      if (call !== request)
+        outcome.text +=
+          '\n' + note('Snapshot used the requested tab and window. The unsupported subtree argument was ignored.');
     }
     return this.afterToolCall(outcome);
   }

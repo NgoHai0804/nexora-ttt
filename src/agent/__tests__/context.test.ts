@@ -23,7 +23,7 @@ describe('toModelMessages', () => {
               type: 'tool-call',
               toolCallId: 't1',
               toolName: 'snapshot',
-              input: {},
+              input: { scope: 'page1', window: 'page' },
               providerOptions: { google: { thoughtSignature: 's' } },
             },
             { type: 'tool-call', toolCallId: 't2', toolName: 'find', input: { name: 'x' } },
@@ -64,6 +64,8 @@ describe('toModelMessages', () => {
     ]);
     const assistant = messages[1].content as Array<{ type: string; providerOptions?: unknown }>;
     expect(assistant[1].providerOptions).toEqual({ google: { thoughtSignature: 's' } });
+    expect(assistant[1]).toMatchObject({ input: { window: 'page' } });
+    expect(assistant[1]).not.toHaveProperty('input.scope');
     const last = messages[3].content as Array<{ text: string }>;
     expect(last.map(p => p.text)).toEqual([
       '[Nexora note: the user acted on tab 12; observe before acting]',

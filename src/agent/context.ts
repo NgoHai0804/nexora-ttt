@@ -119,6 +119,15 @@ function pageState(entry: EntryOf<'message'>): string | undefined {
   return typeof page?.tabId === 'number' && typeof page.rev === 'number' ? `${page.tabId}@${page.rev}` : undefined;
 }
 
+/** Agent snapshots describe a tab. Don't replay obsolete subtree arguments from older runs. */
+export function agentToolInput(tool: string, input: unknown): unknown {
+  if (tool !== 'snapshot' || !input || typeof input !== 'object' || Array.isArray(input) || !('scope' in input))
+    return input;
+  const args: Record<string, unknown> = { ...input };
+  delete args.scope;
+  return args;
+}
+
 /** Converts a branch to the AI SDK's messages. */
 export function toModelMessages(branch: Entry[], options: ContextOptions): ModelMessage[] {
   let entries = groupResults(messageEntries(branch));
@@ -191,7 +200,7 @@ export function toModelMessages(branch: Entry[], options: ContextOptions): Model
             type: 'tool-call',
             toolCallId: p.toolCallId,
             toolName: p.toolName,
-            input: p.input,
+            input: agentToolInput(p.toolName, p.input),
             ...(p.providerOptions ? { providerOptions: p.providerOptions as never } : {}),
           });
         }

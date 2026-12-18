@@ -156,6 +156,7 @@ describe('the tool guidance', () => {
     expect(p).toContain('When controls share a name');
     expect(p).toContain('never invent a ref or scope');
     expect(p).toContain('Set expect only to a result you can name');
+    expect(p).toContain('On OBSCURED nothing was dispatched');
     expect(p).toContain('expect a document change');
     expect(p).toContain('After USER_DECLINED, do not retry');
     expect(p).toContain('After USER_DECLINED, do not call ask_user again');

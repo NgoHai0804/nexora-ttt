@@ -56,7 +56,8 @@ export const DEFAULT_HINTS: Record<ErrorCode, string> = {
   NOT_STABLE: 'The element kept moving. Wait for the page to settle and try again.',
   DISABLED: 'The element is disabled. Complete what enables it first.',
   NOT_EDITABLE: 'The element does not accept text.',
-  OBSCURED: 'Another element covers the target. Dismiss or interact with the covering element first.',
+  OBSCURED:
+    'Nothing was dispatched: another element covers the target. Close the topmost overlay by clicking its dismiss control (refresh the snapshot if needed), then retry this action; do not click behind the overlay while it is open.',
   INTERCEPTED:
     'The page changed at the moment of the click and the click was cancelled before it reached the page. Take a new snapshot; retrying is safe.',
   NOT_INTERACTABLE: 'The element cannot be interacted with this way.',

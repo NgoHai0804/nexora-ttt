@@ -109,8 +109,9 @@ const EXECUTION = `
 Read a page once. Independent reads can run together in one reply, in parallel; use the returned outline
 or diff, refreshing after a document or layout change. Use interactive mode for controls in a noisy outline.
 When controls share a name, choose by group, description or within/nth; never invent a ref or scope. After
-REF_UNKNOWN or STALE_DOCUMENT use the fresh outline or a full snapshot. Close an overlay before acting behind it;
-OBSCURED names the covering stack and its controls.
+REF_UNKNOWN or STALE_DOCUMENT use the fresh outline or a full snapshot. On OBSCURED nothing was dispatched: never
+retry the covered target or click anything behind the overlay; first click the dismiss control the error names by
+its ref, then retry the original action. If no control is named, take a snapshot and close the topmost layer first.
 After an alert that a step succeeded, expect a document change: observe again without dismissing its overlay.
 When a tool accepts intent, briefly state the step's purpose in the user's language; omit secrets.
 Use click expect.newDocument only when the click loads or reloads a document; for an in-page update name destination

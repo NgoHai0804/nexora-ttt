@@ -162,7 +162,7 @@ async function checkOnce(ctx: ToolContext, target: ResolvedTarget, needs: Needs)
 }
 
 const OVERLAY_ROLES = new Set(['dialog', 'alertdialog', 'region']);
-const DISMISS_NAME = /^(cất lại|đóng|close|dismiss|hủy|huỷ|cancel|×|✕|x)$/i;
+const DISMISS_NAME = /^(cất lại|đóng|quay lại|trở lại|close|dismiss|hủy|huỷ|cancel|×|✕|x)(?:$|[\s:：\-–—,(])/i;
 
 interface OverlayHint {
   /** Covering layers from the top one outward, as `role «name»`. */
@@ -191,12 +191,7 @@ function findInTree(nodes: ONode[], frameId: string, backendNodeId: number): ONo
   return undefined;
 }
 
-/** The controls in the top layer, from the last observation the session saw; dismiss-like controls first. */
-function layerControls(ctx: ToolContext, frameId: string, layer: CoverLayer): Array<{ ref: string; label: string }> {
-  const tree = ctx.tab().last?.observation.tree;
-  if (!tree || layer.backendNodeId === undefined) return [];
-  const node = findInTree(tree, frameId, layer.backendNodeId);
-  if (!node) return [];
+function controlList(node: ONode): Array<{ ref: string; label: string }> {
   const found: Array<{ ref: string; label: string; dismiss: boolean }> = [];
   const visit = (n: ONode) => {
     if (n.ref) {
@@ -215,6 +210,14 @@ function layerControls(ctx: ToolContext, frameId: string, layer: CoverLayer): Ar
     .map(({ ref, label }) => ({ ref, label }));
 }
 
+/** The controls in the top layer, from the last observation the session saw; dismiss-like controls first. */
+function layerControls(ctx: ToolContext, frameId: string, layer: CoverLayer): Array<{ ref: string; label: string }> {
+  const tree = ctx.tab().last?.observation.tree;
+  if (!tree || layer.backendNodeId === undefined) return [];
+  const node = findInTree(tree, frameId, layer.backendNodeId);
+  return node ? controlList(node) : [];
+}
+
 function coveredError(message: string, details: Record<string, unknown>, hint: OverlayHint | null): LayerError {
   const layers = hint?.stack.length ? ` Covering layers, top first: ${hint.stack.join(' > ')}.` : '';
   const controls = hint?.controls.length
@@ -224,10 +227,10 @@ function coveredError(message: string, details: Record<string, unknown>, hint: O
     details: { ...details, ...(hint ? { overlays: hint.stack, controls: hint.controls } : {}) },
     ...(hint?.controls.length
       ? {
-          hint: `Dismiss the topmost layer first through its control: ${hint.controls
+          hint: `Nothing was dispatched. Close the topmost layer first by clicking ${hint.controls
             .slice(0, 3)
             .map(c => `[${c.ref}] ${c.label}`)
-            .join(', ')}.`,
+            .join(', ')}, then retry the covered target. Do not click behind the layer while it is open.`,
         }
       : {}),
   });
@@ -386,7 +389,10 @@ export async function describeCovering(
     // No accessibility information; the element description stands alone.
   }
   const stack = layers.slice(0, 5).map(l => `${l.role}${l.name ? ` ${quote(l.name, 60)}` : ''}`);
-  const controls = layers.length ? layerControls(ctx, frame.frameId, layers[0]) : [];
+  // An overlay without a dialog or region role still names its controls when the covering node is in the outline.
+  const controls = layers.length
+    ? layerControls(ctx, frame.frameId, layers[0])
+    : layerControls(ctx, frame.frameId, { backendNodeId, role: '', name: '' });
   const hint = stack.length || controls.length ? { stack, controls } : null;
   return { covering, hint };
 }

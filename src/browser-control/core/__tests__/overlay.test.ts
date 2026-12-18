@@ -78,4 +78,34 @@ describe('the covering overlay stack', () => {
       { ref: 'e2', label: 'button «Xác nhận»' },
     ]);
   });
+
+  it('treats a prefixed dismiss label as dismiss-like and lists controls of an overlay with no dialog role', async () => {
+    const overlay = node('generic', '', 40, [
+      node('button', 'Phóng to', 41, [], 'e4'),
+      node('button', 'Cất lại: Cận cảnh ấn bản trên giá', 42, [], 'e5'),
+    ]);
+    const cdp2 = {
+      send: vi.fn(async (_sessionId: unknown, method: string) => {
+        if (method === 'Accessibility.getPartialAXTree')
+          return {
+            nodes: [
+              ax('n', 'generic', '', { backendDOMNodeId: 40, parentId: 'r' }),
+              ax('r', 'RootWebArea', '', { backendDOMNodeId: 1 }),
+            ],
+          };
+        return {};
+      }),
+    };
+    const ctx2 = {
+      attach: async () => ({ cdp: cdp2 }),
+      tab: () => ({ tabId: 1, probe, last: { observation: { tree: [overlay] } } }),
+      controller: { registry: { findLive: () => undefined } },
+    } as unknown as ToolContext;
+    const detail = await describeCovering(ctx2, frame, 40);
+    expect(detail.hint?.stack).toEqual([]);
+    expect(detail.hint?.controls).toEqual([
+      { ref: 'e5', label: 'button «Cất lại: Cận cảnh ấn bản trên giá»' },
+      { ref: 'e4', label: 'button «Phóng to»' },
+    ]);
+  });
 });

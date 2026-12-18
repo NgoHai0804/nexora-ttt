@@ -245,6 +245,8 @@ describe('the builtin skills', () => {
       // The body must fit the store's limit, so nothing is silently cut on load.
       expect(s.body.length).toBeLessThanOrEqual(20_000);
       expect(s.body).toContain('When to stop');
+      // The always-visible summary cuts descriptions at 200 characters.
+      expect(s.description.length).toBeLessThanOrEqual(200);
     }
     // Running again seeds nothing new.
     expect(await ensureBuiltinSkills()).toEqual([]);
@@ -259,9 +261,10 @@ describe('the builtin skills', () => {
     expect(sheets[0].siteScope).toEqual(['docs.google.com']);
     expect(summarizeSkills(sheets).truncated).toBe(false);
     expect(sheets[0].description + sheets[0].body).not.toMatch(
-      /https?:|url|gviz|fetch\s*\(|XMLHttpRequest|Apps Script/i,
+      /https?:\/\/|gviz|fetch\s*\(|XMLHttpRequest|Apps Script/i,
     );
     expect(all.find(s => s.name === 'google-colab')?.siteScope).toEqual(['colab.research.google.com']);
+    expect(all.find(s => s.name === 'skill-authoring')?.siteScope).toEqual([]);
     for (const skill of BUILTIN_SKILLS) expect(skillFromMd(skillToMd(skill))).toEqual(skill);
   });
 

@@ -11,7 +11,7 @@ Skill là **hướng dẫn văn bản** bạn lưu cho agent, để nó tự n�
 - **Theo site**: skill có **site** chỉ được nêu và nạp khi tab đang hoạt động thuộc site đó. Để trống site nghĩa là mọi site.
 - **Settings → Skills**: tạo, sửa, bật/tắt, ghim và xoá skill; chọn skill có cho agent tự nạp và/hoặc bạn chạy bằng `/`; xem skill do bạn hay do agent tạo.
 - **Agent đề xuất skill**: trong lúc làm việc, agent có thể đề xuất lưu một quy trình. Một thẻ xác nhận trong bảng điều khiển hiện tên, mô tả, site và phần hướng dẫn (khi cập nhật: diff trước/sau). Bạn đồng ý thì skill được lưu với nhãn **do agent tạo** và ở trạng thái **tắt**; bạn phải bật trong Settings → Skills thì agent mới nạp. Từ chối thì không có gì được lưu. Agent không bao giờ ghi đè âm thầm, và không đổi được tool hay quyền.
-- **Skill kèm sẵn**: một số skill đi kèm tiện ích (nguồn **builtin**: `google-sheets` cho `docs.google.com`, và `google-colab` cho `colab.research.google.com`). Chúng được **gieo một lần** khi kho chưa có tên đó, **bật sẵn** và model-nạp; bạn sửa/tắt/xoá được như skill của mình, và chúng **không** bị ghi đè hay bật lại (đổi tên trong Settings cũng không kích hoạt gieo lại).
+- **Skill kèm sẵn**: một số skill đi kèm tiện ích (nguồn **builtin**: `skill-authoring` cho mọi site — hướng dẫn agent cách tạo, sửa và cải thiện skill để học dần theo thời gian; `google-sheets` cho `docs.google.com`, và `google-colab` cho `colab.research.google.com`). Chúng được **gieo một lần** khi kho chưa có tên đó, **bật sẵn** và model-nạp; bạn sửa/tắt/xoá được như skill của mình, và chúng **không** bị ghi đè hay bật lại (đổi tên trong Settings cũng không kích hoạt gieo lại).
 
 ## Định dạng lưu
 

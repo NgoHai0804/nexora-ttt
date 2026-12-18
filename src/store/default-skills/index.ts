@@ -4,9 +4,14 @@
 // is kept well under the store's body limit and ends with a "When to stop" section.
 import { GOOGLE_COLAB_SKILLS } from './google-colab';
 import { GOOGLE_SHEETS_SKILLS } from './google-sheets';
+import { SKILL_AUTHORING_SKILLS } from './skill-authoring';
 import type { BuiltinSkill } from './types';
 
 export type { BuiltinSkill } from './types';
 
 /** Every skill the extension ships, in the order the prompt lists them. */
-export const BUILTIN_SKILLS: BuiltinSkill[] = [...GOOGLE_SHEETS_SKILLS, ...GOOGLE_COLAB_SKILLS];
+export const BUILTIN_SKILLS: BuiltinSkill[] = [
+  ...SKILL_AUTHORING_SKILLS,
+  ...GOOGLE_SHEETS_SKILLS,
+  ...GOOGLE_COLAB_SKILLS,
+];

@@ -44,7 +44,8 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 export const DEFAULT_HINTS: Record<ErrorCode, string> = {
   REF_UNKNOWN:
     'This ref is not known (it may be from before a restart). Take a new snapshot and choose again; never invent a ref, and leave ref, scope or within out to observe the whole tab.',
-  REF_NOT_PRESENTED: 'This ref was not in the latest observation of its tab. Take a new snapshot and choose again.',
+  REF_NOT_PRESENTED:
+    'This ref was not in the latest observation of its tab. Take a new snapshot and choose again, or name the control by role and name.',
   REF_TAB_MISMATCH: 'The ref belongs to a different tab than the tabId given. Omit tabId or use the ref’s tab.',
   STALE_DOCUMENT: 'The page has loaded a new document since this ref was shown. Take a new snapshot.',
   NODE_DETACHED: 'The element is no longer in the page. Take a new snapshot and choose again.',
@@ -74,7 +75,8 @@ export const DEFAULT_HINTS: Record<ErrorCode, string> = {
   URL_NOT_ALLOWED: 'This address is not allowed by the navigation policy.',
   NAVIGATION_FAILED:
     'The page could not be loaded (the address does not resolve, the connection failed, or the load was aborted). Check the address, or take a snapshot to see where the tab is.',
-  TAB_NOT_IN_SESSION: 'This tab is not part of the session. Use tabs list to see the session’s tabs.',
+  TAB_NOT_IN_SESSION:
+    'This tab is not part of the session (a tab outside it may be not shared or blocked). Do not act on it; use tabs list to see session and other tabs.',
   PAGE_NOT_SUPPORTED: 'This page cannot be controlled (browser pages, the extension store and similar).',
   CAPABILITY_DISABLED: 'This capability is turned off for the session. Only the user can turn it on.',
   CAPTURE_FAILED: 'The page could not be observed. Try again after it has loaded.',

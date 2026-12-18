@@ -563,12 +563,17 @@ export class AgentLoop {
     return null;
   }
 
-  /** After a call: hand-overs, guards, verification debt and the result cap. */
+  /** After a call: hand-overs, stale refs, guards, verification debt and the result cap. */
   async afterToolCall(given: CallOutcome): Promise<CallOutcome> {
     let outcome = given;
     if (outcome.result?.error?.code === 'USER_STEP' && outcome.result.error.details)
       outcome = await this.#handOver(outcome);
     else if (!outcome.skipped && !outcome.done) outcome = await this.#promptDialog(outcome);
+    if (
+      !outcome.skipped &&
+      (outcome.result?.error?.code === 'STALE_DOCUMENT' || outcome.result?.error?.code === 'FRAME_DETACHED')
+    )
+      outcome = await this.#staleRefresh(outcome);
     const page = outcome.result?.page;
     if (page) this.#seen.set(page.tabId, page.url);
     const notes: string[] = [];
@@ -596,6 +601,30 @@ export class AgentLoop {
     const text = cutText(outcome.text, RESULT_CAP, `… the result was cut at ${RESULT_CAP} characters.`);
     // A nudge is the extension's own line on the result that caused it, outside any boundary.
     return { ...outcome, ...(image ? { image } : {}), text: [text, ...notes].join('\n') };
+  }
+
+  /**
+   * A ref that went stale because the page changed: append a fresh observation so the next call can act on the new
+   * document without spending a turn on a snapshot. The failed call's error is kept: nothing was dispatched.
+   */
+  async #staleRefresh(outcome: CallOutcome): Promise<CallOutcome> {
+    const args = (outcome.call.input ?? {}) as Record<string, unknown>;
+    const tabId = (args.tabId as number | undefined) ?? outcome.result?.page?.tabId ?? this.#activeTab;
+    if (tabId === null || tabId === undefined) return outcome;
+    let seen: Result;
+    try {
+      seen = await this.options.layer.call('snapshot', { tabId }, this.options.signal);
+    } catch {
+      return outcome;
+    }
+    if (!seen.ok) return outcome;
+    return {
+      ...outcome,
+      result: outcome.result ? { ...outcome.result, ...(seen.page ? { page: seen.page } : {}) } : seen,
+      text: [outcome.text, 'the page changed since that ref was shown; this is the current outline:', seen.text].join(
+        '\n',
+      ),
+    };
   }
 
   /**

@@ -107,7 +107,7 @@ export interface ScreenshotData {
   base64: string;
   width: number;
   height: number;
-  /** Device pixels per CSS pixel in the image; coordinate targets use CSS pixels. */
+  /** Image pixels per CSS pixel in the image (device scale times zoom); point targets use CSS pixels. */
   scale: number;
   /** Top-left of the image in page CSS pixels, for full-page and element shots. */
   origin: { x: number; y: number };
@@ -120,9 +120,19 @@ export interface TabInfo {
   active: boolean;
 }
 
+export interface OtherTabInfo {
+  tabId: number;
+  url: string;
+  title: string;
+  /** Why the tab is outside the session: blocked by its URL policy, or simply not shared. */
+  reason: 'blocked' | 'not-in-session';
+}
+
 export interface TabsData {
   tabs: TabInfo[];
   activeTabId: number | null;
+  /** Browser tabs that are not in this session, with why: do not act on them. */
+  otherTabs?: OtherTabInfo[];
 }
 
 /** `data` of a console result: the messages, newest last, and how many older ones were left out. */

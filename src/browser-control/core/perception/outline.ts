@@ -150,6 +150,8 @@ export interface ONode {
   rawName?: string;
   value?: string;
   masked?: boolean;
+  /** The natural size of an image, printed so the agent can decide whether a screenshot needs zoom. */
+  image?: { width: number; height: number };
   /** The choices of a select whose popup is closed; printed with the control so choosing needs no script. */
   options?: Array<{ label: string; masked?: boolean }>;
   states: string[];
@@ -366,6 +368,8 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
     };
     const url = property(node, 'url');
     if (raw === 'link' && typeof url === 'string') out.url = url;
+    const image = raw === 'image' && node.backendDOMNodeId ? frame.images?.[String(node.backendDOMNodeId)] : undefined;
+    if (image) out.image = image;
     if (VALUE_ROLES.has(raw)) {
       const value = valueOf(node);
       if (value !== undefined && value !== '') {
@@ -492,7 +496,10 @@ function dedupeText(nodes: ONode[], ancestorNames: string[]): ONode[] {
       // Separators and punctuation alone ("|", "·", "›") carry nothing for an agent.
       if (!/[\p{L}\p{N}]/u.test(t)) continue;
       if (!t || siblingNames.has(t) || partOfSibling || ancestorNames.some(a => a.includes(t))) continue;
-      out.push(n);
+      // Adjacent fragments (a subtitle split across spans) read as one line.
+      const previous = out[out.length - 1];
+      if (previous?.kind === 'text') out[out.length - 1] = { ...previous, name: `${previous.name} ${n.name}` };
+      else out.push(n);
       continue;
     }
     const names = n.name ? [...ancestorNames, norm(n.name)] : ancestorNames;
@@ -744,6 +751,7 @@ export function renderLine(n: ONode): string {
   if (n.states.length) line += ` (${n.states.join(', ')})`;
   if (n.value !== undefined) line += ` = ${n.masked ? `"${MASK}" (masked)` : quotedText(n.value)}`;
   if (n.options?.length) line += ` (options: ${formatOptions(n.options)})`;
+  if (n.image) line += ` (image ${n.image.width}×${n.image.height} px)`;
   if (n.site) line += ` (site ${n.site})`;
   if (n.note) line += ` (${n.note})`;
   return line;

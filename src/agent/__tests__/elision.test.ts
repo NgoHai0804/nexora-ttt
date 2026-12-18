@@ -66,6 +66,32 @@ describe('step 1: elision', () => {
     );
   });
 
+  it('keeps what the agent read, found or ran, even when newer outlines exist', () => {
+    const wrapped = (toolName: string, text: string) =>
+      e({
+        type: 'message',
+        message: {
+          role: 'tool',
+          parts: [
+            {
+              type: 'tool-result',
+              toolCallId: `t${id}`,
+              toolName,
+              text: wrap(`W${id}`, text),
+              isError: false,
+            },
+          ],
+        },
+        result: { ok: true },
+      });
+    const note = wrapped('read', 'Ngăn kệ số: 7 '.repeat(20));
+    const query = wrapped('script', '{"answer": 42} '.repeat(20));
+    const oldOutline = result(wrap('O1', 'old outline '.repeat(40)), 1, 2);
+    const newOutline = result(wrap('O2', 'new outline '.repeat(40)), 1, 3);
+    const plan = planElision([note, query, oldOutline, newOutline]);
+    expect(plan.map(p => p.targetId)).toEqual([oldOutline.id]);
+  });
+
   it('elides payloads older than the newest one per tab, and attached content of earlier user messages', () => {
     const first = e({
       type: 'message',

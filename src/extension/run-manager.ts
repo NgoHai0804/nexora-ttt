@@ -557,8 +557,23 @@ export class RunManager {
         { tabId },
       );
       const continued = answer !== 'withdrawn' && answer.outcome === 'continue';
+      let seenText = '';
+      if (continued && tabId !== undefined) {
+        const controller = await controllerReady;
+        const session = createAgentSession(controller, {
+          urlPolicy: { allow: [], deny: [], blocked: this.permissions.blockedSites() },
+        });
+        session.shareTab(tabId);
+        const seen = await session.call('snapshot', { tabId });
+        await controller.closeSession(session);
+        if (seen.ok) seenText = seen.text;
+      }
       const text = continued
-        ? ['ask_user · the user continued', ...(answer.data !== undefined ? [`answer: ${answer.data}`] : [])].join('\n')
+        ? [
+            'ask_user · the user continued',
+            ...(answer.data !== undefined ? [`answer: ${answer.data}`] : []),
+            ...(seenText ? [seenText] : []),
+          ].join('\n')
         : 'error USER_DECLINED (nothing dispatched)\nThe user cancelled the step.';
       await writer.toolResult(toolCallId, toolName, text, !continued);
       await putRun({ ...record, pendingPrompt: undefined });

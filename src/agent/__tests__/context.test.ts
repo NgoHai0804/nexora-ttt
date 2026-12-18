@@ -117,6 +117,44 @@ describe('toModelMessages', () => {
     expect(withoutShots).not.toContain('"shot');
   });
 
+  it('sends every screenshot of the newest page state together and drops shots of an older revision', () => {
+    const shot = (data: string) => ({
+      type: 'image' as const,
+      data,
+      mediaType: 'image/png',
+      note: 'The following image shows a web page.',
+    });
+    const shotEntry = (id: string, data: string, rev: number) =>
+      entry({
+        type: 'message',
+        message: {
+          role: 'tool',
+          parts: [
+            { type: 'tool-result', toolCallId: id, toolName: 'screenshot', text: 'ok', isError: false },
+            shot(data),
+          ],
+        },
+        result: { ok: true, page: { tabId: 1, rev } },
+      });
+    const sameState: Entry[] = [
+      entry({ type: 'message', message: { role: 'user', parts: [{ type: 'text', text: 'compare' }] } }),
+      shotEntry('a', 'bookA', 5),
+      shotEntry('b', 'bookB', 5),
+      shotEntry('c', 'bookC', 5),
+    ];
+    const all = JSON.stringify(toModelMessages(sameState, { vision: true }));
+    expect(all).toContain('"bookA"');
+    expect(all).toContain('"bookB"');
+    expect(all).toContain('"bookC"');
+    const newer: Entry[] = [...sameState, shotEntry('d', 'bookD', 6)];
+    const latest = JSON.stringify(toModelMessages(newer, { vision: true }));
+    expect(latest).not.toContain('"bookA"');
+    expect(latest).not.toContain('"bookB"');
+    expect(latest).not.toContain('"bookC"');
+    expect(latest).toContain('"bookD"');
+    expect(JSON.stringify(toModelMessages(newer, { vision: true, screenshots: 0 }))).not.toContain('"bookD"');
+  });
+
   it('sends at most MAX_FILES files and screenshots together, the newest, and leaves a stub for an older text file', () => {
     const img = (data: string) => ({ type: 'image' as const, data, mediaType: 'image/png', note: 'An image.' });
     const text = (name: string) => ({

@@ -239,6 +239,9 @@ export async function read(
 }
 
 export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promise<ToolOutcome<ScreenshotData>> {
+  if (args.scale !== undefined && !args.ref && !args.fullPage) {
+    throw new LayerError('INVALID_ARGUMENT', 'scale needs ref or fullPage: it magnifies a clipped image');
+  }
   const attachment = await ctx.attach();
   const tab = ctx.tab();
   const { cdp } = attachment;
@@ -263,7 +266,11 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
   }
   // The outline says which field values are masked; the image hides the same ones.
   const observation = await recentObservation(ctx);
-  const shot = await attachment.page.screenshot({ fullPage: !args.ref && args.fullPage, clip });
+  const shot = await attachment.page.screenshot({
+    fullPage: !args.ref && args.fullPage,
+    clip,
+    ...(args.scale !== undefined ? { scale: args.scale } : {}),
+  });
   // A clipped image is as wide as its clip. A viewport image is as wide as the viewport with its scrollbar, which
   // the layout viewport of Page.getLayoutMetrics leaves out, so that width is read in the page (the probe).
   let cssWidth = clip?.width;
@@ -312,6 +319,7 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
     at: Date.now(),
   };
   return {
+    page: { tabId: tab.tabId, url: observation.url, title: observation.title, rev: tab.rev, changed: 'none' },
     data: { mimeType: 'image/png', base64, width: shot.width, height: shot.height, scale, origin },
     lines: [
       `screenshot · tab ${tab.tabId} · ${shot.width}×${shot.height} px · scale ${scale.toFixed(2)}${args.labels ? ` · ${labelled} labels` : ''}`,

@@ -96,6 +96,12 @@ export const ScreenshotArgsSchema = z.strictObject({
   ref: ref.optional().describe('Only this element'),
   fullPage: z.boolean().optional(),
   labels: z.boolean().optional().describe('Draw ref labels over actionable elements'),
+  scale: z
+    .number()
+    .min(1)
+    .max(4)
+    .optional()
+    .describe('For ref or fullPage: render at this multiple of CSS pixels (1–4), to read small details'),
 });
 
 export const ClickArgsSchema = z.strictObject({

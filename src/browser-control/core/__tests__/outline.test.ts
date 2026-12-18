@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RefRegistry } from '../refs';
-import type { Capture } from '../perception/capture';
+import type { Capture, FrameCapture } from '../perception/capture';
+import type { AXNode } from '../perception/ax';
 import { buildObservation } from '../perception/observe';
-import { renderLine } from '../perception/outline';
+import { buildFrameTree, renderLine, renderLines } from '../perception/outline';
 import { renderContent } from '../perception/read';
 import { looksLikeCardNumber } from '../perception/masking';
 
@@ -206,6 +207,62 @@ describe('closed shadow roots', () => {
     const o = observe(load('shadow-closed'));
     expect(o.body).toContain('[e1] textbox "Shadow field" = "inside closed root"');
     expect(o.body).toContain('[e2] button "Shadow button"');
+  });
+});
+
+describe('text fragments and image sizes', () => {
+  const ax = (id: string, role: string, name: string, extra: Partial<AXNode> = {}): AXNode => ({
+    nodeId: id,
+    ignored: false,
+    role: { type: 'role', value: role },
+    name: { type: 'computedString', value: name },
+    ...extra,
+  });
+  const frame = (nodes: AXNode[], extra: Partial<FrameCapture> = {}): FrameCapture => ({
+    frameId: 'F',
+    parentFrameId: undefined,
+    sessionId: undefined,
+    loaderId: 'L',
+    url: 'https://game.test/',
+    depth: 0,
+    adFrame: false,
+    ownerBackendNodeId: null,
+    status: 'captured',
+    nodes,
+    fields: {},
+    ...extra,
+  });
+
+  it('merges adjacent text fragments under one container into a single line', () => {
+    const printed = renderLines(
+      buildFrameTree(
+        frame([
+          ax('r', 'RootWebArea', '', { childIds: ['m'], backendDOMNodeId: 1 }),
+          ax('m', 'main', '', { parentId: 'r', childIds: ['s1', 's2', 's3', 'b'], backendDOMNodeId: 2 }),
+          ax('s1', 'StaticText', 'Chào', { parentId: 'm' }),
+          ax('s2', 'StaticText', 'mừng', { parentId: 'm' }),
+          ax('s3', 'StaticText', 'bạn', { parentId: 'm' }),
+          ax('b', 'button', 'Tiếp tục', { parentId: 'm', backendDOMNodeId: 3 }),
+        ]),
+      ),
+    ).map(l => l.text.trim());
+    expect(printed).toEqual(['main', 'text "Chào mừng bạn"', 'button "Tiếp tục"']);
+  });
+
+  it('prints the natural size of an image when the capture read it', () => {
+    const printed = renderLines(
+      buildFrameTree(
+        frame(
+          [
+            ax('r', 'RootWebArea', '', { childIds: ['i', 'n'], backendDOMNodeId: 1 }),
+            ax('i', 'image', 'Ấn bản 3', { parentId: 'r', backendDOMNodeId: 4 }),
+            ax('n', 'image', 'Không rõ', { parentId: 'r', backendDOMNodeId: 5 }),
+          ],
+          { images: { '4': { width: 512, height: 680 } } },
+        ),
+      ),
+    ).map(l => l.text.trim());
+    expect(printed).toEqual(['image "Ấn bản 3" (image 512×680 px)', 'image "Không rõ"']);
   });
 });
 

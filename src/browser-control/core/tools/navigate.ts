@@ -257,7 +257,7 @@ export async function openTab(ctx: ToolContext, args: TabsArgs): Promise<ToolOut
 export async function closeTab(ctx: ToolContext, args: TabsArgs): Promise<ToolOutcome<TabsData>> {
   const tabId = args.tabId ?? ctx.session.activeTabId;
   if (tabId === null || tabId === undefined || !ctx.session.hasTab(tabId)) {
-    throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session`);
+    throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session; do not act on it`);
   }
   await ctx.controller.host.tabs.close(tabId);
   // Released, not only forgotten: a tab that stays open (its page asked "Leave site?" and the user stayed) must not

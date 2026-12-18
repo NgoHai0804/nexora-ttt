@@ -11,6 +11,7 @@ import {
   isSelectorTarget,
   LayerError,
   listTools,
+  ScreenshotArgsSchema,
   TargetSchema,
   TOOL_SPECS,
   toolSpec,
@@ -32,6 +33,13 @@ describe('targets', () => {
 
   it('rejects unknown arguments', () => {
     expect(ClickArgsSchema.safeParse({ target: { ref: 'e1' }, force: true }).success).toBe(false);
+  });
+
+  it('accepts a screenshot scale from 1 to 4 and rejects it outside', () => {
+    expect(ScreenshotArgsSchema.safeParse({ ref: 'e1', scale: 3 }).success).toBe(true);
+    expect(ScreenshotArgsSchema.safeParse({ fullPage: true, scale: 1 }).success).toBe(true);
+    expect(ScreenshotArgsSchema.safeParse({ ref: 'e1', scale: 5 }).success).toBe(false);
+    expect(ScreenshotArgsSchema.safeParse({ ref: 'e1', scale: 0.5 }).success).toBe(false);
   });
 
   it('names the two newer forms', () => {

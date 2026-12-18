@@ -295,7 +295,8 @@ export class Evidence {
       if (this.#navigation?.kind !== 'new-document' && !this.#dialog) {
         const [facts, focus] = await Promise.all([this.#pageFacts(), this.#focus()]);
         if (facts && this.#factsBefore) {
-          for (const a of facts.alerts) if (!this.#factsBefore.alerts.includes(a)) strong.push(`alert ${quote(a)}`);
+          for (const a of facts.alerts)
+            if (!this.#factsBefore.alerts.includes(a)) strong.push(`alert ${quote(a, 300)}`);
           for (const v of facts.invalid)
             if (!this.#factsBefore.invalid.includes(v)) strong.push(`validation ${quote(v)}`);
           const layers = facts.layers.filter(l => !this.#factsBefore!.layers.includes(l));

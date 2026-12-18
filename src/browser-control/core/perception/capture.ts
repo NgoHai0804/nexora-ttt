@@ -10,6 +10,7 @@ import { roleOf, valueOf } from './ax';
 export const FRAME_LIMITS = { maxFrames: 20, maxDepth: 5, minSize: 10 };
 export const CAPTURE_COMMAND_TIMEOUT_MS = 10_000;
 const MAX_FIELD_LOOKUPS = 300;
+const MAX_IMAGE_LOOKUPS = 100;
 
 /** DOM facts about a text field, read to decide masking (input type, autocomplete, name). */
 export interface FieldFacts {
@@ -28,6 +29,8 @@ export interface FrameCapture extends FrameRecord {
   nodes: AXNode[];
   /** Keyed by backend node ID. */
   fields: Record<string, FieldFacts>;
+  /** Natural sizes of images, keyed by backend node ID. */
+  images?: Record<string, { width: number; height: number }>;
 }
 
 export interface Viewport {
@@ -114,6 +117,45 @@ async function fieldFacts(cdp: CdpPort, sessionId: SessionId, nodes: AXNode[]): 
         };
       } catch {
         // Unknown facts: the layout snapshot's attributes are used, or the value is masked (outline.ts).
+      }
+    }),
+  );
+  return out;
+}
+
+/** Natural dimensions of image elements, for deciding whether a screenshot of a small image needs zoom. */
+async function imageFacts(
+  cdp: CdpPort,
+  sessionId: SessionId,
+  nodes: AXNode[],
+): Promise<Record<string, { width: number; height: number }>> {
+  const targets = nodes
+    .filter(n => !n.ignored && n.backendDOMNodeId && roleOf(n) === 'image')
+    .slice(0, MAX_IMAGE_LOOKUPS);
+  const out: Record<string, { width: number; height: number }> = {};
+  await Promise.all(
+    targets.map(async n => {
+      try {
+        const { object } = await cdp.send<{ object: { objectId?: string } }>(sessionId, 'DOM.resolveNode', {
+          backendNodeId: n.backendDOMNodeId,
+        });
+        if (!object.objectId) return;
+        try {
+          const { result } = await cdp.send<{ result?: { value?: unknown } }>(sessionId, 'Runtime.callFunctionOn', {
+            objectId: object.objectId,
+            functionDeclaration:
+              'function () { return this instanceof HTMLImageElement && this.naturalWidth && this.naturalHeight ? { width: this.naturalWidth, height: this.naturalHeight } : null; }',
+            returnByValue: true,
+          });
+          const value = result?.value as { width?: unknown; height?: unknown } | null | undefined;
+          if (typeof value?.width === 'number' && typeof value?.height === 'number') {
+            out[String(n.backendDOMNodeId)] = { width: value.width, height: value.height };
+          }
+        } finally {
+          await cdp.send(sessionId, 'Runtime.releaseObject', { objectId: object.objectId }).catch(() => undefined);
+        }
+      } catch {
+        // The size is unknown; the image still appears in the outline.
       }
     }),
   );
@@ -263,7 +305,12 @@ export async function captureTier1(
             CAPTURE_COMMAND_TIMEOUT_MS,
           );
           frame.nodes = nodes;
-          frame.fields = await fieldFacts(cdp, frame.sessionId, nodes);
+          const [fields, images] = await Promise.all([
+            fieldFacts(cdp, frame.sessionId, nodes),
+            imageFacts(cdp, frame.sessionId, nodes),
+          ]);
+          frame.fields = fields;
+          frame.images = images;
         } catch (error) {
           frame.status = 'failed';
           frame.reason = error instanceof Error ? error.message : String(error);

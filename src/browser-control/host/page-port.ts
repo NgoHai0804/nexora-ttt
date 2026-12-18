@@ -29,8 +29,9 @@ export class PuppeteerPagePort implements PagePort {
 
   async screenshot(options: ScreenshotOptions) {
     const params: Record<string, unknown> = { format: 'png' };
+    const scale = options.scale ?? 1;
     if (options.clip) {
-      params.clip = { ...options.clip, scale: 1 };
+      params.clip = { ...options.clip, scale };
       params.captureBeyondViewport = true;
     } else if (options.fullPage) {
       const metrics = await this.cdp.send<{ cssContentSize: { width: number; height: number } }>(
@@ -42,7 +43,7 @@ export class PuppeteerPagePort implements PagePort {
         y: 0,
         width: metrics.cssContentSize.width,
         height: metrics.cssContentSize.height,
-        scale: 1,
+        scale,
       };
       params.captureBeyondViewport = true;
     }

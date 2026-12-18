@@ -753,7 +753,7 @@ export function probeMain(): void {
 
     /** Alert and live-region text, validation messages and open dialogs or modal layers (evidence version 2). */
     pageFacts() {
-      const text = (el: Element) => shownText(el, 120);
+      const text = (el: Element) => shownText(el, 300);
       const visible = (el: Element) => (el as HTMLElement).getClientRects().length > 0;
       const alerts = [
         ...document.querySelectorAll('[role=alert], [role=status], [aria-live=assertive], [aria-live=polite], output'),

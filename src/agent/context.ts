@@ -110,10 +110,17 @@ export function groupResults(entries: Array<EntryOf<'message'>>): Array<EntryOf<
 }
 
 /**
- * How many of the newest screenshots are sent; older ones are left out. Only the newest is sent: earlier shots are
- * stale after the page moves and every image adds upload size and vision tokens to every request.
+ * How many of the newest screenshots are sent when a result carries no page state; older ones are left out. A result
+ * with a page state sends every screenshot of its newest tab revision (a batch of one observation), so comparing
+ * several candidates works; earlier revisions are stale and left out.
  */
 export const KEEP_SCREENSHOTS = 1;
+
+/** The page state a tool result belongs to, for grouping screenshots of one observation. */
+function pageState(entry: EntryOf<'message'>): string | undefined {
+  const page = (entry.result as { page?: { tabId?: unknown; rev?: unknown } } | undefined)?.page;
+  return typeof page?.tabId === 'number' && typeof page.rev === 'number' ? `${page.tabId}@${page.rev}` : undefined;
+}
 
 /** Converts a branch to the AI SDK's messages. */
 export function toModelMessages(branch: Entry[], options: ContextOptions): ModelMessage[] {
@@ -124,16 +131,25 @@ export function toModelMessages(branch: Entry[], options: ContextOptions): Model
   // together, the newest; no image for a model without vision. A screenshot belongs to a tool result. A text file
   // already elided is a stub and does not count.
   const elided = new Set(branch.flatMap(e => (e.type === 'context_edit' ? [e.targetId] : [])));
-  const found = entries.flatMap(e =>
-    e.message.parts
+  const found = entries.flatMap(e => {
+    const state = pageState(e);
+    return e.message.parts
       .filter(p => isFile(p) && (p.type === 'image' ? options.vision : !elided.has(e.id)))
-      .map(p => ({ p, screenshot: e.message.role === 'tool' })),
-  );
+      .map(p => ({ p, screenshot: e.message.role === 'tool', state }));
+  });
   const screenshotLimit = Math.max(0, options.screenshots ?? KEEP_SCREENSHOTS);
-  const shots = new Set(screenshotLimit > 0 ? found.filter(i => i.screenshot).slice(-screenshotLimit) : []);
+  let shots = new Set<MessagePart>();
+  if (screenshotLimit > 0) {
+    const pictures = found.filter(i => i.screenshot);
+    const latest = pictures.at(-1);
+    shots =
+      latest?.state !== undefined
+        ? new Set(pictures.filter(i => i.state === latest.state).map(i => i.p))
+        : new Set(pictures.slice(-screenshotLimit).map(i => i.p));
+  }
   const keep = new Set<MessagePart>(
     found
-      .filter(i => !i.screenshot || shots.has(i))
+      .filter(i => !i.screenshot || shots.has(i.p))
       .slice(-MAX_FILES)
       .map(i => i.p),
   );

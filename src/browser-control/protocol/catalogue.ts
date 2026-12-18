@@ -70,7 +70,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'screenshot',
     description:
-      'Capture the visible page, the full page or one element as PNG, optionally with ref labels. A picture target is a position in this image, in the image’s own CSS pixels; take a fresh image after the page moves.',
+      'Capture the visible page, the full page or one element as PNG, optionally with ref labels; scale 1–4 magnifies a ref or fullPage image for small details. A picture target is a position in this image, in the image’s own CSS pixels; take a fresh image after the page moves.',
     args: ScreenshotArgsSchema,
     readOnly: true,
     capability: 'core',

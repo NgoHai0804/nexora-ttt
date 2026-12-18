@@ -689,7 +689,7 @@ export class Session {
   /** Pass null to leave implicit actions without a target when the requested page is unavailable. */
   setActive(tabId: number | null): void {
     if (tabId !== null && !this.#tabs.has(tabId))
-      throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session`);
+      throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session; do not act on it`);
     this.#active = tabId;
   }
 
@@ -756,7 +756,8 @@ export class Session {
     const tabId = explicit ?? this.#active;
     if (tabId === null)
       throw new LayerError('TAB_NOT_IN_SESSION', 'The session has no tab. Share or open a tab first.');
-    if (!this.#tabs.has(tabId)) throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session`);
+    if (!this.#tabs.has(tabId))
+      throw new LayerError('TAB_NOT_IN_SESSION', `Tab ${tabId} is not in the session; do not act on it`);
     return tabId;
   }
 

@@ -322,6 +322,24 @@ describe('the loop', () => {
     expect(JSON.stringify(scripted.calls[1].prompt)).toContain('sent from tab [7]');
     expect(JSON.stringify(second.content)).toContain('Use the second address instead');
   });
+
+  it('adds a fresh snapshot to a stale ref error so the next call can act at once', async () => {
+    const layer = new FakeLayer({
+      click: () => failed('STALE_DOCUMENT', 'Ref a1 is no longer valid: its frame has loaded a new document'),
+      snapshot: () =>
+        ok('snapshot · tab 1 · rev 5\nmain\n  [b2] button "Continue"', {
+          page: { tabId: 1, url: 'https://example.test/two', title: 'Two', rev: 5, changed: 'full' },
+        }),
+    });
+    const { c, loop } = await setup([{ toolCalls: [call('click', { target: { ref: 'a1' } }, 'c')] }, done()], layer);
+    const end = await loop.run();
+    expect(end.status).toBe('done');
+    const r = await results(c.id);
+    expect(r.c).toContain('error STALE_DOCUMENT');
+    expect(r.c).toContain('the page changed since that ref was shown');
+    expect(r.c).toContain('button "Continue"');
+    expect(layer.calls.map(x => x.tool)).toEqual(['click', 'snapshot']);
+  });
 });
 
 describe('a page prompt dialog left open by a call', () => {

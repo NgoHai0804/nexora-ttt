@@ -57,9 +57,13 @@ interface StoredPage {
   page?: { tabId?: number; rev?: number };
 }
 
+/** Results the agent asked for as facts (page text, query output, diagnostics), kept until compaction. */
+const PRESERVED_RESULTS = new Set(['read', 'find', 'script', 'console', 'network', 'resource']);
+
 /**
- * What step 1 replaces: outlines, `read` content and diffs older than the newest one per tab, and content attached to a
- * user message older than the newest one. Receipts and the user's own words stay.
+ * What step 1 replaces: outlines and action diffs older than the newest one per tab, and content attached to a user
+ * message older than the newest one. Receipts, the user's own words and what the agent explicitly read or ran stay
+ * until compaction: a puzzle or a form may need a note read many actions ago.
  */
 export function planElision(branch: Entry[]): Elision[] {
   const entries = messageEntries(branch);
@@ -76,6 +80,7 @@ export function planElision(branch: Entry[]): Elision[] {
     if (m.role === 'tool') {
       const part = m.parts.find(p => p.type === 'tool-result');
       if (!part || part.type !== 'tool-result' || !part.text.includes('<<<page-content ')) continue;
+      if (PRESERVED_RESULTS.has(part.toolName)) continue;
       const page = (e.result as StoredPage | undefined)?.page;
       const tab = String(page?.tabId ?? '?');
       if (edited.has(e.id)) {

@@ -9,7 +9,7 @@ import type { Entry, EntryBody, EntryOf, LedgerLine, RunRecord } from '@src/stor
 import { EMPTY_GUARDS, ZERO_USAGE } from '@src/store/types';
 import { planRestore } from '../restore';
 import { toModelMessages } from '../context';
-import { ledgerLines, mergeLedger, NO_SUMMARY, SUMMARY_LINE, turnsOf, unitsOf } from '../compaction';
+import { ledgerLines, mergeLedger, NO_SUMMARY, recentCharsFor, SUMMARY_LINE, turnsOf, unitsOf } from '../compaction';
 import { hardLimit } from '../elision';
 import { AgentLoop } from '../loop';
 import { agentSystemPrompt } from '../prompt';
@@ -118,6 +118,14 @@ describe('the ledger', () => {
     expect(merged.some(l => l.kind === 'write')).toBe(true);
     expect(merged.some(l => l.toolCallId === 'v')).toBe(true);
     expect(merged.length).toBeLessThan(lines.length);
+  });
+});
+
+describe('the recent-part budget', () => {
+  it('leaves room for the fixed prefix and still keeps the 30% cap on a large window', () => {
+    expect(recentCharsFor(1_048_576, 60_000)).toBe(Math.floor(1_048_576 * 4 * 0.3));
+    expect(recentCharsFor(32_768, 60_000)).toBeLessThan(Math.floor(32_768 * 4 * 0.3));
+    expect(recentCharsFor(32_768, 200_000)).toBe(0);
   });
 });
 

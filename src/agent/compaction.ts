@@ -327,6 +327,20 @@ export interface CompactionPlan {
   old: Unit[];
 }
 
+/** The share of the window the recent part may take, and the share fixed prefix and recent part may take together. */
+const RECENT_SHARE = 0.3;
+const KEPT_SHARE = 0.55;
+
+/**
+ * The characters the recent part may keep: 30% of the window at most, and never more than what fits under 55% of it
+ * once the fixed prefix (system prompt and tools) is counted. The rest of the room holds the summary, the ledger and
+ * the kept user messages, and keeps a small window's compaction from saving almost nothing.
+ */
+export function recentCharsFor(window: number, fixedChars: number): number {
+  const chars = window * 4;
+  return Math.max(0, Math.min(Math.floor(chars * RECENT_SHARE), Math.floor(chars * KEPT_SHARE) - fixedChars));
+}
+
 /**
  * Where the recent part starts: the newest groups up to `recentChars`, and
  * always the newest group. Null when nothing older is left to compact.
@@ -459,7 +473,7 @@ export async function runCompaction(options: {
   const branch = await activeBranch(conversationId);
   const entries = groupResults(messageEntries(branch));
   const previous = latestCompaction(branch);
-  const plan = planCompaction(entries, window * 4 * 0.3, previous);
+  const plan = planCompaction(entries, recentCharsFor(window, options.fixedChars), previous);
   if (!plan) return null;
   const tokensBefore = (options.fixedChars + contextChars(options.messages(branch))) / 4;
   const lines = [

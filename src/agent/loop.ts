@@ -8,7 +8,7 @@ import { activeBranch, appendEntry, getEntries, newId, putEntry } from '@src/sto
 import type { Entry, EntryOf, GuardState, MessagePart, PermissionMode, RunStatus, Usage } from '@src/store/types';
 import { addUsage, ZERO_USAGE } from '@src/store/types';
 import type { AgentEvent, ToolRow } from '@src/ui/protocol';
-import { contextChars, toModelMessages } from './context';
+import { contextChars, KEEP_SCREENSHOTS, toModelMessages } from './context';
 import { browserState } from './header';
 import { assistantDisplay, userDisplay } from './display';
 import type { HostPort, LayerPort } from './ports';
@@ -193,6 +193,10 @@ export class AgentLoop {
   #refusedForSize = false;
   /** The notice for a refused reasoning option was written: once per run. */
   #droppedNoted = false;
+  /** Newest screenshots sent per request; lowered when a server refuses the request size. */
+  #screenshots = KEEP_SCREENSHOTS;
+  /** The server refused the request size with all screenshots gone: send no images for the rest of the run. */
+  #imagesOmitted = false;
 
   get debt(): DebtEntry[] {
     return this.#debt;
@@ -277,7 +281,7 @@ export class AgentLoop {
       window: this.window,
       fixedChars: this.#fixedChars(),
       unverified: this.#unverified(),
-      messages: branch => toModelMessages(branch, { vision: model.profile.vision, unverified: this.#unverified() }),
+      messages: branch => this.#messages(branch),
     });
     if (!result) return false;
     this.#reported = null;
@@ -316,6 +320,27 @@ export class AgentLoop {
     return false;
   }
 
+  /**
+   * A request refused for its body size (HTTP 413 or a payload-size message), not for the model's context: retry with
+   * fewer screenshots, then none, then no images at all. The window stays as it is. True when the next request differs.
+   */
+  #reducePayload(request: Request): boolean {
+    const images = request.messages.reduce((n, m) => {
+      if (!Array.isArray(m.content)) return n;
+      return n + (m.content as Array<{ type?: string }>).filter(p => p.type === 'image' || p.type === 'file').length;
+    }, 0);
+    if (!images) return false;
+    if (this.#screenshots > 0) {
+      this.#screenshots = this.#screenshots > 1 ? 1 : 0;
+      return true;
+    }
+    if (!this.#imagesOmitted) {
+      this.#imagesOmitted = true;
+      return true;
+    }
+    return false;
+  }
+
   /** `/compact` during a run: step 2 at the next turn boundary. */
   requestCompaction(): void {
     this.#compactRequested = true;
@@ -336,7 +361,7 @@ export class AgentLoop {
       fixedChars: system.length + JSON.stringify(tools.map(t => [t.name, t.description, t.parameters])).length,
       unverified: this.#unverified(),
       signal: this.options.signal,
-      messages: branch => toModelMessages(branch, { vision: model.profile.vision, unverified: this.#unverified() }),
+      messages: branch => this.#messages(branch),
     });
     await this.#noteDropped();
     if (!result) return false;
@@ -359,12 +384,19 @@ export class AgentLoop {
     return (request.chars / 4) * factor;
   }
 
+  /** The branch as the model sees it: the run's images, screenshots and unverified marks applied. */
+  #messages(branch: Entry[]): ModelMessage[] {
+    return toModelMessages(branch, {
+      vision: this.options.model.profile.vision && !this.#imagesOmitted,
+      unverified: this.#unverified(),
+      screenshots: this.#screenshots,
+    });
+  }
+
   /** The tool list and the messages, the step's stored header last. */
   async prepareRequest(): Promise<Request> {
     const branch = await activeBranch(this.options.conversationId);
-    const messages = this.transformContext(
-      toModelMessages(branch, { vision: this.options.model.profile.vision, unverified: this.#unverified() }),
-    );
+    const messages = this.transformContext(this.#messages(branch));
     const tools = this.options.tools;
     const chars =
       contextChars(messages, this.options.system) +
@@ -816,6 +848,8 @@ export class AgentLoop {
         const reply = await this.#stream(sent);
         emit({ type: 'turn_end', turn: this.#turns });
         if (reply === 'aborted') return this.#end({ status: 'stopped' });
+        // A gateway's body-size limit is not the model's context: retry with fewer images and keep the window.
+        if (reply.error?.payloadTooLarge && this.#reducePayload(sent)) continue;
         // A server that reports more input than the window truncated the request silently: the reply was written from a
         // cut context, so none of its calls runs.
         const silent = !reply.error && !!reply.usage && reply.usage.input > this.options.model.profile.contextWindow;

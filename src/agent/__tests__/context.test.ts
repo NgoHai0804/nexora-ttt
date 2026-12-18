@@ -112,6 +112,9 @@ describe('toModelMessages', () => {
     expect(first.map(p => p.type)).toEqual(['text', 'text', 'image', 'text', 'image']);
     expect(first[1].text).toMatch(/^The following image shows a file the user attached/);
     expect(JSON.stringify(toModelMessages(branch, { vision: false }))).not.toContain('"image"');
+    const withoutShots = JSON.stringify(toModelMessages(branch, { vision: true, screenshots: 0 }));
+    expect(withoutShots).toContain('"file1"');
+    expect(withoutShots).not.toContain('"shot');
   });
 
   it('sends at most MAX_FILES files and screenshots together, the newest, and leaves a stub for an older text file', () => {

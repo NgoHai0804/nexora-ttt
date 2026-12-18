@@ -8,6 +8,7 @@ import type { ScriptedCall, ScriptedReply } from '@src/llm';
 import { activeBranch, appendEntry, createConversation } from '@src/store/conversations';
 import { closeDb } from '@src/store/db';
 import type { EntryOf } from '@src/store/types';
+import { KEEP_SCREENSHOTS } from '../context';
 import { hardLimit } from '../elision';
 import { AgentLoop, CONTEXT_LIMIT } from '../loop';
 import type { ResolvedModel } from '../run';
@@ -57,10 +58,15 @@ function loopFor(
   layer: FakeLayer,
   window: number,
   disabled: string[] = [],
+  vision = false,
 ) {
   const scripted = new ScriptedModel(script);
-  const profile = resolveProfile({ kind: 'ollama', modelName: 'm', overrides: { contextWindow: window } });
-  const tools = toolsForRun({ disabled, vision: false });
+  const profile = resolveProfile({
+    kind: 'ollama',
+    modelName: 'm',
+    overrides: { contextWindow: window, vision },
+  });
+  const tools = toolsForRun({ disabled, vision });
   const model: ResolvedModel = {
     ref: { providerId: 'p', model: 'm' },
     chat: scripted.chat(),
@@ -228,6 +234,62 @@ describe('a request the provider refuses for its size', () => {
     expect(loop.window).toBeLessThan(14_000);
     expect(model.profile.contextWindow).toBe(65_536);
     expect(model.learn).not.toHaveBeenCalled();
+  });
+
+  it('keeps a 1M window for a 413 payload refusal, retrying with fewer screenshots', async () => {
+    const c = await createConversation({ mode: 'auto' });
+    await appendEntry(c.id, {
+      type: 'message',
+      message: { role: 'user', parts: [{ type: 'text', text: 'Look at these pages.' }] },
+    });
+    for (let i = 1; i <= KEEP_SCREENSHOTS; i++) {
+      await appendEntry(c.id, {
+        type: 'message',
+        message: {
+          role: 'assistant',
+          parts: [{ type: 'tool-call', toolCallId: `s${i}`, toolName: 'screenshot', input: {} }],
+        },
+      });
+      await appendEntry(c.id, {
+        type: 'message',
+        message: {
+          role: 'tool',
+          parts: [
+            { type: 'tool-result', toolCallId: `s${i}`, toolName: 'screenshot', text: 'ok', isError: false },
+            {
+              type: 'image',
+              data: btoa(`shot${i}`),
+              mediaType: 'image/png',
+              note: 'The following image shows a web page.',
+            },
+          ],
+        },
+      });
+    }
+    const images = (call: ScriptedCall) => (JSON.stringify(call.prompt).match(/"mediaType":"image\//g) ?? []).length;
+    const { fn } = provider(1_000_000, call => {
+      if (images(call) > 1) {
+        return {
+          error: new APICallError({
+            message: 'Request Entity Too Large',
+            url: 'u',
+            requestBodyValues: {},
+            statusCode: 413,
+            isRetryable: false,
+          }),
+        };
+      }
+      return { toolCalls: [{ name: 'done', input: { outcome: 'success', summary: 'Done.' }, id: 'd' }] };
+    });
+    const { loop, scripted, model } = loopFor(c.id, fn, new FakeLayer(), 1_000_000, [], true);
+    const end = await loop.run();
+    expect(end).toMatchObject({ status: 'done' });
+    expect(model.profile.contextWindow).toBe(1_000_000);
+    expect(loop.window).toBe(1_000_000);
+    expect(model.learn).not.toHaveBeenCalled();
+    const turns = scripted.calls.filter(call => !isSummaryCall(call));
+    expect(images(turns[0])).toBe(KEEP_SCREENSHOTS);
+    expect(images(turns[1])).toBe(1);
   });
 
   it('takes no stated limit after a first refusal that stated none, nor from a 413', async () => {

@@ -8,7 +8,7 @@ import type { ChatModel } from './providers';
 import type { WireEffort } from './catalogue';
 import { errorText, getApiCallStatusCode, isCutStream, isRetryable, retryAfterMs, unwrapError } from './errors';
 import { MIN_OUTPUT_LIMIT, OUTPUT_LIMIT_NAMES } from './catalogue';
-import { isContextOverflow, statedContextLimit } from './overflow';
+import { isContextOverflow, isPayloadTooLarge, statedContextLimit } from './overflow';
 import { withSlot } from './limiter';
 
 export interface TokenUsage {
@@ -52,6 +52,8 @@ export interface TurnResult {
     message: string;
     status?: number;
     overflow: boolean;
+    /** The request's body was too large for a proxy or gateway, not for the model's context. */
+    payloadTooLarge?: boolean;
     /** The context limit a refusal for size stated, when it stated one. */
     limit?: number;
     network?: boolean;
@@ -397,9 +399,9 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
       }
       continue;
     }
+    const payloadTooLarge = isPayloadTooLarge(failure);
     const overflow = isContextOverflow(failure);
-    // A 413 is the server's own request size, not the model's window.
-    const limit = overflow && status !== 413 ? statedContextLimit(errorText(failure)) : undefined;
+    const limit = overflow ? statedContextLimit(errorText(failure)) : undefined;
     return {
       text,
       ...(reasoningText ? { reasoning: reasoningText } : {}),
@@ -411,6 +413,7 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
         message: errorText(failure),
         status: getApiCallStatusCode(failure),
         overflow,
+        ...(payloadTooLarge ? { payloadTooLarge } : {}),
         ...(limit ? { limit } : {}),
         // fetch rejects with a TypeError when the network fails.
         network: unwrapError(failure) instanceof TypeError,

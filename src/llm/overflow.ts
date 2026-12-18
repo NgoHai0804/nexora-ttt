@@ -20,15 +20,30 @@ const OVERFLOW_PATTERNS: RegExp[] = [
   /exceeded max context length/i, // Ollama
   /too many tokens/i,
   /token limit (exceeded|reached)/i,
-  /request too large/i,
   /exceeds the limit of \d+ tokens/i,
   /exceeds? (the )?context limit/i, // a server that counts the output limit in the context
 ];
 
+// A refusal of the request's body size, not of its token count: a gateway or proxy's own limit. Retrying with fewer
+// images fixes it; shrinking the model's context window does not.
+const PAYLOAD_PATTERNS: RegExp[] = [
+  /request entity too large/i,
+  /payload too large/i,
+  /request (?:body |entity )?too large/i,
+  /content too large/i,
+  /body (?:is )?too large/i,
+];
+
+/** Whether a provider refused the request's body size (HTTP 413 or a payload-size message). */
+export function isPayloadTooLarge(error: unknown): boolean {
+  if (getApiCallStatusCode(error) === 413) return true;
+  const text = errorText(error);
+  return PAYLOAD_PATTERNS.some(pattern => pattern.test(text));
+}
+
 /** Whether a provider's error says the request was too large for the model's context. */
 export function isContextOverflow(error: unknown): boolean {
-  const status = getApiCallStatusCode(error);
-  if (status === 413) return true;
+  if (isPayloadTooLarge(error)) return false;
   const text = errorText(error);
   return OVERFLOW_PATTERNS.some(pattern => pattern.test(text));
 }

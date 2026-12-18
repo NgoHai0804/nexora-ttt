@@ -23,6 +23,8 @@ export interface ContextOptions {
   vision: boolean;
   /** Actions still unverified: the ledger marks their lines. */
   unverified?: ReadonlySet<string>;
+  /** How many of the newest screenshots to send; KEEP_SCREENSHOTS when absent. */
+  screenshots?: number;
 }
 
 /** The messages of a branch, with the elisions of `context_edit` entries applied. */
@@ -124,7 +126,8 @@ export function toModelMessages(branch: Entry[], options: ContextOptions): Model
       .filter(p => isFile(p) && (p.type === 'image' ? options.vision : !elided.has(e.id)))
       .map(p => ({ p, screenshot: e.message.role === 'tool' })),
   );
-  const shots = new Set(found.filter(i => i.screenshot).slice(-KEEP_SCREENSHOTS));
+  const screenshotLimit = Math.max(0, options.screenshots ?? KEEP_SCREENSHOTS);
+  const shots = new Set(screenshotLimit > 0 ? found.filter(i => i.screenshot).slice(-screenshotLimit) : []);
   const keep = new Set<MessagePart>(
     found
       .filter(i => !i.screenshot || shots.has(i))

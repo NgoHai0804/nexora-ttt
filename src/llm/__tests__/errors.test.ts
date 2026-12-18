@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { APICallError, RetryError } from 'ai';
 import { errorText, isCutStream, isRetryable, retryAfterMs, unwrapError } from '../errors';
-import { isContextOverflow, isSilentOverflow, statedContextLimit } from '../overflow';
+import { isContextOverflow, isPayloadTooLarge, isSilentOverflow, statedContextLimit } from '../overflow';
 
 const err = (status: number, body = '') =>
   new APICallError({ message: 'm', url: 'u', requestBodyValues: {}, statusCode: status, responseBody: body });
@@ -84,9 +84,19 @@ describe('overflow detection', () => {
     expect(isContextOverflow(err(400, body))).toBe(true);
   });
 
-  it('ignores other errors, and recognises 413', () => {
+  it('ignores other errors, and reads 413 and payload-size messages as body size, not context', () => {
     expect(isContextOverflow(err(400, 'invalid api key'))).toBe(false);
-    expect(isContextOverflow(err(413))).toBe(true);
+    for (const error of [
+      err(413),
+      err(413, 'Request Entity Too Large'),
+      err(400, 'request too large'),
+      err(400, '{"error":{"message":"payload too large"}}'),
+    ]) {
+      expect(isPayloadTooLarge(error)).toBe(true);
+      expect(isContextOverflow(error)).toBe(false);
+    }
+    expect(isPayloadTooLarge(err(400, 'prompt is too long: 213456 tokens > 200000 maximum'))).toBe(false);
+    expect(isPayloadTooLarge(err(429, 'rate limit reached'))).toBe(false);
   });
 
   it('detects a silent overflow from reported usage', () => {

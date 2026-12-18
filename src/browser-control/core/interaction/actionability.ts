@@ -6,8 +6,8 @@ import type { ToolContext } from '../controller';
 import { checkCancelled } from '../controller';
 import type { FrameRecord } from '../ports';
 import { NodeArg } from '../probe-client';
-import type { ChainStep, Point, Quad } from '../geometry';
-import { chainToTop, nodeAtViewportPoint, quadArea, quadCenter, sessionRoot } from '../geometry';
+import type { ChainStep, Point, Quad, Rect } from '../geometry';
+import { chainToTop, nodeAtViewportPoint, quadArea, quadBounds, quadCenter, sessionRoot } from '../geometry';
 import type { AXNode } from '../perception/ax';
 import { cleanText } from '../perception/ax';
 import type { ONode } from '../perception/outline';
@@ -34,6 +34,8 @@ export interface Needs {
 }
 
 export interface Actionable {
+  /** A quad from a different CDP session is local to its frame. Use only the converted point there. */
+  bounds?: Rect;
   /** Top-level viewport point: what is checked at every level is what is clicked. */
   point: Point;
   /** The same point in the target's session root viewport. */
@@ -158,7 +160,14 @@ async function checkOnce(ctx: ToolContext, target: ResolvedTarget, needs: Needs)
   // The wait above can last seconds, and it scrolls: the element that is now actionable must still be the one the
   // session was shown. A node hidden when it was resolved had nothing to compare until now.
   await assertAsShown(ctx, target, { context: true });
-  return { point: top, localPoint: b, chain, quad: again!, state };
+  return {
+    bounds: chain.length === 1 ? quadBounds(again!) : undefined,
+    point: top,
+    localPoint: b,
+    chain,
+    quad: again!,
+    state,
+  };
 }
 
 const OVERLAY_ROLES = new Set(['dialog', 'alertdialog', 'region']);

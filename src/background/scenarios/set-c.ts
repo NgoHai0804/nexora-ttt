@@ -397,15 +397,22 @@ defineScenario({
   title: 'scroll by a page, to the bottom and to the top',
   covers: 'scroll: offset changed; reports when the end is reached',
   async run(ctx) {
-    await ctx.open(`${FIXTURE_ORIGIN}/large-table.html`);
+    const tabId = await ctx.open(`${FIXTURE_ORIGIN}/large-table.html`);
+    await evaluate(
+      tabId,
+      undefined,
+      "window.positions = new Set(); addEventListener('scroll', () => positions.add(scrollY)); 1",
+    );
     const page = await ctx.call('scroll', {});
+    const positions = await evaluate<number>(tabId, undefined, 'window.positions.size');
     const bottom = await ctx.call('scroll', { to: 'bottom' });
     const top = await ctx.call('scroll', { to: 'top' });
     const lines = [page, bottom, top].map(r => r.receipt?.effect.signals.join(', ') ?? r.error?.code);
     return outcome(
-      'offset grows by about a page; then "end reached"; then "top reached"',
-      lines.join(' | '),
-      page.receipt?.effect.verdict === 'changed' &&
+      'offset grows over multiple frames by about a page; then "end reached"; then "top reached"',
+      [positions + ' positions', ...lines].join(' | '),
+      positions > 1 &&
+        page.receipt?.effect.verdict === 'changed' &&
         (bottom.receipt?.effect.signals ?? []).includes('end reached') &&
         (top.receipt?.effect.signals ?? []).includes('top reached'),
     );
@@ -567,6 +574,42 @@ defineScenario({
         volume.receipt?.postcondition?.status === 'met' &&
         date.receipt.mechanism === 'set-value',
     );
+  },
+});
+
+defineScenario({
+  id: 'C-2.5-visible-typing',
+  set: 'C',
+  title: 'Short text is paced while cursor effects are visible',
+  covers: 'the field bounds and the timing of the actual input events',
+  async run(ctx) {
+    const tabId = await ctx.open(TEXT_PAGE);
+    const snap = await ctx.call('snapshot');
+    const target = { ref: refOf(snap, /textbox "Controlled name"/) };
+    await evaluate(
+      tabId,
+      undefined,
+      "window.times = []; addEventListener('input', () => window.times.push(performance.now())); 1",
+    );
+    const previous = ctx.session.hooks.beforeFill;
+    let outlined = false;
+    try {
+      ctx.session.hooks.beforeFill = async ({ bounds, x, y }) => {
+        outlined =
+          !!bounds && x > bounds.x && x < bounds.x + bounds.width && y > bounds.y && y < bounds.y + bounds.height;
+        return true;
+      };
+      const typed = await ctx.call('type', { target, text: 'abc' });
+      const times = await evaluate<number[]>(tabId, undefined, 'window.times');
+      const elapsed = Math.round(times[2] - times[0]);
+      return outcome(
+        'outlined field and 3 spaced inputs',
+        `outline ${outlined}, ${times.length} inputs in ${elapsed} ms`,
+        typed.ok && outlined && times.length === 3 && elapsed >= 50,
+      );
+    } finally {
+      ctx.session.hooks.beforeFill = previous;
+    }
   },
 });
 

@@ -13,7 +13,7 @@ export const AGENT_LABELS = ['[Nexora note', 'browser-state', 'agent-notes', 'cu
 export const ASK_TIMEOUT_MS = 15 * 60_000;
 
 /** The tools whose target the cursor travels to before the layer acts. */
-const POINTER_TOOLS = new Set(['click', 'hover', 'set', 'fill_form', 'type', 'press', 'upload']);
+const POINTER_TOOLS = new Set(['click', 'hover', 'press', 'upload']);
 
 /** How long a target may take to resolve before an action goes ahead without its cursor: a slow target is not worth it. */
 const PRE_MOVE_BUDGET_MS = 250;
@@ -52,16 +52,6 @@ function actedAt(result: Result): { x: number; y: number } | undefined {
   return typeof x === 'number' && typeof y === 'number' ? { x, y } : undefined;
 }
 
-/** fill_form has no top-level target: the cursor goes to its first field. */
-function firstFieldTarget(args: Record<string, unknown>): Target | undefined {
-  if (!Array.isArray(args.fields)) return undefined;
-  for (const field of args.fields) {
-    const target = (field as { target?: Target } | null)?.target;
-    if (target) return target;
-  }
-  return undefined;
-}
-
 /**
  * Starts the agent's cursor on its way to where a pointer action is about to act. Read-only: it resolves and checks the
  * target before the action revalidates it. Only clicks wait for travel and a short pause.
@@ -72,13 +62,19 @@ async function cursorAhead(
   args: Record<string, unknown>,
   click: boolean,
 ): Promise<void> {
-  const target = (args.target as Target | undefined) ?? firstFieldTarget(args);
-  if (!target) return;
-  const tabId = screenshotTab(session, args);
+  const target = args.target as Target | undefined;
+  if (!target || typeof target !== 'object') return;
+  const tabId = screenshotTab(session, 'ref' in target ? { ref: target.ref } : args);
   if (tabId === null) return;
-  const seen = await session.inspectTarget(target, { pointer: true, budgetMs: PRE_MOVE_BUDGET_MS }).catch(() => null);
+  const seen = await session
+    .inspectTarget(target, { pointer: true, budgetMs: PRE_MOVE_BUDGET_MS, tabId })
+    .catch(() => null);
   if (!seen?.ok) return;
-  const move = border.cursor(tabId, { x: seen.point.x, y: seen.point.y, ...(click && { pauseBeforeClick: true }) });
+  const move = border.cursor(tabId, {
+    x: seen.point.x,
+    y: seen.point.y,
+    ...(click && { pauseBeforeClick: true, bounds: seen.bounds }),
+  });
   if (!click) return;
   // A dialog or a throttled tab can stall script injection. Keep the visual cue optional.
   await Promise.race([move, new Promise(resolve => setTimeout(resolve, 900))]);
@@ -139,7 +135,12 @@ export function layerPort(
       const targetTab = screenshotTab(session, tool === 'screenshot' ? cleanScreenshotArgs(args).args : args);
       const actingTab = targetTab ?? session.activeTabId;
       if (actingTab !== null) {
-        void border?.acting?.(actingTab).catch(() => undefined);
+        // flash activates the tab itself. Starting both in parallel can drop the first scan on a new tab.
+        if (border && targetTab !== null && (tool === 'read' || tool === 'snapshot' || tool === 'find')) {
+          void border.flash(actingTab, 'scan').catch(() => undefined);
+        } else {
+          void border?.acting?.(actingTab).catch(() => undefined);
+        }
         onAct?.(actingTab);
       }
       if (tool === 'screenshot' && border) {

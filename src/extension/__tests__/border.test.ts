@@ -47,6 +47,14 @@ describe('PageBorder', () => {
     ]);
   });
 
+  it.each(['done', 'failed', 'stopped', 'capped'] as const)('only pulses on success (%s)', async status => {
+    const { border, sent } = setup();
+    await border.status('a', 'running');
+    await border.acting(1);
+    await border.status('a', status);
+    expect(sent.at(-1)).toEqual([1, status === 'done' ? 'success' : 'off']);
+  });
+
   it('takes the border away when the run stops working', async () => {
     const { border, sent } = setup();
     await border.status('a', 'running');

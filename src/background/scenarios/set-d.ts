@@ -332,6 +332,49 @@ const formValues = (tabId: number) =>
   );
 
 defineScenario({
+  id: 'D-3.5-fill-cursor',
+  set: 'D',
+  title: 'Move the cursor before each field is filled',
+  covers: 'the host sees the current field before input and no field after a failure',
+  async run(ctx) {
+    const tabId = await ctx.open(FILL);
+    const snap = await ctx.call('snapshot');
+    const seen: string[] = [];
+    const previous = ctx.session.hooks.beforeFill;
+    try {
+      ctx.session.hooks.beforeFill = async point => {
+        if (point.tabId !== tabId) return;
+        seen.push(
+          await evaluate<string>(
+            tabId,
+            undefined,
+            `(() => {
+          const field = document.elementFromPoint(${point.x}, ${point.y});
+          return field?.value === '' ? field.name : 'unexpected';
+        })()`,
+          ),
+        );
+      };
+      const result = await ctx.call('fill_form', {
+        fields: [
+          { target: { ref: refOf(snap, /textbox "Full name"/) }, value: 'Ada' },
+          { target: { ref: refOf(snap, /textbox "Email"/) }, value: 'ada@example.test' },
+          { target: { ref: refOf(snap, /combobox "Country"/) }, value: 'Atlantis' },
+          { target: { ref: refOf(snap, /textbox "Notes"/) }, value: 'untouched' },
+        ],
+      });
+      return outcome(
+        'name, email, country',
+        seen.join(', '),
+        result.error?.code === 'NO_SUCH_OPTION' && seen.join() === 'name,email,country',
+      );
+    } finally {
+      ctx.session.hooks.beforeFill = previous;
+    }
+  },
+});
+
+defineScenario({
   id: 'D-3.5-fill-stops',
   set: 'D',
   title: '`fill_form` where the third of five fields fails',

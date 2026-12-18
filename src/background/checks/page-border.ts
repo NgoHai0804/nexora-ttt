@@ -1,6 +1,7 @@
 // The page border: while a run works, its page has the border, and no other tab does; it goes when the run is done;
 // the model's screenshot shows the page without it; a new document gets it; a page restored with Back after Stop has
 // none; the Settings switch takes it away and brings it back.
+import { injectBorder, injectCursor, injectFlash } from '@src/extension/border';
 import { sendRaw } from '@src/browser-control';
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
@@ -40,21 +41,21 @@ async function go(tabId: number, way: 'back' | 'forward', page: string, border: 
   return until(() => hasBorder(tabId), border);
 }
 
-/** How blue the image's left edge is, halfway down: the border is deep blue over a white page. */
-async function edgeBlue(base64: string): Promise<number> {
-  const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+/** The orange border adds more red than blue halfway down the white page's left edge. */
+async function edgeWarmth(url: string): Promise<number> {
+  const bitmap = await createImageBitmap(await (await fetch(url)).blob());
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const context = canvas.getContext('2d')!;
   context.drawImage(bitmap, 0, 0);
   const [r, , b] = context.getImageData(2, Math.floor(bitmap.height / 2), 1, 1).data;
-  return b - r;
+  return r - b;
 }
 
 /** The last image the fake model received. */
 async function lastImageSent(): Promise<string | null> {
   const requests = JSON.stringify(await (await fetch(`${FIXTURES}/__llm/requests`)).json());
-  const all = [...requests.matchAll(/data:image\/png;base64,([A-Za-z0-9+/=]+)/g)];
-  return all.at(-1)?.[1] ?? null;
+  const all = [...requests.matchAll(/data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/=]+/g)];
+  return all.at(-1)?.[0] ?? null;
 }
 
 defineCheck({
@@ -97,7 +98,7 @@ defineCheck({
       report.notOnOtherTab = !(await hasBorder(other.id!));
       await sleep(400);
       const { data } = await sendRaw<{ data: string }>(id, undefined, 'Page.captureScreenshot', { format: 'png' });
-      const withBorder = await edgeBlue(data);
+      const withBorder = await edgeWarmth(`data:image/png;base64,${data}`);
       report.controlShowsBorder = withBorder > 30;
       report.image = `data:image/png;base64,${data}`;
       report.goneWhenDone = await until(
@@ -106,7 +107,7 @@ defineCheck({
         10_000,
       );
       const sent = await lastImageSent();
-      const inImage = sent ? await edgeBlue(sent) : null;
+      const inImage = sent ? await edgeWarmth(sent) : null;
       report.screenshotWithout = inImage !== null && inImage < 15;
       report.edges = { withBorder, inImage };
 
@@ -140,11 +141,68 @@ defineCheck({
       report.noneAfterBack = await go(id, 'back', 'c-text', false);
 
       const failed = Object.entries(report).filter(([k, v]) => !['edges', 'forwardState', 'image'].includes(k) && !v);
-      if (failed.length) throw new Error(`failed: ${JSON.stringify(report)}`);
+      if (failed.length) throw new Error(`failed: ${JSON.stringify({ ...report, image: undefined })}`);
       return report;
     } finally {
       await chrome.storage.local.set({ 'nexora.settings': { ...settings, pageBorder: true } });
       for (const tab of [view, page, other]) await chrome.tabs.remove(tab.id!).catch(() => undefined);
+    }
+  },
+});
+
+defineCheck({
+  name: 'page-effects',
+  title: 'Cursor and reading effects',
+  description: 'The visible overlay animates without intercepting input and removes itself on success.',
+  async run() {
+    const tab = await chrome.tabs.create({ url: `${FIXTURE_ORIGIN}/d-fill.html`, active: true });
+    const id = tab.id!;
+    try {
+      await waitForLoad(id);
+      await injectBorder(id, 'on');
+      const [field] = await chrome.scripting.executeScript({
+        target: { tabId: id },
+        func: () => {
+          const { x, y, width, height } = document.querySelector('input')!.getBoundingClientRect();
+          return { x, y, width, height };
+        },
+      });
+      const bounds = field.result!;
+      const x = bounds.x + bounds.width / 2;
+      const y = bounds.y + bounds.height / 2;
+      await injectFlash(id, 'scan');
+      const moving = injectCursor(id, { x, y, bounds, field: true, typing: true });
+      await sleep(50);
+      const [sample] = await chrome.scripting.executeScript({
+        target: { tabId: id },
+        args: [x, y],
+        func: (x, y) => {
+          const state = (globalThis as unknown as { __nexoraBorder: { cursor: HTMLElement } }).__nexoraBorder;
+          const root = state.cursor.getRootNode() as ShadowRoot;
+          const active = ['.scan', '.trail', '.focus', '.typing'].filter(
+            selector => root.querySelector(selector)?.getAnimations().length,
+          );
+          return {
+            active,
+            input: document.elementFromPoint(x, y)?.tagName === 'INPUT',
+            reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+          };
+        },
+      });
+      const visible = await moving;
+      const result = sample.result!;
+      await injectBorder(id, 'success');
+      const pulse = await hasBorder(id);
+      const removed = await until(() => hasBorder(id), false);
+      if (
+        !result.input ||
+        !removed ||
+        (result.reduced ? visible || pulse || result.active.length : !visible || !pulse || result.active.length !== 4)
+      )
+        throw new Error(JSON.stringify({ result, visible, pulse, removed }));
+      return { ...result, visible, pulse, removed };
+    } finally {
+      await chrome.tabs.remove(id).catch(() => undefined);
     }
   },
 });

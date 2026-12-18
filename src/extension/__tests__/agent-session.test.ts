@@ -1,7 +1,7 @@
 // The agent cursor's wiring: a pointer action starts the cursor on its way to where the layer is about to act, the
 // layer's press cue draws the click at the press itself, and the cursor follows an action the cue did not cover; a
 // screenshot fades the border out instead.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Result, Session } from '@src/browser-control';
 import { borderCue, layerPort } from '../agent-session';
 import type { CursorMove, PageBorder } from '../border';
@@ -121,6 +121,47 @@ describe('the agent cursor', () => {
       { tabId: 7, move: { x: 40, y: 50, pauseBeforeClick: true } },
       { tabId: 7, move: { x: 12, y: 34 } },
     ]);
+  });
+
+  it('waits for the cursor to arrive and pause before dispatching a click', async () => {
+    const { border } = fakeBorder();
+    const session = fakeSession({ ok: true, text: '' }, { e5: 7 });
+    const started = Promise.withResolvers<void>();
+    const arrived = Promise.withResolvers<void>();
+    border.cursor = async tabId => {
+      expect(tabId).toBe(7);
+      started.resolve();
+      await arrived.promise;
+    };
+    const action = vi.spyOn(session, 'call');
+    const result = layerPort(session, border).call('click', { target: { ref: 'e5' } });
+    await started.promise;
+    expect(action).not.toHaveBeenCalled();
+    arrived.resolve();
+    await result;
+    expect(action).toHaveBeenCalledOnce();
+  });
+
+  it('scans on reads and searches without moving the cursor', async () => {
+    const { border, moves } = fakeBorder();
+    const flash = vi.spyOn(border, 'flash');
+    const port = layerPort(fakeSession({ ok: true, text: '' }), border);
+    for (const tool of ['read', 'find', 'snapshot'] as const) await port.call(tool, { tabId: 9 });
+    expect(flash.mock.calls).toEqual([
+      [9, 'scan'],
+      [9, 'scan'],
+      [9, 'scan'],
+    ]);
+    expect(moves).toEqual([]);
+  });
+
+  it('plays the shutter only after a successful capture', async () => {
+    const { border } = fakeBorder();
+    const flash = vi.spyOn(border, 'flash');
+    await layerPort(fakeSession({ ok: false, text: '' }), border).call('screenshot', {});
+    expect(flash).not.toHaveBeenCalled();
+    await layerPort(fakeSession({ ok: true, text: '' }), border).call('screenshot', {});
+    expect(flash).toHaveBeenCalledWith(1, 'screenshot');
   });
 
   it('goes ahead without a cursor for a target the layer cannot resolve', async () => {

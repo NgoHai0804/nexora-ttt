@@ -7,7 +7,8 @@
 import { settingsStorage } from '@src/store/settings';
 import type { RunStatus } from '@src/store/types';
 
-export type BorderState = 'on' | 'hidden' | 'off';
+export type BorderState = 'on' | 'hidden' | 'off' | 'success';
+type FlashCue = 'screenshot' | 'ring' | 'scan';
 
 /**
  * What the page's cursor is labelled: the product's name for the one working there. It is its own string, not the
@@ -26,6 +27,9 @@ export interface CursorMove {
   y?: number;
   click?: boolean;
   pauseBeforeClick?: boolean;
+  field?: boolean;
+  typing?: boolean;
+  bounds?: { x: number; y: number; width: number; height: number };
 }
 
 export interface BorderPorts {
@@ -40,9 +44,9 @@ export interface BorderPorts {
   /** Runs `setBorder(state)` in the tab's top frame, or in one document of it; resolves when it has. */
   inject(tabId: number, state: BorderState, documentId?: string): Promise<void>;
   /** Runs `moveCursor(move)` in the tab's top frame. */
-  cursor(tabId: number, move: CursorMove): Promise<void>;
+  cursor(tabId: number, move: CursorMove): Promise<boolean | void>;
   /** Runs `flashBorder()` in the tab's top frame: a brief brand ring around the page. */
-  flash(tabId: number, cue?: 'screenshot' | 'ring'): Promise<void>;
+  flash(tabId: number, cue?: FlashCue): Promise<void>;
 }
 
 /** How long a screenshot waits for the border to fade out; past it, the capture goes ahead. */
@@ -74,7 +78,7 @@ export class PageBorder {
     // The border marks the tab the agent is acting on; when a run ends, no tab keeps it.
     if (status !== 'running') {
       this.#acting = null;
-      for (const tabId of [...this.#shown]) this.#send(tabId, 'off');
+      for (const tabId of [...this.#shown]) this.#send(tabId, status === 'done' ? 'success' : 'off');
       return;
     }
     for (const tabId of await this.ports.tabsOf(conversationId)) await this.#apply(tabId);
@@ -110,14 +114,14 @@ export class PageBorder {
    * arrived, so a pointer action can travel the cursor there before the layer acts; a page with a dialog open holds an
    * injection, which is why the caller bounds its wait.
    */
-  async cursor(tabId: number, move: CursorMove): Promise<void> {
+  async cursor(tabId: number, move: CursorMove): Promise<boolean | void> {
     await this.acting(tabId);
     if (!this.#shown.has(tabId)) return;
-    await this.ports.cursor(tabId, move).catch(() => undefined);
+    return this.ports.cursor(tabId, move).catch(() => undefined);
   }
 
   /** A brief brand ring around a page that just had a screenshot, a scroll or a navigation. */
-  async flash(tabId: number, cue?: 'screenshot' | 'ring'): Promise<void> {
+  async flash(tabId: number, cue?: FlashCue): Promise<void> {
     await this.acting(tabId);
     if (!this.#shown.has(tabId)) return;
     await this.ports.flash(tabId, cue).catch(() => undefined);
@@ -171,7 +175,7 @@ export class PageBorder {
   /** Started and not waited for: a page with a dialog open holds an injection until the dialog closes. */
   #send(tabId: number, state: BorderState, documentId?: string): void {
     // What a cursor move is allowed on: the border is on this page between this send and the one that takes it off.
-    if (state === 'off') this.#shown.delete(tabId);
+    if (state === 'off' || state === 'success') this.#shown.delete(tabId);
     else this.#shown.add(tabId);
     void this.ports.inject(tabId, state, documentId).catch(() => undefined);
   }
@@ -193,6 +197,7 @@ export function setBorder(state: BorderState, label?: string): Promise<void> | v
     /** The brief brand ring, played by flashBorder. */
     ring: HTMLElement;
     timer: ReturnType<typeof setInterval>;
+    cleanup?: ReturnType<typeof setTimeout>;
     onHide: () => void;
     /** The state last set: a cursor move draws nothing while the border is hidden. */
     state: BorderState;
@@ -204,11 +209,28 @@ export function setBorder(state: BorderState, label?: string): Promise<void> | v
     const b = g[KEY];
     if (!b) return;
     clearInterval(b.timer);
+    clearTimeout(b.cleanup);
     removeEventListener('pagehide', b.onHide);
     b.host.remove();
     g[KEY] = undefined;
   };
   if (state === 'off') return remove();
+  if (g[KEY]?.state === 'success') remove();
+  if (state === 'success') {
+    const current = g[KEY];
+    if (!current || current.state !== 'on' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return remove();
+    current.state = 'success';
+    current.cursor.style.opacity = '0';
+    current.glow.style.opacity = '0';
+    const pulse = document.createElement('div');
+    pulse.style.cssText =
+      'position:absolute;inset:0;box-shadow:inset 0 0 0 3px #34d399,inset 0 0 42px #10b98155;opacity:0';
+    current.glow.after(pulse);
+    pulse.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 480 });
+    current.cleanup = setTimeout(remove, 500);
+    return;
+  }
   let b = g[KEY];
   if (!b || !b.host.isConnected) {
     remove();
@@ -222,7 +244,6 @@ export function setBorder(state: BorderState, label?: string): Promise<void> | v
     const deep = 'rgb(168 78 49 / 0.85)';
     // The cursor's own colour, unlike the border's: it must stand out over both a light and a dark page.
     const accent = '#ff7a1a';
-    const glide = 380;
     const along = (side: string) => `linear-gradient(${side}, ${deep}, ${blue} 30%, ${blue} 70%, ${deep})`;
     root.innerHTML = `<style>
       .glow { position: absolute; inset: 0; transition: opacity 150ms ease; }
@@ -237,12 +258,16 @@ export function setBorder(state: BorderState, label?: string): Promise<void> | v
       .l { left: 0; mask-image: linear-gradient(to right, #000, transparent); }
       .r { right: 0; mask-image: linear-gradient(to left, #000, transparent); }
       .ring { position: absolute; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 0 3px rgb(255 122 26 / 0.9), inset 0 0 60px rgb(255 122 26 / 0.25); }
-      .cursor { position: absolute; left: 0; top: 0; opacity: 0; transform: translate3d(-200px, -200px, 0); transition: transform ${glide}ms cubic-bezier(0.32, 0.05, 0.2, 1), opacity 120ms linear; }
+      .cursor { position: absolute; left: 0; top: 0; opacity: 0; transform: translate3d(50vw, 50vh, 0); transition: transform var(--travel, 380ms) cubic-bezier(0.32, 0.05, 0.2, 1), opacity 120ms linear; }
+      .scan { position:absolute; top:0; left:0; width:100%; height:56px; opacity:0; background:linear-gradient(transparent, rgb(255 145 68 / .12)); border-bottom:1px solid rgb(255 145 68 / .65); }
+      .focus { position:absolute; box-sizing:border-box; opacity:0; border:2px solid #ff8a35; border-radius:8px; box-shadow:0 0 0 1px #fff9, 0 0 12px #ff7a1a55; }
+      .trail { position:absolute; left:-3px; top:-3px; width:6px; height:6px; border-radius:50%; background:#ff9c52; box-shadow:0 0 6px #ff7a1a; opacity:0; }
+      .typing { position:absolute; left:21px; top:45px; width:28px; height:8px; border-radius:4px; opacity:0; background:radial-gradient(circle, #ff8a35 2px,transparent 3px) 0 0 / 9px 8px; filter:drop-shadow(0 1px 1px #0006); transform-origin:left; }
       .cursor svg { display: block; margin: -3px 0 0 -4px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4)); }
       .name { position: absolute; left: 0; top: 0; transform: translate(18px, 24px); display: none; padding: 3px 8px; border-radius: 9999px; background: ${accent}; color: #1a1005; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 11px; font-weight: 700; line-height: 1.2; letter-spacing: 0.2px; white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
       .ripple { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px 0 0 -20px; border: 2px solid rgb(255 122 26 / 0.85); border-radius: 50%; background: rgb(255 122 26 / 0.18); opacity: 0; }
       @media (prefers-reduced-motion: reduce) { .cursor { transition: none; } }
-    </style><div class="glow"><div class="pulse"><div class="edge t"></div><div class="edge b"></div><div class="edge l"></div><div class="edge r"></div></div><div class="ring"></div></div><div class="cursor"><div class="name"></div><div class="ripple"></div><svg width="30" height="30" viewBox="0 0 22 22"><path d="M3 1.4 L3 16.6 L7.5 12.5 L10.5 19.2 L13.3 17.9 L10.3 11.3 L16.4 10.9 Z" fill="${accent}" stroke="#111827" stroke-width="1.3" stroke-linejoin="round"/></svg></div>`;
+    </style><div class="glow"><div class="pulse"><div class="edge t"></div><div class="edge b"></div><div class="edge l"></div><div class="edge r"></div></div><div class="ring"></div><div class="scan"></div><div class="focus"></div><i class="trail"></i><i class="trail"></i><i class="trail"></i></div><div class="cursor"><div class="typing"></div><div class="name"></div><div class="ripple"></div><svg width="30" height="30" viewBox="0 0 22 22"><path d="M3 1.4 L3 16.6 L7.5 12.5 L10.5 19.2 L13.3 17.9 L10.3 11.3 L16.4 10.9 Z" fill="${accent}" stroke="#111827" stroke-width="1.3" stroke-linejoin="round"/></svg></div>`;
     // The extension's name rides over the cursor's top left corner, so the page says who is acting there.
     const name = root.querySelector('.name') as HTMLElement;
     if (label) {
@@ -316,10 +341,8 @@ export async function injectBorder(tabId: number, state: BorderState, documentId
  * cursor has travelled to the point, so the call that put it there can wait for it, and a click's ripple starts when the
  * cursor lands rather than when the move is asked for: the pointer arrives before the page reacts.
  */
-export async function moveCursor(move: CursorMove): Promise<void> {
+export async function moveCursor(move: CursorMove): Promise<boolean | void> {
   const KEY = '__nexoraBorder';
-  // Must match the transform transition in setBorder's stylesheet: the click's ripple lands when the glide does.
-  const GLIDE_MS = 380;
   type Border = {
     host: HTMLElement;
     cursor?: HTMLElement;
@@ -338,15 +361,59 @@ export async function moveCursor(move: CursorMove): Promise<void> {
   const { cursor, ripple } = b;
   const x = move.x ?? innerWidth / 2;
   const y = move.y ?? innerHeight / 2;
-  const first = !b.placed;
-  const motion = !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const travelled = motion && !first && (!b.last || Math.abs(b.last.x - x) > 0.5 || Math.abs(b.last.y - y) > 0.5);
-  b.last = { x, y };
-  if (first) {
-    // The first placement is where the cursor appears, not a glide in from where its element starts.
-    cursor.style.transition = 'none';
-    b.placed = true;
+  // Start the first click or fill at the viewport centre. Other cues appear directly at their first target.
+  const placeDirectly = !b.placed && !move.pauseBeforeClick && !move.field;
+  const from = b.last ?? { x: innerWidth / 2, y: innerHeight / 2 };
+  const motion = b.state === 'on' && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const travelled = motion && !placeDirectly && (Math.abs(from.x - x) > 0.5 || Math.abs(from.y - y) > 0.5);
+  // Nearby fields only need a short glide. Use the same duration for CSS and the fallback timer.
+  const travel = move.field ? Math.min(190, Math.round(95 + Math.hypot(from.x - x, from.y - y) * 0.18)) : 380;
+  if (motion && (travelled || move.field || move.pauseBeforeClick)) {
+    const root = cursor.getRootNode() as ShadowRoot;
+    const duration = travelled ? travel : 0;
+    if (travelled) {
+      root.querySelectorAll('.trail').forEach((dot, i) => {
+        dot.getAnimations().forEach(a => a.cancel());
+        dot.animate(
+          [
+            { transform: `translate3d(${from.x}px,${from.y}px,0)`, opacity: 0 },
+            { opacity: 0.62 - i * 0.14, offset: 0.32 },
+            { transform: `translate3d(${x}px,${y}px,0)`, opacity: 0 },
+          ],
+          { duration, delay: (i + 1) * 17, easing: 'cubic-bezier(0.32,0.05,0.2,1)' },
+        );
+      });
+    }
+    const focus = root.querySelector<HTMLElement>('.focus');
+    if (focus && (move.pauseBeforeClick || move.field)) {
+      const box = move.bounds ?? { x: x - 15, y: y - 15, width: 30, height: 30 };
+      focus.getAnimations().forEach(a => a.cancel());
+      Object.assign(focus.style, {
+        left: box.x - 4 + 'px',
+        top: box.y - 4 + 'px',
+        width: box.width + 8 + 'px',
+        height: box.height + 8 + 'px',
+        borderRadius: move.bounds ? '8px' : '50%',
+      });
+      focus.animate([{ opacity: 0 }, { opacity: 1, offset: 0.22 }, { opacity: 0.85, offset: 0.7 }, { opacity: 0 }], {
+        duration: duration + (move.field ? 360 : 420),
+      });
+    }
+    const typing = cursor.querySelector('.typing');
+    typing?.getAnimations().forEach(a => a.cancel());
+    if (move.typing)
+      typing?.animate(
+        [
+          { opacity: 1, transform: 'scaleX(0.3)' },
+          { opacity: 1, transform: 'scaleX(1)' },
+        ],
+        { delay: duration, duration: 240, easing: 'steps(3)', iterations: 2 },
+      );
   }
+  if (travelled) cursor.style.setProperty('--travel', travel + 'ms');
+  b.last = { x, y };
+  b.placed = true;
+  if (placeDirectly) cursor.style.transition = 'none';
   const arrived = travelled
     ? new Promise<void>(resolve => {
         let done = false;
@@ -354,21 +421,22 @@ export async function moveCursor(move: CursorMove): Promise<void> {
           // The opacity transition ends sooner, and is not the journey.
           if (done || (event && event.propertyName !== 'transform')) return;
           done = true;
+          clearTimeout(timer);
           cursor.removeEventListener('transitionend', finish);
           resolve();
         };
         cursor.addEventListener('transitionend', finish);
         // A hidden tab paints no transition: the action must not wait on one that never ends.
-        setTimeout(() => finish(), GLIDE_MS + 250);
+        const timer = setTimeout(() => finish(), travel + (move.field ? 80 : 250));
       })
     : Promise.resolve();
   cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   cursor.style.opacity = b.state === 'on' ? '1' : '0';
-  if (first) requestAnimationFrame(() => (cursor.style.transition = ''));
+  if (placeDirectly) requestAnimationFrame(() => (cursor.style.transition = ''));
   await arrived;
   if (!motion) return;
   if (move.pauseBeforeClick) await new Promise(resolve => setTimeout(resolve, 180));
-  if (!move.click) return;
+  if (!move.click) return true;
   // A click where the last click was must animate too: the earlier ripple is cancelled instead of restarting it with a
   // forced reflow of the page.
   b.rippleAnim?.cancel();
@@ -385,12 +453,26 @@ export async function moveCursor(move: CursorMove): Promise<void> {
  * Runs in the page, passed whole to chrome.scripting.executeScript: it plays a brief brand ring on the border the page
  * already carries; it creates nothing, so a page the border left shows nothing.
  */
-export function flashBorder(cue: 'screenshot' | 'ring'): void {
+export function flashBorder(cue: FlashCue): void {
   const KEY = '__nexoraBorder';
   const g = globalThis as unknown as Record<string, { host: HTMLElement; ring?: HTMLElement } | undefined>;
   const b = g[KEY];
   if (!b || !b.host.isConnected || !b.ring) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (cue === 'scan') {
+    const scan = (b.ring.getRootNode() as ShadowRoot).querySelector('.scan');
+    if (!scan || document.hidden || scan.getAnimations().length) return;
+    scan.animate(
+      [
+        { transform: 'translateY(-100%)', opacity: 0 },
+        { opacity: 0.9, offset: 0.18 },
+        { opacity: 0.6, offset: 0.76 },
+        { transform: 'translateY(100vh)', opacity: 0 },
+      ],
+      { duration: 780, easing: 'ease-in-out' },
+    );
+    return;
+  }
   if (cue === 'screenshot') {
     b.ring.animate(
       [
@@ -406,17 +488,18 @@ export function flashBorder(cue: 'screenshot' | 'ring'): void {
 }
 
 /** Puts `moveCursor(move)` into the top frame of a tab. */
-export async function injectCursor(tabId: number, move: CursorMove): Promise<void> {
-  await chrome.scripting.executeScript({
+export async function injectCursor(tabId: number, move: CursorMove): Promise<boolean> {
+  const [reply] = await chrome.scripting.executeScript({
     target: { tabId },
     func: moveCursor,
     args: [move],
     injectImmediately: true,
   });
+  return reply?.result === true;
 }
 
 /** Runs `flashBorder()` in a tab's top frame: a brief brand ring around the page. */
-export async function injectFlash(tabId: number, cue: 'screenshot' | 'ring' = 'ring'): Promise<void> {
+export async function injectFlash(tabId: number, cue: FlashCue = 'ring'): Promise<void> {
   await chrome.scripting.executeScript({ target: { tabId }, func: flashBorder, args: [cue], injectImmediately: true });
 }
 

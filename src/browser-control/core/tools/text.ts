@@ -521,15 +521,41 @@ async function gateOn(
   mode: 'activate' | 'enter' | 'none',
   intent: string | undefined,
   needs: { pointer: boolean; editable?: boolean; budgetMs?: number },
-): Promise<{ target: ResolvedTarget; gate: GateResult }> {
+): Promise<{ target: ResolvedTarget; gate: GateResult; animate: boolean }> {
   const prepare = async (t: ResolvedTarget) => {
-    await waitForActionable(ctx, t, needs);
+    const { point, bounds } = await waitForActionable(ctx, t, needs);
     // Policy layer 2 before the user is asked: a refused destination needs no approval.
     if (mode === 'enter') await preflightNavigation(ctx, t.frame, t.objectId, 'enter', t.description);
-    return { target: t };
+    return { target: t, point, bounds };
   };
   const { state, gate } = await gateTarget(ctx, await prepare(target), { action, mode, intent }, prepare);
-  return { target: state.target, gate };
+  // Reuse the checked position, including any scroll or reacquisition after approval.
+  // Each field mechanism checks the target again after the cursor arrives.
+  let animate = false;
+  const cue = ctx.session.hooks.beforeFill;
+  if (cue && ctx.tabId !== null && (action === 'set' || action === 'type')) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      animate =
+        (await Promise.race([
+          cue({
+            tabId: ctx.tabId,
+            x: state.point.x,
+            y: state.point.y,
+            bounds: state.bounds,
+            editable: !!needs.editable,
+          }),
+          new Promise<void>(resolve => {
+            timer = setTimeout(resolve, 320);
+          }),
+        ])) === true;
+    } catch {
+      // A missing overlay or a blocked injection must not prevent input.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { target: state.target, gate, animate };
 }
 
 interface FocusedKey {
@@ -756,6 +782,7 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
   const run = async (target: ResolvedTarget | null): Promise<ToolOutcome> => {
     let gate: GateResult;
     let judged: FocusedKey | null = null;
+    let animate = false;
     let mode: KeyMode = 'none';
     if (target) {
       // The target is editable: Space types a space, Enter may submit its form.
@@ -770,6 +797,7 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
         target = gated.target;
       }
       gate = gated.gate;
+      animate = gated.animate;
       await focusForText(ctx, target, args.timeoutMs);
     } else {
       await preflightKeys(ctx, null, modeOf);
@@ -806,7 +834,16 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
     const { evidence } = await withEvidence(ctx, target, args.expect, { masked }, () =>
       withKeyGuard(ctx, arm, judgeRelease, async keys => {
         ctx.tab().actionSeq++;
+        // Count the time Chrome already takes. Long and sensitive entries keep their normal speed.
+        const interval = animate && !masked && chars.length <= 40 ? Math.min(38, 480 / chars.length) : 0;
+        const start = performance.now();
         for (let i = 0; i < chars.length; i++) {
+          if (interval && i) {
+            const delay = start + i * interval - performance.now();
+            if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+            if (ctx.signal?.aborted)
+              throw new LayerError('CANCELLED', 'Typing stopped after partial input.', { delivered: true });
+          }
           const key = dispatchedKey(chars[i]);
           if (again && (key === 'Enter' || key === 'Space')) {
             await recheck(

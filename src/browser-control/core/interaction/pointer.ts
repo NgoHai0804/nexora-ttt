@@ -435,7 +435,7 @@ export async function dispatchWheel(
   point: Point,
   deltaX: number,
   deltaY: number,
-): Promise<PointerOutcome> {
+): Promise<PointerOutcome & { interrupted?: boolean }> {
   const { cdp, topology } = await ctx.attach();
   const tab = ctx.tab();
   const distance = Math.max(Math.abs(deltaX), Math.abs(deltaY));
@@ -454,12 +454,17 @@ export async function dispatchWheel(
     for (let i = 1; i <= steps; i++) {
       const wait = start + (i - 1) * 17 - performance.now();
       if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
-      if (i > 1 && (navigated || ctx.signal?.aborted || tab.pending.length)) break;
-      const progress = (1 - Math.cos(Math.PI * i / steps)) / 2;
+      if (i > 1 && (navigated || ctx.signal?.aborted || tab.pending.length))
+        return { dispatched: true, interrupted: true };
+      const progress = (1 - Math.cos((Math.PI * i) / steps)) / 2;
       const x = i === steps ? deltaX : Math.round(deltaX * progress);
       const y = i === steps ? deltaY : Math.round(deltaY * progress);
       await cdp.send(undefined, 'Input.dispatchMouseEvent', {
-        type: 'mouseWheel', x: point.x, y: point.y, deltaX: x - sentX, deltaY: y - sentY,
+        type: 'mouseWheel',
+        x: point.x,
+        y: point.y,
+        deltaX: x - sentX,
+        deltaY: y - sentY,
       });
       sentX = x;
       sentY = y;
@@ -467,7 +472,7 @@ export async function dispatchWheel(
   } finally {
     unsubscribe();
   }
-  return { dispatched: true };
+  return { dispatched: true, interrupted: navigated };
 }
 
 export { armGuards, readGuards };

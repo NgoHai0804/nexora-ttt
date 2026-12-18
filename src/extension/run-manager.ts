@@ -359,6 +359,8 @@ export class RunManager {
       // user asked the browser to follow the agent).
       reveal: async () => (await this.#autoSwitch()) || (await this.scope.watching()),
       // The agent's cursor is drawn where the layer is about to press, at the press itself; auto-switch follows it.
+      beforeFill: ({ tabId, x, y, bounds, editable }) =>
+        this.border.cursor(tabId, { x, y, field: true, bounds, typing: editable }),
       beforePress: ({ tabId, x, y }) => {
         void this.border.cursor(tabId, { x, y, click: true });
         void this.#follow(tabId);

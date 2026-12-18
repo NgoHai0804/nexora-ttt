@@ -198,13 +198,8 @@ async function hitAtPoint(ctx: ToolContext, frames: FrameRecord[], viewport: Poi
   };
 }
 
-/**
- * Click by point: coordinates are CSS pixels of the tab's latest screenshot. The point is converted through the image's
- * origin and the tab's scroll offset, the element under it is classified and passed through the same confirmation gate
- * as a ref, and before every press and release it is hit-tested and classified again. A canvas region with no element
- * still dispatches, classified "none", and the receipt says so.
- */
-async function clickPoint(ctx: ToolContext, args: ClickArgs): Promise<ToolOutcome> {
+/** The cursor preview and the actual click each validate the screenshot against the current document. */
+export async function pointForClick(ctx: ToolContext, point: PointTarget) {
   if (!ctx.session.capabilities.has('vision')) {
     throw new LayerError(
       'CAPABILITY_DISABLED',
@@ -220,7 +215,7 @@ async function clickPoint(ctx: ToolContext, args: ClickArgs): Promise<ToolOutcom
     );
   }
   const attachment = await ctx.attach();
-  let frames = await attachment.topology.frames();
+  const frames = await attachment.topology.frames();
   if (!frames.length) throw new LayerError('FRAME_DETACHED', 'The tab has no frame to click in');
   if (shot.actionSeq !== tab.actionSeq) {
     throw new LayerError(
@@ -235,7 +230,6 @@ async function clickPoint(ctx: ToolContext, args: ClickArgs): Promise<ToolOutcom
       'The page has loaded a new document since the last screenshot. Take a new screenshot.',
     );
   }
-  const point = args.target as PointTarget;
   const scroll = await scrollOffset(attachment.cdp, undefined);
   // The image sits at `origin` in page CSS pixels; the point is relative to it. The viewport point follows the tab's
   // current scroll, so the same page location is clicked even if the page scrolled on its own since the capture.
@@ -251,6 +245,19 @@ async function clickPoint(ctx: ToolContext, args: ClickArgs): Promise<ToolOutcom
       'The point is outside the visible part of the page. Scroll it into view and take a new screenshot.',
     );
   }
+  return { tab, shot, attachment, frames, viewport };
+}
+
+/**
+ * Click by point: coordinates are CSS pixels of the tab's latest screenshot. The point is converted through the image's
+ * origin and the tab's scroll offset, the element under it is classified and passed through the same confirmation gate
+ * as a ref, and before every press and release it is hit-tested and classified again. A canvas region with no element
+ * still dispatches, classified "none", and the receipt says so.
+ */
+async function clickPoint(ctx: ToolContext, args: ClickArgs): Promise<ToolOutcome> {
+  const basis = await pointForClick(ctx, args.target as PointTarget);
+  const { tab, shot, attachment, viewport } = basis;
+  let frames = basis.frames;
   const firstHit = await hitAtPoint(ctx, frames, viewport);
   let gate: GateResult;
   try {
@@ -444,11 +451,20 @@ export async function scroll(ctx: ToolContext, args: ScrollArgs): Promise<ToolOu
     let after = await settleScroll(ctx, container, before);
     // Chrome can limit how far a wheel gesture travels. "To the top" and "to the bottom" are one action made of up to
     // five wheel gestures, sent until the edge is reached; this is the mechanism, not a retry after a failure.
-    for (let i = 1; i < 5 && !ctx.signal?.aborted && (args.to === 'top' || args.to === 'bottom'); i++) {
+    for (
+      let i = 1;
+      i < 5 && !outcome.interrupted && !ctx.signal?.aborted && (args.to === 'top' || args.to === 'bottom');
+      i++
+    ) {
       const done = args.to === 'top' ? after.top <= 0 : after.top + after.clientHeight >= after.height - 1;
       if (done) break;
       const previous = after;
-      outcome = await dispatchWheel(ctx, point, 0, args.to === 'top' ? -after.top - 1 : after.height - after.clientHeight - after.top);
+      outcome = await dispatchWheel(
+        ctx,
+        point,
+        0,
+        args.to === 'top' ? -after.top - 1 : after.height - after.clientHeight - after.top,
+      );
       after = await settleScroll(ctx, container, previous);
       if (after.top === previous.top) break;
     }
@@ -456,6 +472,7 @@ export async function scroll(ctx: ToolContext, args: ScrollArgs): Promise<ToolOu
     const atEnd = after.top + after.clientHeight >= after.height - 1;
     const atStart = after.top <= 0;
     const signals = [`offset ${Math.round(before.top)} → ${Math.round(after.top)} px`];
+    if (outcome.interrupted) signals.push('scroll interrupted');
     if (deltaY > 0 && atEnd) signals.push('end reached');
     if (deltaY < 0 && atStart) signals.push('top reached');
     const receipt: ActionReceipt = {

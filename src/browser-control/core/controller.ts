@@ -4,7 +4,7 @@ import { isLayerError, LayerError } from '../protocol/errors';
 import type { ErrorCode, ProtocolError } from '../protocol/errors';
 import { isReadOnly, listTools, toolSpec } from '../protocol/catalogue';
 import type { Capability, ToolSpec } from '../protocol/catalogue';
-import { cleanExpectation, cleanReadArgs, cleanScreenshotArgs } from '../protocol/schemas';
+import { cleanExpectation, cleanReadArgs, cleanScreenshotArgs, isPointTarget } from '../protocol/schemas';
 import type { Observe, Target } from '../protocol/schemas';
 import { resolveTarget } from './interaction/resolve';
 import { waitForActionable } from './interaction/actionability';
@@ -23,6 +23,8 @@ import type { UrlPolicy } from './url-policy';
 import { defuseQuotes, dialogDetail, errorLine, newNonce, pendingLines, quote, receiptLines, untrusted } from './text';
 import type { ContentSource, DefuseOptions } from './text';
 import { siteOf } from './site';
+import type { Rect } from './geometry';
+import { pointForClick } from './tools/act';
 import { TOOL_HANDLERS } from './tools';
 import { maskSecrets, redactArgs } from './redact';
 import { MASK } from './perception/masking';
@@ -81,6 +83,14 @@ export interface SessionConfig {
    * waited for, and not a reason to fail a click: the host's cue is decoration.
    */
   beforePress?: (point: { tabId: number; x: number; y: number }) => void;
+  /** Move the host cursor to a field before its final checks. Return true for visible motion. */
+  beforeFill?: (point: {
+    tabId: number;
+    x: number;
+    y: number;
+    bounds?: Rect;
+    editable: boolean;
+  }) => Promise<boolean | void>;
   /**
    * Where `upload` may take files from, set by the host and absent from the protocol: local paths, bytes given with the
    * call, or both (the default). The extension's agent sessions take bytes only, so a model cannot name a file on the
@@ -541,9 +551,10 @@ export class Session {
       | 'reveal'
       | 'onTabJoined'
       | 'beforePress'
+      | 'beforeFill'
     >
   >;
-  readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined' | 'beforePress'>;
+  readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined' | 'beforePress' | 'beforeFill'>;
   readonly decideWrite: SessionConfig['decideWrite'];
   /** Fixed when the session is made: a session never gains or loses its hand-over policy. */
   readonly handover: boolean;
@@ -562,7 +573,12 @@ export class Session {
   ) {
     this.handover = config.handover ?? false;
     this.decideWrite = config.decideWrite;
-    this.hooks = { reveal: config.reveal, onTabJoined: config.onTabJoined, beforePress: config.beforePress };
+    this.hooks = {
+      reveal: config.reveal,
+      onTabJoined: config.onTabJoined,
+      beforePress: config.beforePress,
+      beforeFill: config.beforeFill,
+    };
     this.capabilities = new Set(this.#allowed(config.capabilities ?? []));
     this.config = {
       observeDefault: config.observeDefault ?? 'none',
@@ -698,8 +714,11 @@ export class Session {
    * Diagnostics for the test extension, not a protocol tool: resolve, revalidate and check a target as an action
    * would, without dispatching anything.
    */
-  async inspectTarget(target: Target, needs: { pointer: boolean; editable?: boolean; budgetMs?: number }) {
-    const tabId = this.#resolveTab('inspect', { target });
+  async inspectTarget(
+    target: Target,
+    needs: { pointer: boolean; editable?: boolean; budgetMs?: number; tabId?: number },
+  ) {
+    const tabId = this.#resolveTab('inspect', { target, tabId: needs.tabId });
     if (tabId === null) throw new LayerError('TAB_NOT_IN_SESSION', 'No tab');
     const ctx: ToolContext = {
       controller: this.controller,
@@ -710,6 +729,10 @@ export class Session {
     };
     return this.controller.locks.run(tabId, async () => {
       try {
+        if (isPointTarget(target)) {
+          const { viewport } = await pointForClick(ctx, target);
+          return { ok: true as const, description: 'screenshot point', point: viewport };
+        }
         const resolved = await resolveTarget(ctx, target);
         try {
           const actionable = await waitForActionable(ctx, resolved, needs);
@@ -717,6 +740,7 @@ export class Session {
             ok: true as const,
             description: resolved.description,
             point: actionable.point,
+            bounds: actionable.bounds,
             state: actionable.state,
           };
         } finally {

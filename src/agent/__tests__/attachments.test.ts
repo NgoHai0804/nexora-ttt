@@ -149,7 +149,10 @@ describe('the loop adds the newest message’s files once', () => {
 });
 
 describe('the model’s own screenshot', () => {
-  async function run(vision: boolean) {
+  async function run(
+    vision: boolean,
+    compressImage?: (base64: string, mimeType: string) => Promise<{ data: string; mediaType: string } | undefined>,
+  ) {
     const c = await createConversation({ mode: 'ask' });
     await appendEntry(c.id, {
       type: 'message',
@@ -183,6 +186,7 @@ describe('the model’s own screenshot', () => {
       emit: () => undefined,
       turnCap: 5,
       thumbnail: async () => 'data:image/jpeg;base64,THUMB',
+      ...(compressImage ? { compressImage } : {}),
     });
     await loop.run();
     return { scripted, branch: await activeBranch(c.id) };
@@ -200,5 +204,18 @@ describe('the model’s own screenshot', () => {
     const { toDisplay } = await import('../display');
     const rows = toDisplay(branch).flatMap(e => (e.kind === 'assistant' ? e.tools : []));
     expect(rows.find(r => r.tool === 'screenshot')?.thumbnail).toBe('data:image/jpeg;base64,THUMB');
+  });
+
+  it('stores and sends the compressed image when a compressor is given', async () => {
+    const { scripted, branch } = await run(true, async () => ({ data: 'COMPRESSED', mediaType: 'image/jpeg' }));
+    expect(JSON.stringify(scripted.calls[1].prompt)).toContain('COMPRESSED');
+    const result = branch.find(e => e.type === 'message' && e.message.role === 'tool');
+    const image = result?.type === 'message' ? result.message.parts.find(p => p.type === 'image') : undefined;
+    expect(image).toMatchObject({
+      type: 'image',
+      data: 'COMPRESSED',
+      mediaType: 'image/jpeg',
+      thumb: 'data:image/jpeg;base64,THUMB',
+    });
   });
 });

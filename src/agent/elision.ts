@@ -26,8 +26,12 @@ export function contextThreshold(profile: ModelProfile, window = profile.context
 
 /** Step 1 runs only when it saves at least this many tokens, unless the request is over the threshold. */
 export function elisionChunk(window: number): number {
-  return Math.max(1_000, Math.floor(window * 0.05));
+  // Capped: a large window's 5% would let stale page payloads pile up for a long time and slow every later request.
+  return Math.max(1_000, Math.min(2_000, Math.floor(window * 0.05)));
 }
+
+/** On a large window, step 1 is considered from this many tokens on, so a long run stays quick. */
+export const ELISION_START_TOKENS = 24_000;
 
 export interface Elision {
   targetId: string;

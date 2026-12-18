@@ -108,7 +108,7 @@ export const ClickArgsSchema = z.strictObject({
   }).optional(),
   target: TargetSchema,
   button: z.enum(['left', 'right', 'middle']).optional(),
-  count: z.number().int().min(1).max(3).optional(),
+  count: z.number().int().min(1).max(15).optional(),
   modifiers: z.array(z.enum(['Alt', 'Control', 'Meta', 'Shift'])).optional(),
 });
 

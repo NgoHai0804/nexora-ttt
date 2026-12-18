@@ -7,7 +7,16 @@ import { activeBranch, appendEntry, createConversation } from '@src/store/conver
 import { closeDb } from '@src/store/db';
 import type { Entry, EntryBody } from '@src/store/types';
 import { toModelMessages } from '../context';
-import { contextThreshold, elideText, hardLimit, pageStub, planElision, ratioFor } from '../elision';
+import {
+  contextThreshold,
+  ELISION_START_TOKENS,
+  elideText,
+  elisionChunk,
+  hardLimit,
+  pageStub,
+  planElision,
+  ratioFor,
+} from '../elision';
 import { AgentLoop } from '../loop';
 import { agentSystemPrompt } from '../prompt';
 import { toolsForRun } from '../tools';
@@ -40,6 +49,12 @@ describe('the threshold', () => {
     const small = resolveProfile({ kind: 'ollama', modelName: 'x', overrides: { contextWindow: 16_384 } });
     expect(hardLimit(small)).toBe(16_384 - Math.min(small.maxOutput, 16_384, 4_096));
     expect(contextThreshold(small)).toBe(Math.min(Math.floor(0.65 * 16_384), hardLimit(small)));
+  });
+
+  it('keeps the elision chunk bounded and starts eliding early on a large window', () => {
+    expect(elisionChunk(1_000_000)).toBe(2_000);
+    expect(elisionChunk(16_384)).toBe(1_000);
+    expect(ELISION_START_TOKENS).toBeLessThan(contextThreshold(resolveProfile({ kind: 'openai', modelName: 'x' })));
   });
 });
 
@@ -85,6 +100,55 @@ describe('step 1: elision', () => {
     expect(userText).not.toContain('outline outline');
     // Nothing is elided twice.
     expect(planElision([first, old1, old2, new1, later, ...edits])).toEqual([]);
+  });
+});
+
+describe('a long run on a large window', () => {
+  it('elides stale page payloads early, without waiting for half of a huge window', async () => {
+    const c = await createConversation({ mode: 'ask' });
+    await appendEntry(c.id, {
+      type: 'message',
+      message: { role: 'user', parts: [{ type: 'text', text: 'Read every page.' }] },
+    });
+    let rev = 0;
+    const layer = new FakeLayer({
+      snapshot: () => {
+        rev++;
+        return ok(wrap(`L${rev}`, `outline rev ${rev} `.repeat(300)), {
+          page: { tabId: 1, rev, url: 'https://shop.example/', title: 'Shop' } as never,
+        });
+      },
+    });
+    const script = (call: ScriptedCall, i: number): ScriptedReply => ({
+      ...(i < 24
+        ? { toolCalls: [{ name: 'snapshot', input: {}, id: `s${i}` }] }
+        : { toolCalls: [{ name: 'done', input: { outcome: 'success', summary: 'ok' }, id: 'd' }] }),
+      usage: { input: Math.round(JSON.stringify(call.prompt).length / 4), output: 10 },
+    });
+    const scripted = new ScriptedModel(script);
+    const profile = resolveProfile({ kind: 'openai', modelName: 'large', overrides: { contextWindow: 1_048_576 } });
+    const loop = new AgentLoop({
+      conversationId: c.id,
+      runId: 'r',
+      model: { ref: { providerId: 'p', model: 'm' }, chat: scripted.chat(), profile, reasoning: 'none' },
+      system: agentSystemPrompt({ tools: ['snapshot', 'click', 'done'] }),
+      tools: toolsForRun({ disabled: [], vision: false }),
+      layer,
+      host: new FakeHost(),
+      signal: new AbortController().signal,
+      emit: () => undefined,
+      turnCap: 40,
+      mode: () => 'auto',
+      timeZone: 'UTC',
+    });
+    const end = await loop.run();
+    expect(end.status).toBe('done');
+    const branch = await activeBranch(c.id);
+    expect(branch.filter(x => x.type === 'context_edit').length).toBeGreaterThan(0);
+    expect(branch.some(x => x.type === 'compaction')).toBe(false);
+    const last = JSON.stringify(scripted.calls.at(-1)!.prompt);
+    expect(last).toContain(`outline rev ${rev} `.repeat(20));
+    expect(last).toContain('[tab 1 rev 1: page content elided]');
   });
 });
 

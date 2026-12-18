@@ -236,13 +236,13 @@ describe('a request the provider refuses for its size', () => {
     expect(model.learn).not.toHaveBeenCalled();
   });
 
-  it('keeps a 1M window for a 413 payload refusal, retrying with fewer screenshots', async () => {
+  it('keeps a 1M window for a 413 payload refusal, retrying without the screenshot', async () => {
     const c = await createConversation({ mode: 'auto' });
     await appendEntry(c.id, {
       type: 'message',
       message: { role: 'user', parts: [{ type: 'text', text: 'Look at these pages.' }] },
     });
-    for (let i = 1; i <= KEEP_SCREENSHOTS; i++) {
+    for (let i = 1; i <= KEEP_SCREENSHOTS + 2; i++) {
       await appendEntry(c.id, {
         type: 'message',
         message: {
@@ -268,7 +268,7 @@ describe('a request the provider refuses for its size', () => {
     }
     const images = (call: ScriptedCall) => (JSON.stringify(call.prompt).match(/"mediaType":"image\//g) ?? []).length;
     const { fn } = provider(1_000_000, call => {
-      if (images(call) > 1) {
+      if (images(call) > 0) {
         return {
           error: new APICallError({
             message: 'Request Entity Too Large',
@@ -289,7 +289,7 @@ describe('a request the provider refuses for its size', () => {
     expect(model.learn).not.toHaveBeenCalled();
     const turns = scripted.calls.filter(call => !isSummaryCall(call));
     expect(images(turns[0])).toBe(KEEP_SCREENSHOTS);
-    expect(images(turns[1])).toBe(1);
+    expect(images(turns[1])).toBe(0);
   });
 
   it('takes no stated limit after a first refusal that stated none, nor from a 413', async () => {
@@ -376,7 +376,7 @@ describe('the context set', () => {
       message: { role: 'user', parts: [{ type: 'text', text: 'Pay my bills.' }] },
     });
     let asked = false;
-    const { fn, refused: refusedAsk } = provider(6_200, (_call, i) => {
+    const { fn, refused: refusedAsk } = provider(6_800, (_call, i) => {
       if (i === 0)
         return {
           toolCalls: [{ name: 'ask_user', input: { kind: 'input', message: 'Which account should I use?' }, id: 'q' }],

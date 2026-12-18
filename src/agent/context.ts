@@ -109,8 +109,11 @@ export function groupResults(entries: Array<EntryOf<'message'>>): Array<EntryOf<
   return out;
 }
 
-/** How many of the newest screenshots are sent; older ones are left out. */
-export const KEEP_SCREENSHOTS = 3;
+/**
+ * How many of the newest screenshots are sent; older ones are left out. Only the newest is sent: earlier shots are
+ * stale after the page moves and every image adds upload size and vision tokens to every request.
+ */
+export const KEEP_SCREENSHOTS = 1;
 
 /** Converts a branch to the AI SDK's messages. */
 export function toModelMessages(branch: Entry[], options: ContextOptions): ModelMessage[] {

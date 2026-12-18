@@ -16,7 +16,7 @@ import { note, RunWriter, storedResult } from './records';
 import { clearsDebt, createsDebt, debtLabel, refusal, unverifiedLines } from './completion';
 import type { DebtEntry } from './completion';
 import { Guards } from './guards';
-import { contextThreshold, elisionChunk, hardLimit, planElision } from './elision';
+import { contextThreshold, ELISION_START_TOKENS, elisionChunk, hardLimit, planElision } from './elision';
 import { runCompaction, runShorten } from './compaction';
 import { attachmentBytes, attachmentParts, readAttachment } from './attachments';
 import { learnFrom, turnEffort } from './run';
@@ -78,6 +78,8 @@ export interface LoopOptions {
   takeSteering?: () => Array<{ text: string; tabId?: number | null }>;
   /** Makes a small thumbnail of a screenshot for the activity block; none when absent. */
   thumbnail?: (base64: string, mimeType: string) => Promise<string | undefined>;
+  /** Shrinks a screenshot before it is stored and sent; none when absent or when it cannot. */
+  compressImage?: (base64: string, mimeType: string) => Promise<{ data: string; mediaType: string } | undefined>;
   /** Runs an agent tool (read_attachment, save_file); `done` is the loop's own. */
   agentTool?: (
     call: ToolCallRequest,
@@ -228,7 +230,7 @@ export class AgentLoop {
     const threshold = this.#turns < this.#cooldownUntil ? limit : contextThreshold(profile, window);
     let tokens = this.estimate(request);
     let rebuilt: Request | undefined;
-    if (tokens > threshold / 2) {
+    if (tokens > Math.min(threshold / 2, ELISION_START_TOKENS)) {
       const plan = planElision(await activeBranch(this.options.conversationId));
       const saved = plan.reduce((n, e) => n + e.saved, 0) / 4;
       if (plan.length && (tokens > threshold || saved >= elisionChunk(window))) {
@@ -590,7 +592,7 @@ export class AgentLoop {
       if (verdict.nudge) notes.push(note(verdict.nudge));
       if (verdict.stop) this.#guardStop ??= { reason: verdict.stop, guard: verdict.guard ?? 'errors' };
     }
-    const image = await this.#withThumb(this.#screenshotImage(outcome));
+    const image = await this.#withThumb(await this.#screenshotImage(outcome));
     const text = cutText(outcome.text, RESULT_CAP, `… the result was cut at ${RESULT_CAP} characters.`);
     // A nudge is the extension's own line on the result that caused it, outside any boundary.
     return { ...outcome, ...(image ? { image } : {}), text: [text, ...notes].join('\n') };
@@ -753,11 +755,18 @@ export class AgentLoop {
    * The model's own `screenshot`: for a vision model the image goes to the model after its fixed line; the result's text
    * describes it either way. No screenshot is taken on its own: the model reads the page's text and asks for one.
    */
-  #screenshotImage(outcome: CallOutcome): CallOutcome['image'] | undefined {
+  async #screenshotImage(outcome: CallOutcome): Promise<CallOutcome['image'] | undefined> {
     if (outcome.call.toolName !== 'screenshot' || !this.options.model.profile.vision) return undefined;
     const data = outcome.result?.data as { base64?: string; mimeType?: string } | undefined;
     if (!outcome.result?.ok || !data?.base64) return undefined;
-    return { data: data.base64, mediaType: data.mimeType ?? 'image/png', note: PAGE_IMAGE_LINE };
+    const image: NonNullable<CallOutcome['image']> = {
+      data: data.base64,
+      mediaType: data.mimeType ?? 'image/png',
+      note: PAGE_IMAGE_LINE,
+    };
+    if (!this.options.compressImage) return image;
+    const small = await this.options.compressImage(image.data, image.mediaType).catch(() => undefined);
+    return small ? { ...image, ...small } : image;
   }
 
   async #withThumb(image: CallOutcome['image'] | undefined): Promise<CallOutcome['image'] | undefined> {

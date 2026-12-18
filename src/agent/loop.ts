@@ -172,6 +172,7 @@ export class AgentLoop {
   readonly writer: RunWriter;
   #usage: Usage = ZERO_USAGE;
   #turns = 0;
+  #progressReminder = '';
   #toolNames: Set<string>;
   /** The address the model last saw for each tab, for the header's "changed" line. */
   #seen = new Map<number, string>();
@@ -424,6 +425,10 @@ export class AgentLoop {
     const last = [...branch].reverse().find(e => e.type === 'message');
     if (last?.type === 'message' && last.appOwned?.kind === 'header') return;
     let header = await this.header();
+    if (this.#progressReminder && last?.type === 'message' && last.message.role === 'tool') {
+      header += '\n' + note(this.#progressReminder);
+    }
+    this.#progressReminder = '';
     // Re-anchor longer runs without repeating attachments, page text or a truncated instruction.
     if (this.#turns && this.#turns % 4 === 0 && last?.type === 'message' && last.message.role === 'tool') {
       const user = branch.findLast(
@@ -885,6 +890,23 @@ export class AgentLoop {
       return null;
     }
     if (this.#turns >= this.options.turnCap) return this.salvage('the run reached its turn limit.', 'cap');
+    // One cue per batch. The model can include the update with its next call without an extra turn.
+    const ran = outcomes.filter(o => !o.skipped && o.kind !== 'control');
+    const failed = ran.some(o => o.isError);
+    const changedView = ran.some(
+      o =>
+        o.result?.receipt?.navigation ||
+        o.result?.receipt?.newTab ||
+        (o.call.toolName === 'tabs' && (o.call.input as { action?: string } | undefined)?.action === 'select'),
+    );
+    if (failed || changedView || ran.some(o => o.image)) {
+      const focus = failed
+        ? 'what failed and the different step to try'
+        : changedView
+          ? 'the verified destination and remaining goal'
+          : 'any new visual clue, its source and the next step';
+      this.#progressReminder = `If continuing, include one short progress sentence with your next tool call about ${focus}. Skip repeats and sensitive values.`;
+    }
     return null;
   }
 

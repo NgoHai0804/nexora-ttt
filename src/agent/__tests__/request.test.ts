@@ -143,7 +143,8 @@ describe('the tool guidance', () => {
     expect(p).toContain('draw its whole interface on one surface');
     expect(p).toContain('Read panels, notes and clues you may need later');
     expect(p).toContain('If a required user step remains, call ask_user with kind "takeover"');
-    expect(p).toContain('record new task-relevant visual facts');
+    expect(p).toContain('one short progress sentence with the next tool call');
+    expect(p).toContain('Cite visual clues before images expire');
   });
 
   it('bids the agent read a page once and put independent reads in one reply', () => {
@@ -348,6 +349,9 @@ describe('screenshots for vision models', () => {
       message: { role: 'user', parts: [{ type: 'text', text: 'chơi thử màn 2' }] },
     });
     await loop.run();
+    expect(lastText(scripted.calls[1].prompt)).not.toContain('progress sentence');
+    expect(lastText(scripted.calls[2].prompt)).toContain('new visual clue, its source and the next step');
+    expect(lastText(scripted.calls[3].prompt)).not.toContain('progress sentence');
     const prompt = scripted.calls[4].prompt;
     const sent = JSON.stringify(prompt);
     for (const value of ['Q0FSRA==', 'Qk9PSw==', 'room description', 'The card says shelf 4.', 'clicked book']) {

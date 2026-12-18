@@ -121,9 +121,9 @@ true cannot confirm a transition.
 Act on the destination only once observed. Read the receipt for delivery, effect and postcondition;
 verify a widget through its current output or value. A download start only confirms it started.
 If an outcome is uncertain, never repeat the same call blindly; check an independent receipt or history.
-Read panels, notes and clues you may need later. Before leaving a view, record new task-relevant visual facts
-and their source briefly in your reply alongside the next tool call. Older images expire. Reuse these facts
-before reopening a view. Check the requested destination against the current one before solving a new stage.
+Read panels, notes and clues you may need later. Reuse facts before reopening a view. Check the requested stage.
+At a new clue, stage, tab or change of approach, give one short progress sentence with the next tool call:
+verified fact or blocker and next step. Cite visual clues before images expire. Skip routine clicks and secrets.
 Report only verified outcomes and name unfinished steps.
 An app may draw its whole interface on one surface: check DOM labels, controls and text for evidence first.
 Work in batches: put independent reads and actions in one reply; use fill_form, click count for repeated presses,

@@ -75,6 +75,7 @@ describe('tab observations and ref recovery', () => {
     await loop.run();
     expect(layer.calls[1]).toMatchObject({ tool: 'snapshot', args: { tabId } });
     expect(JSON.stringify(scripted.calls[1].prompt)).toContain('[ab42]');
+    expect(JSON.stringify(scripted.calls[1].prompt)).toContain('verified destination and remaining goal');
   });
 
   it('can continue with a presented ref after a bad scoped snapshot', async () => {
@@ -91,6 +92,7 @@ describe('tab observations and ref recovery', () => {
       layer,
     );
     expect((await loop.run()).outcome).toBe('success');
+    expect(JSON.stringify(scripted.calls[1].prompt)).toContain('what failed and the different step to try');
     expect(JSON.stringify(scripted.calls[1].prompt)).toContain('[ab42]');
     expect(JSON.stringify(scripted.calls[2].prompt)).toContain('Inbox opened');
     expect(layer.calls.map(c => c.tool)).toEqual(['snapshot', 'snapshot', 'read']);

@@ -1,0 +1,11 @@
+{
+  "feature": "013-mcp-bridge",
+  "specification": "ready",
+  "analysis": "clean",
+  "unresolved_clarifications": 0,
+  "approved_by": "",
+  "approved_at": null,
+  "implementation": "not_started",
+  "pr": null,
+  "converge_passes": 0
+}

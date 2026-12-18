@@ -141,6 +141,8 @@ describe('the tool guidance', () => {
     expect(p).toContain('never repeat the same call');
     expect(p).toContain('hand the step over');
     expect(p).toContain('draw its whole interface on one surface');
+    expect(p).toContain('Read panels, notes and clues you may need later');
+    expect(p).toContain('then hand over only that step with ask_user');
   });
 
   it('bids the agent read a page once and put independent reads in one reply', () => {

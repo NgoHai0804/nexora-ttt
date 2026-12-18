@@ -4,7 +4,7 @@ import { isLayerError, LayerError } from '../protocol/errors';
 import type { ErrorCode, ProtocolError } from '../protocol/errors';
 import { isReadOnly, listTools, toolSpec } from '../protocol/catalogue';
 import type { Capability, ToolSpec } from '../protocol/catalogue';
-import { cleanExpectation } from '../protocol/schemas';
+import { cleanExpectation, cleanReadArgs } from '../protocol/schemas';
 import type { Observe, Target } from '../protocol/schemas';
 import { resolveTarget } from './interaction/resolve';
 import { waitForActionable } from './interaction/actionability';
@@ -788,6 +788,9 @@ export class Session {
         const cleaned = cleanExpectation(args.expect as Parameters<typeof cleanExpectation>[0]);
         if (cleaned) args.expect = cleaned;
         else delete args.expect;
+      }
+      if (tool === 'read') {
+        args = cleanReadArgs(args as { ref?: string; regionName?: string }) as Record<string, unknown>;
       }
       tabId = this.#resolveTab(tool, args);
       if (tabId !== null) await this.checkTabSite(tabId);

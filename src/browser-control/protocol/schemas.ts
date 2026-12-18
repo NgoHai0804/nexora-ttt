@@ -57,6 +57,17 @@ export function cleanExpectation(expect: ExpectationInput): ExpectationInput | u
   return Object.keys(out).length ? out : undefined;
 }
 
+/**
+ * Some models fill a read's `regionName` alongside the `ref` they chose. `ref` is the more specific anchor, so it wins
+ * and the extra `regionName` is dropped; the read is read-only and nothing on the page changes.
+ */
+export function cleanReadArgs<T extends { ref?: string; regionName?: string; [key: string]: unknown }>(args: T): T {
+  if (typeof args.ref !== 'string' || !args.ref || args.regionName === undefined) return args;
+  const out = { ...args };
+  delete out.regionName;
+  return out;
+}
+
 export const ObserveSchema = z.enum(['none', 'diff', 'full']).describe('Page state to return with the result');
 
 const readCommon = {

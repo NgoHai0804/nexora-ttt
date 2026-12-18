@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   argsJsonSchema,
   cleanExpectation,
+  cleanReadArgs,
   ClickArgsSchema,
   DEFAULT_HINTS,
   DELIVERED_HINTS,
@@ -47,6 +48,14 @@ describe('targets', () => {
     // A caller that sends only what it means keeps an explicit false.
     expect(cleanExpectation({ checked: false })).toEqual({ checked: false });
     expect(cleanExpectation({ gone: false })).toEqual({ gone: false });
+  });
+
+  it('lets a read with a ref and a filled regionName use the ref, and keeps the other scopes', () => {
+    expect(cleanReadArgs({ ref: 'e1', regionName: 'Main' })).toEqual({ ref: 'e1' });
+    const withDialog = { ref: 'e1', dialogOnly: false, regionName: 'Main' };
+    expect(cleanReadArgs(withDialog)).toEqual({ ref: 'e1', dialogOnly: false });
+    expect(cleanReadArgs({ regionName: 'Main' })).toEqual({ regionName: 'Main' });
+    expect(cleanReadArgs({ dialogOnly: true })).toEqual({ dialogOnly: true });
   });
 
   it('accepts a screenshot scale from 1 to 4 and rejects it outside', () => {

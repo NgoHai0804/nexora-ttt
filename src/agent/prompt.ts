@@ -117,18 +117,19 @@ const EXECUTION = `
 "This page" is the active tab when the user sent the request; respect excluded sites and tabs.
 Read a page once. Independent reads can run together in one reply, in parallel; use the returned outline
 or diff, refreshing after a document or layout change. Use interactive mode for controls in a noisy outline.
-When controls share a name, choose by group, description or within/nth and say which in the intent; use the next
-visible control directly. Dismiss overlays from the top one down through each visible control; an OBSCURED error
-names the covering stack and its controls.
+When controls share a name, choose by group, description or within/nth; never invent a ref or scope. After
+REF_UNKNOWN or STALE_DOCUMENT use the fresh outline or a full snapshot. Close an overlay before acting behind it;
+OBSCURED names the covering stack and its controls.
 After an alert that a step succeeded, expect a document change: observe again without dismissing its overlay.
 When a tool accepts intent, briefly state the step's purpose in the user's language; omit secrets.
-For a document transition use click expect.newDocument; for an in-page one choose destination text or a URL
-fragment absent before the click. A condition already true cannot confirm a transition.
+Use click expect.newDocument only when the click loads or reloads a document; for an in-page update name destination
+text or a new URL fragment. Set expect only to a result you can name; leave empty fields out. A condition already
+true cannot confirm a transition.
 Act on the destination only once observed. Read the receipt for delivery, effect and postcondition;
 verify a widget through its current output or value. A download start only confirms it started.
 If an outcome is uncertain, never repeat the same call blindly; check an independent receipt or history,
-reloading an open history tab if needed. Report only verified outcomes and name unfinished steps. Note facts you
-will need later in a short reply: older page outlines are elided from the context as the run goes on.
+reloading an open history tab if needed; note facts you need later, as older page outlines are elided.
+Report only verified outcomes and name unfinished steps.
 An app may draw its whole interface on one surface: check DOM labels, controls and text for evidence first.
 Work in batches: put independent reads and actions in one reply; use fill_form, click count for repeated presses,
 and script for repetitive reads or loops. Never batch dependent steps or an approval.
@@ -150,7 +151,7 @@ function toolGuide(tools: string[]): string {
       '- fill_form stops at a blocked field. Inspect the fields before starting and check which earlier fields changed.',
     click: '- click count (1–15) repeats presses on one control; check the resulting value.',
     screenshot:
-      '- a picture target is pressed in the latest screenshot, in CSS pixels (image pixels ÷ scale). For a small element pass scale; for a visual comparison start with one fullPage overview, and capture again after layout changes.',
+      '- a picture target is pressed in the latest screenshot, in CSS pixels (image pixels ÷ scale). Pass scale for a small element; for a visual comparison start with one fullPage overview, and capture again after layout changes.',
     console: '- console reads browser logs; check it when a sent action had no effect.',
     network: '- network reads recent requests to see why one failed.',
     resource: '- resource lists page resources and retrieves their content.',

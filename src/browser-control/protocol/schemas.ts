@@ -36,7 +36,26 @@ export const ExpectationSchema = z
     checked: z.boolean().optional().describe('The target is checked (true) or unchecked (false)'),
     gone: z.boolean().optional().describe('The target is no longer in the page'),
   })
-  .describe('A postcondition checked after the action settles');
+  .describe('A postcondition checked after the action settles; omit fields you do not mean to check');
+
+type ExpectationInput = z.infer<typeof ExpectationSchema> & { newDocument?: boolean };
+
+/**
+ * Drops the empty defaults some models fill into every optional property (`url: ""`, `checked: false`, ...), so only
+ * conditions the caller meant to check remain; an expectation with nothing left is absent.
+ */
+export function cleanExpectation(expect: ExpectationInput): ExpectationInput | undefined {
+  const out: ExpectationInput = {};
+  for (const key of ['url', 'text', 'textGone', 'value'] as const) {
+    const value = expect[key];
+    if (typeof value === 'string' && value.trim() !== '') out[key] = value;
+  }
+  const filler = (['url', 'text', 'textGone'] as const).some(k => expect[k] === '');
+  if (expect.checked === true || (expect.checked === false && !filler)) out.checked = expect.checked;
+  if (expect.gone === true || (expect.gone === false && !filler)) out.gone = expect.gone;
+  if (expect.newDocument === true) out.newDocument = true;
+  return Object.keys(out).length ? out : undefined;
+}
 
 export const ObserveSchema = z.enum(['none', 'diff', 'full']).describe('Page state to return with the result');
 
@@ -108,9 +127,11 @@ export const ClickArgsSchema = z.strictObject({
   ...actionCommon,
   expect: ExpectationSchema.extend({
     newDocument: z
-      .literal(true)
+      .boolean()
       .optional()
-      .describe('Wait for a new main-frame document, including a reload at the same URL.'),
+      .describe(
+        'True only when the click loads or reloads the main-frame document; omit or false for an in-page update such as a panel, overlay or badge.',
+      ),
   }).optional(),
   target: TargetSchema,
   button: z.enum(['left', 'right', 'middle']).optional(),

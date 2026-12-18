@@ -340,6 +340,24 @@ describe('the loop', () => {
     expect(r.c).toContain('button "Continue"');
     expect(layer.calls.map(x => x.tool)).toEqual(['click', 'snapshot']);
   });
+
+  it('adds a fresh snapshot after an INTERNAL error whose delivery is unknown', async () => {
+    const layer = new FakeLayer({
+      click: () => failed('INTERNAL', 'Execution context is gone', { delivered: 'unknown' }),
+      snapshot: () =>
+        ok('snapshot · tab 1 · rev 9\nmain\n  [c1] button "Màn 1"', {
+          page: { tabId: 1, url: 'https://example.test/two', title: 'Two', rev: 9, changed: 'full' },
+        }),
+    });
+    const { c, loop } = await setup([{ toolCalls: [call('click', { target: { ref: 'a1' } }, 'c')] }, done()], layer);
+    const end = await loop.run();
+    expect(end.status).toBe('done');
+    const r = await results(c.id);
+    expect(r.c).toContain('error INTERNAL');
+    expect(r.c).toContain('the page may have changed; this is the current outline');
+    expect(r.c).toContain('button "Màn 1"');
+    expect(layer.calls.map(x => x.tool)).toEqual(['click', 'snapshot']);
+  });
 });
 
 describe('a page prompt dialog left open by a call', () => {

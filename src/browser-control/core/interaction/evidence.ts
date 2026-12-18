@@ -14,7 +14,7 @@ import { siteOf } from '../site';
 
 export { requestUrl };
 
-type ActionExpectation = Expectation & { newDocument?: true };
+type ActionExpectation = Expectation & { newDocument?: boolean };
 
 /** Settle: poll 100 ms; cap 1.5 s; 500 ms with no evidence and no request. */
 const POLL_MS = 100;

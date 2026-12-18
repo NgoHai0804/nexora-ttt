@@ -569,16 +569,27 @@ export class AgentLoop {
     if (outcome.result?.error?.code === 'USER_STEP' && outcome.result.error.details)
       outcome = await this.#handOver(outcome);
     else if (!outcome.skipped && !outcome.done) outcome = await this.#promptDialog(outcome);
-    if (
-      !outcome.skipped &&
-      (outcome.result?.error?.code === 'STALE_DOCUMENT' || outcome.result?.error?.code === 'FRAME_DETACHED')
-    )
-      outcome = await this.#staleRefresh(outcome);
+    const error = outcome.result?.error;
+    const uncertain =
+      error?.code === 'STALE_DOCUMENT' ||
+      error?.code === 'FRAME_DETACHED' ||
+      ((error?.code === 'INTERNAL' || error?.code === 'TIMEOUT') && error.delivered !== false);
+    let refreshed: Result | undefined;
+    if (!outcome.skipped && uncertain) {
+      const refresh = await this.#staleRefresh(outcome);
+      outcome = refresh.outcome;
+      refreshed = refresh.seen;
+    }
     const page = outcome.result?.page;
     if (page) this.#seen.set(page.tabId, page.url);
     const notes: string[] = [];
     if (!outcome.skipped && !outcome.done && outcome.call.toolName !== 'done') {
-      const unverifiedTab = this.#trackDebt(outcome);
+      let unverifiedTab = this.#trackDebt(outcome);
+      // The fresh observation appended to an uncertain call is evidence of the state after it.
+      if (refreshed) {
+        this.#debt = this.#debt.filter(d => d.state !== 'open' || !clearsDebt('snapshot', refreshed, d));
+        if (unverifiedTab !== undefined) unverifiedTab = undefined;
+      }
       if (unverifiedTab !== undefined) {
         const where = unverifiedTab < 0 ? 'the affected tab' : `tab ${unverifiedTab}`;
         notes.push(
@@ -604,26 +615,32 @@ export class AgentLoop {
   }
 
   /**
-   * A ref that went stale because the page changed: append a fresh observation so the next call can act on the new
-   * document without spending a turn on a snapshot. The failed call's error is kept: nothing was dispatched.
+   * A call whose page state is uncertain (a stale ref, or a failure after dispatch): append a fresh observation so the
+   * next call can act on the new document without spending a turn on a snapshot. The failed call's error is kept.
    */
-  async #staleRefresh(outcome: CallOutcome): Promise<CallOutcome> {
+  async #staleRefresh(outcome: CallOutcome): Promise<{ outcome: CallOutcome; seen?: Result }> {
     const args = (outcome.call.input ?? {}) as Record<string, unknown>;
     const tabId = (args.tabId as number | undefined) ?? outcome.result?.page?.tabId ?? this.#activeTab;
-    if (tabId === null || tabId === undefined) return outcome;
+    if (tabId === null || tabId === undefined) return { outcome };
     let seen: Result;
     try {
       seen = await this.options.layer.call('snapshot', { tabId }, this.options.signal);
     } catch {
-      return outcome;
+      return { outcome };
     }
-    if (!seen.ok) return outcome;
+    if (!seen.ok) return { outcome };
+    const code = outcome.result?.error?.code;
+    const note =
+      code === 'STALE_DOCUMENT' || code === 'FRAME_DETACHED'
+        ? 'the page changed since that ref was shown; this is the current outline:'
+        : 'the page may have changed; this is the current outline:';
     return {
-      ...outcome,
-      result: outcome.result ? { ...outcome.result, ...(seen.page ? { page: seen.page } : {}) } : seen,
-      text: [outcome.text, 'the page changed since that ref was shown; this is the current outline:', seen.text].join(
-        '\n',
-      ),
+      outcome: {
+        ...outcome,
+        result: outcome.result ? { ...outcome.result, ...(seen.page ? { page: seen.page } : {}) } : seen,
+        text: [outcome.text, note, seen.text].join('\n'),
+      },
+      seen,
     };
   }
 

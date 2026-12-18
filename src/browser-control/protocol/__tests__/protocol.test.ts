@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   argsJsonSchema,
+  cleanExpectation,
   ClickArgsSchema,
   DEFAULT_HINTS,
   DELIVERED_HINTS,
@@ -33,6 +34,19 @@ describe('targets', () => {
 
   it('rejects unknown arguments', () => {
     expect(ClickArgsSchema.safeParse({ target: { ref: 'e1' }, force: true }).success).toBe(false);
+  });
+
+  it('accepts a false newDocument and drops filler expectations some models send', () => {
+    expect(ClickArgsSchema.safeParse({ target: { ref: 'e1' }, expect: { newDocument: false } }).success).toBe(true);
+    const filler = { url: '', text: '', textGone: '', value: '', checked: false, gone: false };
+    expect(cleanExpectation(filler)).toBeUndefined();
+    expect(cleanExpectation({ ...filler, newDocument: false })).toBeUndefined();
+    expect(cleanExpectation({ ...filler, text: 'Màn 1' })).toEqual({ text: 'Màn 1' });
+    expect(cleanExpectation({ ...filler, checked: true })).toEqual({ checked: true });
+    expect(cleanExpectation({ ...filler, newDocument: true })).toEqual({ newDocument: true });
+    // A caller that sends only what it means keeps an explicit false.
+    expect(cleanExpectation({ checked: false })).toEqual({ checked: false });
+    expect(cleanExpectation({ gone: false })).toEqual({ gone: false });
   });
 
   it('accepts a screenshot scale from 1 to 4 and rejects it outside', () => {

@@ -4,6 +4,7 @@ import { isLayerError, LayerError } from '../protocol/errors';
 import type { ErrorCode, ProtocolError } from '../protocol/errors';
 import { isReadOnly, listTools, toolSpec } from '../protocol/catalogue';
 import type { Capability, ToolSpec } from '../protocol/catalogue';
+import { cleanExpectation } from '../protocol/schemas';
 import type { Observe, Target } from '../protocol/schemas';
 import { resolveTarget } from './interaction/resolve';
 import { waitForActionable } from './interaction/actionability';
@@ -783,6 +784,11 @@ export class Session {
         throw new LayerError('INVALID_ARGUMENT', `Invalid arguments for ${tool}: ${issues}`);
       }
       args = parsed.data as Record<string, unknown>;
+      if (args.expect && typeof args.expect === 'object' && !Array.isArray(args.expect)) {
+        const cleaned = cleanExpectation(args.expect as Parameters<typeof cleanExpectation>[0]);
+        if (cleaned) args.expect = cleaned;
+        else delete args.expect;
+      }
       tabId = this.#resolveTab(tool, args);
       if (tabId !== null) await this.checkTabSite(tabId);
       // A JavaScript dialog blocks the renderer: nothing but handle_dialog can work on the tab meanwhile.

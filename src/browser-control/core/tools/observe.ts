@@ -200,8 +200,20 @@ export async function read(
   args: ReadArgs,
 ): Promise<ToolOutcome<{ content: string; offset: number; remaining: number }>> {
   const tab = ctx.tab();
+  if (args.dialogOnly && args.ref) throw new LayerError('INVALID_ARGUMENT', 'Use either dialogOnly or ref for read.');
   const observation = await recentObservation(ctx);
   let roots = observation.tree;
+  if (args.dialogOnly) {
+    const dialogs: ONode[] = [];
+    const visit = (node: ONode) => {
+      if (node.role === 'dialog' || node.role === 'alertdialog') dialogs.push(node);
+      node.children.forEach(visit);
+    };
+    roots.forEach(visit);
+    if (!dialogs.length) throw new LayerError('NO_MATCH', 'No dialog was found in the captured page.');
+    if (dialogs.length > 1) throw new LayerError('AMBIGUOUS_TARGET', 'Several dialogs were found. Read the page.');
+    roots = dialogs;
+  }
   if (args.ref) {
     const record = lookupRef(ctx.controller.registry, ctx.session.known, args.ref, tab.tabId);
     const node = findNode(roots, record.frameId, record.backendNodeId);

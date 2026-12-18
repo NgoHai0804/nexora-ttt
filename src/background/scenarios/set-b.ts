@@ -13,6 +13,31 @@ const refOf = (r: Result, pattern: RegExp) => {
 const stripRefs = (l: string) => l.replace(/^\[\w+\] /, '');
 
 defineScenario({
+  id: 'B12-dialog-read',
+  set: 'B',
+  title: 'Read clipped dialog text and follow a delayed navigation',
+  covers: 'a dialog read includes distinct button text and the end of long paragraphs',
+  async run(ctx) {
+    await ctx.open(`${FIXTURE_ORIGIN}/dialog-read.html`);
+    const snap = await ctx.call('snapshot');
+    const read = await ctx.call('read', { dialogOnly: true });
+    const content = (read.data as { content?: string } | undefined)?.content ?? '';
+    const next = refOf(snap, /button "Continue"/);
+    const click = await ctx.call('click', { target: { ref: next } });
+    return outcome(
+      'clipped outline, complete dialog text and a new document in the click receipt',
+      `${read.error?.message ?? content}; navigation: ${click.receipt?.navigation?.kind}`,
+      snap.text.includes('(+') &&
+        content.includes('Order note') &&
+        content.includes('Keep the original receipt.') &&
+        content.includes('End of terms.') &&
+        !content.includes('Outside the dialog') &&
+        click.receipt?.navigation?.kind === 'new-document',
+    );
+  },
+});
+
+defineScenario({
   id: 'B1-states-values',
   set: 'B',
   title: 'A form shows roles, states and values',

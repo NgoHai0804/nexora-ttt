@@ -79,10 +79,13 @@ export function renderContent(roots: ONode[], format: 'markdown' | 'text'): stri
       n.role === 'option' ||
       n.role === 'menuitem'
     ) {
-      return push(n.children.length ? '' : n.name);
+      push(n.name);
+      n.children.forEach(c => walk(c, listDepth));
+      return;
     }
     if (BLOCK_CONTAINERS.has(n.role) && n.children.length) {
       if (lines.length && lines[lines.length - 1] !== '') lines.push('');
+      if (n.role === 'dialog' || n.role === 'alertdialog') push(n.name);
       n.children.forEach(c => walk(c, n.role === 'list' ? listDepth + 1 : listDepth));
       if (lines.length && lines[lines.length - 1] !== '') lines.push('');
       return;

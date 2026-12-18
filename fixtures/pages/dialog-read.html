@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Dialog reading</title></head>
+<body>
+<p>Outside the dialog</p>
+<dialog open aria-label="Order details">
+  <button type="button" aria-label="Order note">Keep the original receipt.</button>
+  <p id="terms"></p>
+  <button type="button" id="next">Continue</button>
+</dialog>
+<script>
+  document.querySelector('#terms').textContent = 'Delivery conditions apply. '.repeat(10) + 'End of terms.';
+  document.querySelector('#next').onclick = () => setTimeout(() => location.assign('/network-landed.html'), 350);
+</script>
+</body>
+</html>

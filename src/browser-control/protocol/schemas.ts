@@ -78,6 +78,7 @@ export const FindArgsSchema = z.strictObject({
 export const ReadArgsSchema = z.strictObject({
   ...readCommon,
   ref: ref.optional().describe('Only the content of this element'),
+  dialogOnly: z.boolean().optional().describe('Read the single observed dialog or alertdialog. Omit ref.'),
   format: z.enum(['markdown', 'text']).default('markdown'),
   maxChars: z.number().int().min(100).max(200_000).optional(),
   offset: z.number().int().min(0).optional().describe('Character offset to continue from'),

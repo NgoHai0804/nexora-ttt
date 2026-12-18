@@ -16,6 +16,7 @@ export { requestUrl };
 
 /** Settle: poll 100 ms; cap 1.5 s; 500 ms with no evidence and no request. */
 const POLL_MS = 100;
+const NO_EFFECT_GRACE_MS = 500;
 const CAP_MS = 1_500;
 const NAVIGATION_READY_MS = 5_000;
 /** How long the block is watched after settle when the only evidence is its own mutations. */
@@ -248,7 +249,7 @@ export class Evidence {
         const elapsed = performance.now() - start;
         if (elapsed >= CAP_MS) break;
         // With an explicit expectation, settle waits for it up to the cap instead of stopping on quiet evidence.
-        if (!expect && !inflight && key === previous) break;
+        if (!expect && !inflight && key === previous && (signals.length > 0 || elapsed >= NO_EFFECT_GRACE_MS)) break;
         previous = key;
       }
       // The page cannot be read: a dialog blocks its renderer (every read would only time out), or the action closed

@@ -696,7 +696,7 @@ export function interactiveOnly(nodes: ONode[]): ONode[] {
 const MAX_TEXT = 160;
 
 export function quote(s: string, max = MAX_TEXT): string {
-  const t = s.length > max ? `${s.slice(0, max - 1)}…` : s;
+  const t = s.length > max ? `${s.slice(0, max)}… (+${s.length - max} chars)` : s;
   return `"${t.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
 }
 

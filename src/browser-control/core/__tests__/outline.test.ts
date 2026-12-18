@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { RefRegistry } from '../refs';
 import type { Capture } from '../perception/capture';
 import { buildObservation } from '../perception/observe';
+import { renderLine } from '../perception/outline';
+import { renderContent } from '../perception/read';
 import { looksLikeCardNumber } from '../perception/masking';
 
 const load = (page: string): Capture =>
@@ -13,6 +15,15 @@ const observe = (capture: Capture, registry = new RefRegistry('e'), options = {}
 describe('outline of the form fixture', () => {
   const o = observe(load('form'));
   const lines = o.body.split('\n').map(l => l.trim());
+
+  it('shows the omitted length in the outline and retains distinct button content in read', () => {
+    const source = o.tree[0]!;
+    const text = 'Delivery conditions. '.repeat(12).trim();
+    const child = { ...source, kind: 'text' as const, role: 'text', name: text, children: [] };
+    const control = { ...source, role: 'button', name: 'Order note', children: [child] };
+    expect(renderLine(child)).toContain(`… (+${text.length - 160} chars)`);
+    expect(renderContent([control], 'text')).toBe(`Order note\n${text}`);
+  });
 
   it('prints roles, names, states and values', () => {
     expect(lines).toContain('[e3] textbox "Full name" (required) = "Ada Lovelace"');

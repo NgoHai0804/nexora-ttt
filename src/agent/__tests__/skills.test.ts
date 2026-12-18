@@ -175,6 +175,55 @@ describe('a proposed skill', () => {
     ...over,
   });
 
+  it('identifies an invalid localized name without blaming the valid Zalo host', async () => {
+    const args = {
+      action: 'save',
+      name: 'Zalo — trả lời tin nhắn',
+      description: 'Trả lời tin nhắn',
+      body: 'Đọc hội thoại.',
+      siteScope: ['chat.zalo.me'],
+    };
+    const out = await saveProposedSkill(args, {
+      site: 'chat.zalo.me',
+      all: [],
+      confirm: async () => 'cancel',
+      latest: async () => [],
+    });
+    expect(out.text).toContain('Invalid skill name');
+    expect(out.text).toContain('zalo-reply');
+    expect(proposeSkill({ ...args, name: 'zalo-reply' }, 'chat.zalo.me', [])).toMatchObject({
+      proposal: { siteScope: ['chat.zalo.me'], body: args.body },
+    });
+  });
+
+  it('requires a fresh load before proposing a replacement body', async () => {
+    const existing = saved({ enabled: true, updatedAt: 'v1' });
+    const loadedSkills = new Map<string, string>();
+    const args = { action: 'update', name: existing.name, body: 'Old body\nNew step' };
+    const deps = {
+      site: 'docs.google.com',
+      all: [existing],
+      loadedSkills,
+      confirm: async () => 'cancel' as const,
+      latest: async () => [existing],
+    };
+    expect((await saveProposedSkill(args, deps)).text).toContain('LOAD_REQUIRED');
+    runSkillsTool({ action: 'load', name: existing.name }, [existing], loadedSkills);
+    expect((await saveProposedSkill(args, deps)).text).toContain('USER_DECLINED');
+    existing.updatedAt = 'v2';
+    expect((await saveProposedSkill(args, deps)).text).toContain('LOAD_REQUIRED');
+  });
+
+  it('preserves long bodies on metadata edits and rejects truncated replacements', () => {
+    const existing = saved({ body: 'x'.repeat(20001) });
+    const edit = (fields: Record<string, unknown>) =>
+      proposeSkill({ name: existing.name, action: 'update', ...fields }, 'docs.google.com', [existing], existing);
+    expect(edit({ description: 'New' })).toMatchObject({ proposal: { body: existing.body } });
+    expect(edit({ body: 'partial' })).toMatchObject({ error: 'INVALID_ARGUMENT' });
+    existing.body = 'Short';
+    expect(edit({ body: 'x'.repeat(20001) })).toMatchObject({ error: 'INVALID_ARGUMENT' });
+  });
+
   it('defaults a new skill to the current site, both invocation flags, and source agent', () => {
     const result = proposeSkill(
       { action: 'save', name: 'tax-form', description: '  Fill  the form ', body: 'Open it.\nFill it.' },
@@ -214,6 +263,7 @@ describe('a proposed skill', () => {
     });
     const card = skillCardData(result.proposal);
     expect(card.isNew).toBe(false);
+    expect(card.body).toBe('New body');
     expect(card.diff).toContain('- Old body');
     expect(card.diff).toContain('+ New body');
     expect(card.changes).toEqual([]);

@@ -64,13 +64,13 @@ function firstFieldTarget(args: Record<string, unknown>): Target | undefined {
 
 /**
  * Starts the agent's cursor on its way to where a pointer action is about to act. Read-only: it resolves and checks the
- * target the way the action will, dispatching nothing. Started and not waited for, so the action is never held up: the
- * cursor travels while the layer resolves the target for real, and the press cue draws the click where it lands.
+ * target before the action revalidates it. Only clicks wait for travel and a short pause.
  */
 async function cursorAhead(
   session: Session,
   border: Pick<PageBorder, 'cursor'>,
   args: Record<string, unknown>,
+  click: boolean,
 ): Promise<void> {
   const target = (args.target as Target | undefined) ?? firstFieldTarget(args);
   if (!target) return;
@@ -78,7 +78,10 @@ async function cursorAhead(
   if (tabId === null) return;
   const seen = await session.inspectTarget(target, { pointer: true, budgetMs: PRE_MOVE_BUDGET_MS }).catch(() => null);
   if (!seen?.ok) return;
-  void border.cursor(tabId, { x: seen.point.x, y: seen.point.y } satisfies CursorMove);
+  const move = border.cursor(tabId, { x: seen.point.x, y: seen.point.y, ...(click && { pauseBeforeClick: true }) });
+  if (!click) return;
+  // A dialog or a throttled tab can stall script injection. Keep the visual cue optional.
+  await Promise.race([move, new Promise(resolve => setTimeout(resolve, 900))]);
 }
 
 /** A page dialog blocks the page: a script put into it would wait until the dialog is closed. */
@@ -143,7 +146,7 @@ export function layerPort(
         const tabId = targetTab;
         if (tabId !== null && !dialogOpen(session, tabId)) {
           const result = await border.around(tabId, run);
-          void border.flash(tabId);
+          if (result.ok) void border.flash(tabId, 'screenshot');
           return result;
         }
       }
@@ -154,7 +157,7 @@ export function layerPort(
         if (tabId !== null) void border.flash(tabId);
         return result;
       }
-      if (border && POINTER_TOOLS.has(tool)) await cursorAhead(session, border, args);
+      if (border && POINTER_TOOLS.has(tool)) await cursorAhead(session, border, args, tool === 'click');
       const result = await run();
       if (border) {
         const point = actedAt(result);

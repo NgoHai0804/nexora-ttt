@@ -436,9 +436,37 @@ export async function dispatchWheel(
   deltaX: number,
   deltaY: number,
 ): Promise<PointerOutcome> {
-  const { cdp } = await ctx.attach();
-  ctx.tab().actionSeq++;
-  await cdp.send(undefined, 'Input.dispatchMouseEvent', { type: 'mouseWheel', x: point.x, y: point.y, deltaX, deltaY });
+  const { cdp, topology } = await ctx.attach();
+  const tab = ctx.tab();
+  const distance = Math.max(Math.abs(deltaX), Math.abs(deltaY));
+  const steps = Math.min(24, Math.max(1, Math.ceil(Math.sqrt(distance / 2))));
+  const main = topology.mainFrameId();
+  let navigated = false;
+  const unsubscribe = topology.onFrameEvent(event => {
+    if (event.frameId === main) navigated = true;
+  });
+  try {
+    tab.actionSeq++;
+    const start = performance.now();
+    let sentX = 0;
+    let sentY = 0;
+    // One wheel gesture. Space the samples by a frame, accounting for time spent waiting for Chrome.
+    for (let i = 1; i <= steps; i++) {
+      const wait = start + (i - 1) * 17 - performance.now();
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+      if (i > 1 && (navigated || ctx.signal?.aborted || tab.pending.length)) break;
+      const progress = (1 - Math.cos(Math.PI * i / steps)) / 2;
+      const x = i === steps ? deltaX : Math.round(deltaX * progress);
+      const y = i === steps ? deltaY : Math.round(deltaY * progress);
+      await cdp.send(undefined, 'Input.dispatchMouseEvent', {
+        type: 'mouseWheel', x: point.x, y: point.y, deltaX: x - sentX, deltaY: y - sentY,
+      });
+      sentX = x;
+      sentY = y;
+    }
+  } finally {
+    unsubscribe();
+  }
   return { dispatched: true };
 }
 

@@ -1120,9 +1120,10 @@ export class RunManager {
     conversationId: string,
     call: ToolCallRequest,
     signal: AbortSignal,
+    loadedSkills: Map<string, string>,
   ): Promise<{ text: string; isError: boolean }> {
     if (call.toolName === 'skills')
-      return this.#skillsTool(conversationId, (call.input ?? {}) as Record<string, unknown>, signal);
+      return this.#skillsTool(conversationId, (call.input ?? {}) as Record<string, unknown>, signal, loadedSkills);
     if (call.toolName !== 'save_file') return { text: `error: ${call.toolName} is not available.`, isError: true };
     const args = (call.input ?? {}) as Record<string, unknown>;
     const check = checkSave(args);
@@ -1193,7 +1194,7 @@ export class RunManager {
 
   /**
    * The `skills` agent tool: list the skills that apply to the run's site, load one's body, or propose a save or an
-   * update. The gathering is here (it needs the session's site); the tool itself is pure, in `src/agent/skills.ts`, and
+   * update. The gathering is here because it needs the session's site. The run tracks loaded versions, and
    * a write asks through the host's card before anything is stored. Nothing it does changes the run's tools or the
    * user's permissions (spec 005 FR-005/FR-009/FR-010; spec 006 FR-001..FR-008).
    */
@@ -1201,6 +1202,7 @@ export class RunManager {
     conversationId: string,
     args: Record<string, unknown>,
     signal: AbortSignal,
+    loadedSkills: Map<string, string>,
   ): Promise<{ text: string; isError: boolean }> {
     const session = this.#sessions.get(conversationId);
     const site = session ? await sessionSite(session) : '';
@@ -1210,6 +1212,7 @@ export class RunManager {
       return saveProposedSkill(args, {
         site,
         all,
+        loadedSkills,
         confirm: data =>
           this.broker.open<'save' | 'cancel'>(
             conversationId,
@@ -1219,7 +1222,7 @@ export class RunManager {
           ),
         latest: () => listSkills(),
       });
-    return runSkillsTool(args, siteSkills(all, site));
+    return runSkillsTool(args, siteSkills(all, site), loadedSkills);
   }
 
   /**
@@ -1468,6 +1471,7 @@ export class RunManager {
         // The always-visible skills: name, description and scope of the skills that match the active tab's site.
         await ensureBuiltinSkills();
         const skills = summarizeSkills(modelSkills(await listSkills(), await sessionSite(session)));
+        const loadedSkills = new Map<string, string>();
         const loop = new AgentLoop({
           conversationId,
           runId,
@@ -1488,7 +1492,7 @@ export class RunManager {
           turnCap: settings.turnCap,
           thumbnail,
           compressImage: compressScreenshot,
-          agentTool: (call, signal) => this.#agentTool(conversationId, call, signal),
+          agentTool: (call, signal) => this.#agentTool(conversationId, call, signal, loadedSkills),
           restore: restore ? { debt: restore.debt as DebtEntry[], guards: restore.guards } : undefined,
           takeSteering: () => {
             const queue = this.#queues.get(conversationId)?.splice(0) ?? [];

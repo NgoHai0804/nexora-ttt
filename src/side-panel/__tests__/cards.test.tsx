@@ -102,6 +102,7 @@ describe('cards', () => {
         isNew: false,
         enabled: false,
         diff: '- Click Save.\n+ Click Publish.',
+        body: 'Keep this step.\nClick Publish.',
         changes: [{ field: 'description', before: 'Old', after: 'Fill the form' }],
         cut: { body: true },
       }),
@@ -109,6 +110,7 @@ describe('cards', () => {
     expect(off).toMatch(/<h2[^>]*>Update the skill \/fill-form\?<\/h2>/);
     expect(off).toContain('- Click Save.');
     expect(off).toContain('+ Click Publish.');
+    expect(off).toContain('Keep this step.');
     expect(off).toContain('Description: before');
     expect(off).toContain('stays off');
     expect(off).toContain('cut to the size limit');

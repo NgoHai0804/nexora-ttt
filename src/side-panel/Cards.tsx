@@ -448,7 +448,15 @@ function SkillSaveCard({ prompt, answer }: { prompt: OpenPrompt; answer: (a: unk
         <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[0.6875rem]">
           {block(d.body)}
         </pre>
-      ) : d.diff ? (
+      ) : d.body ? (
+        <details open={!d.diff || !!d.diffOmitted}>
+          <summary className="cursor-pointer">{t('skill.body')}</summary>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[0.6875rem]">
+            {block(d.body)}
+          </pre>
+        </details>
+      ) : null}
+      {!isNew && d.diff ? (
         <pre
           aria-label={t('card.skill.changes')}
           className="max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-nb-surface p-2 font-mono text-[0.6875rem]">

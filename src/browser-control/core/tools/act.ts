@@ -436,19 +436,19 @@ export async function scroll(ctx: ToolContext, args: ScrollArgs): Promise<ToolOu
     let deltaY: number;
     let deltaX = 0;
     if (args.to === 'top') deltaY = -before.top - 1;
-    else if (args.to === 'bottom') deltaY = before.height - before.top;
+    else if (args.to === 'bottom') deltaY = Math.max(0, before.height - before.clientHeight - before.top);
     else if (args.by?.px !== undefined) deltaY = args.by.px;
     else deltaY = Math.round((args.by?.pages ?? 1) * before.clientHeight * 0.9);
     if (args.to === 'top') deltaX = 0;
     let outcome = await dispatchWheel(ctx, point, deltaX, deltaY);
     let after = await settleScroll(ctx, container, before);
-    // Chrome limits how far one wheel event travels. "To the top" and "to the bottom" are one action made of up to
-    // five wheel events, sent until the edge is reached; this is the mechanism, not a retry after a failure.
-    for (let i = 1; i < 5 && (args.to === 'top' || args.to === 'bottom'); i++) {
+    // Chrome can limit how far a wheel gesture travels. "To the top" and "to the bottom" are one action made of up to
+    // five wheel gestures, sent until the edge is reached; this is the mechanism, not a retry after a failure.
+    for (let i = 1; i < 5 && !ctx.signal?.aborted && (args.to === 'top' || args.to === 'bottom'); i++) {
       const done = args.to === 'top' ? after.top <= 0 : after.top + after.clientHeight >= after.height - 1;
       if (done) break;
       const previous = after;
-      outcome = await dispatchWheel(ctx, point, 0, args.to === 'top' ? -after.top - 1 : after.height - after.top);
+      outcome = await dispatchWheel(ctx, point, 0, args.to === 'top' ? -after.top - 1 : after.height - after.clientHeight - after.top);
       after = await settleScroll(ctx, container, previous);
       if (after.top === previous.top) break;
     }

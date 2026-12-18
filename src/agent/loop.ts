@@ -10,6 +10,8 @@ import { addUsage, ZERO_USAGE } from '@src/store/types';
 import type { AgentEvent, ToolRow } from '@src/ui/protocol';
 import { agentToolInput, contextChars, KEEP_SCREENSHOTS, toModelMessages } from './context';
 import { browserState } from './header';
+import { siteSkillHint } from './skills';
+import { BODY_CUT, listSkills } from '@src/store/skills';
 import { assistantDisplay, userDisplay } from './display';
 import type { HostPort, LayerPort } from './ports';
 import { note, RunWriter, storedResult } from './records';
@@ -191,6 +193,8 @@ export class AgentLoop {
   #doneRefusals = 0;
   /** The session's current tab, as the header last read it. */
   #activeTab: number | null = null;
+  // Tool results can update #seen and #activeTab before the next header.
+  #lastHeaderPage?: string;
   /** Until this turn the ratio is not applied: the cooldown after a compaction. */
   #cooldownUntil = 0;
   /** `/compact` asked for step 2 at the next turn boundary. */
@@ -446,6 +450,10 @@ export class AgentLoop {
   /** The `<browser-state>` block. */
   async header(): Promise<string> {
     const tabs = await this.options.layer.tabs();
+    const url = tabs.tabs.find(tab => tab.tabId === tabs.activeTabId)?.url;
+    const page = url && `${tabs.activeTabId}:${url}`;
+    const entered = page !== this.#lastHeaderPage;
+    this.#lastHeaderPage = page;
     this.#activeTab = tabs.activeTabId;
     const changed: Array<{ tabId: number; url: string }> = [];
     for (const tab of tabs.tabs) {
@@ -453,7 +461,7 @@ export class AgentLoop {
       if (seen !== undefined && seen !== tab.url) changed.push({ tabId: tab.tabId, url: tab.url });
       this.#seen.set(tab.tabId, tab.url);
     }
-    return browserState({
+    const header = browserState({
       now: this.options.now?.() ?? new Date(),
       timeZone: this.options.timeZone,
       mode: this.options.mode?.() ?? 'ask',
@@ -461,6 +469,9 @@ export class AgentLoop {
       tabInfo: id => this.options.layer.tabInfo(id),
       changed,
     });
+    if (!entered || !url || !/^https?:/i.test(url)) return header;
+    const hint = siteSkillHint(await listSkills(), siteOf(url));
+    return hint ? header + '\n' + note(hint) : header;
   }
 
   /**
@@ -658,7 +669,10 @@ export class AgentLoop {
       if (verdict.stop) this.#guardStop ??= { reason: verdict.stop, guard: verdict.guard ?? 'errors' };
     }
     const image = await this.#withThumb(await this.#screenshotImage(outcome));
-    const text = cutText(outcome.text, RESULT_CAP, `… the result was cut at ${RESULT_CAP} characters.`);
+    // A successful load already bounds the instructions. Leave room for the surrounding skill block.
+    const cap =
+      outcome.call.toolName === 'skills' && args.action === 'load' && !outcome.isError ? BODY_CUT + 1024 : RESULT_CAP;
+    const text = cutText(outcome.text, cap, `… the result was cut at ${cap} characters.`);
     // A nudge is the extension's own line on the result that caused it, outside any boundary.
     return { ...outcome, ...(image ? { image } : {}), text: [text, ...notes].join('\n') };
   }

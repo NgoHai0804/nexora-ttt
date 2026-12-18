@@ -118,7 +118,7 @@ describe('the agent cursor', () => {
     const session = fakeSession(click({ x: 12, y: 34 }), { e5: 7 }, 7, { ok: true, point: { x: 40, y: 50 } });
     await layerPort(session, border).call('click', { target: { ref: 'e5' } });
     expect(moves).toEqual([
-      { tabId: 7, move: { x: 40, y: 50 } },
+      { tabId: 7, move: { x: 40, y: 50, pauseBeforeClick: true } },
       { tabId: 7, move: { x: 12, y: 34 } },
     ]);
   });

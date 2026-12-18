@@ -5,6 +5,7 @@ import { ScriptedModel, resolveProfile } from '@src/llm';
 import type { ScriptedReply } from '@src/llm';
 import { activeBranch, appendEntry, createConversation } from '@src/store/conversations';
 import { closeDb } from '@src/store/db';
+import { saveSkill } from '@src/store/skills';
 import type { EntryOf } from '@src/store/types';
 import { AgentLoop } from '../loop';
 import type { LoopOptions } from '../loop';
@@ -57,6 +58,48 @@ const call = (name: string, input: unknown, id: string) => ({ name, input, id })
 const done = (id = 'd') => ({ toolCalls: [call('done', { outcome: 'success', summary: 'All done.' }, id)] });
 
 describe('tab observations and ref recovery', () => {
+  it('delivers the complete loaded skill beyond the ordinary tool result limit', async () => {
+    const body = 'x'.repeat(19990) + ' final step';
+    const { loop, scripted } = await setup(
+      [{ toolCalls: [call('skills', { action: 'load', name: 'long' }, 'load')] }, done()],
+      new FakeLayer(),
+      {
+        agentTool: async () => ({ text: '<skill>' + body + '</skill>', isError: false }),
+      },
+    );
+    await loop.run();
+    expect(JSON.stringify(scripted.calls[1].prompt)).toContain('final step</skill>');
+  });
+
+  it('suggests only loadable site skills on entry, navigation and tab switches', async () => {
+    const skill = {
+      name: 'fill-form',
+      description: 'Fill a form',
+      body: 'Private instructions',
+      siteScope: ['example.test'],
+      userInvocable: true,
+      modelInvocable: true,
+    };
+    await saveSkill(skill);
+    await saveSkill({ ...skill, name: 'disabled', enabled: false });
+    await saveSkill({ ...skill, name: 'manual', modelInvocable: false });
+    await saveSkill({ ...skill, name: 'global-skill', siteScope: [] });
+    const { loop, layer } = await setup([]);
+    const visit = (url: string, tabId = 1) => {
+      layer.tabsData = { activeTabId: tabId, tabs: [{ tabId, url, title: 'Page', active: true }] };
+      return loop.header();
+    };
+    const first = await visit('https://www.example.test/');
+    expect(first).toContain('fill-form — Fill a form');
+    expect(first).toContain('action "load"');
+    expect(first).not.toMatch(/Private instructions|disabled|manual|global-skill/);
+    expect(await loop.header()).not.toContain('fill-form');
+    expect(await visit('https://example.test/form')).toContain('fill-form');
+    expect(await visit('https://example.test/form', 2)).toContain('fill-form');
+    expect(await visit('https://other.test/')).not.toContain('Skills for');
+    expect(await visit('https://example.test/')).toContain('fill-form');
+  });
+
   const tabId = 42;
   const outline = () =>
     ok('<<<page-content 000000000000>>>\n[ab42] button "Inbox"\n<<<end-page-content 000000000000>>>', {

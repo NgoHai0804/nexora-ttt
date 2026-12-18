@@ -2,30 +2,43 @@
 // site; the run sees only each skill's name and description, and loads a body on demand. Loading a skill changes
 // neither the run's tools nor the user's permissions — it is guidance, like the custom instructions.
 import { cutText } from '@src/browser-control';
-import { BODY_CUT, checkSkill, normalizeSite, saveSkill, siteSkills, summarizeSkills } from '@src/store/skills';
+import {
+  BODY_CUT,
+  checkSkill,
+  modelSkills,
+  normalizeSite,
+  saveSkill,
+  siteSkills,
+  summarizeSkills,
+} from '@src/store/skills';
 import type { SavedSkill, SkillSummary } from '@src/store/skills';
-import { DESCRIPTION_MAX } from '@src/store/shortcuts';
+import { DESCRIPTION_MAX, NAME_MAX } from '@src/store/shortcuts';
 import type { SkillSource } from '@src/store/types';
 import type { AgentTool } from './tools';
+
+const NAME_RULE = `Use 1–${NAME_MAX} lowercase ASCII letters or digits separated by single hyphens, e.g. "zalo-reply". No spaces, accents, "new" or "compact". Keep the localized title in description.`;
 
 export const SKILLS_TOOL: AgentTool = {
   name: 'skills',
   source: 'agent',
   group: 'working',
   description:
-    'The user\'s saved skills: instructions for tasks or sites. "list" shows the skills for this site; "load" returns one enabled one; "save" proposes a new skill and "update" a change. Saving asks the user and starts off; turn it on in Settings. This never changes your tools or permissions.',
+    'List site skills or load enabled guidance. Propose save (new, off) or update with user approval. Load before editing.',
   parameters: {
     type: 'object',
     properties: {
       action: { type: 'string', enum: ['list', 'load', 'save', 'update'] },
-      name: { type: 'string' },
-      query: { type: 'string', description: 'For "list": only matching names or descriptions' },
+      name: { type: 'string', description: `Lowercase ASCII kebab-case, max ${NAME_MAX}, e.g. zalo-reply` },
+      query: { type: 'string', description: 'List filter' },
       description: { type: 'string', description: 'What it is for' },
-      body: { type: 'string', description: 'Instructions; guidance only' },
+      body: {
+        type: 'string',
+        description: `Full text including unchanged steps (max ${BODY_CUT}). Omit if unchanged.`,
+      },
       siteScope: {
         type: 'array',
         items: { type: 'string' },
-        description: "Hosts; [] is every site; default: this tab's",
+        description: 'Hosts. [] = all. Omit for current site or unchanged scope.',
       },
     },
     required: ['action'],
@@ -44,8 +57,7 @@ function siteNote(siteScope: string[]): string {
  * `omitted` and `truncated` are stated, so a cut list is never silent.
  */
 export function skillsSection(given: { summaries: SkillSummary[]; omitted: number; truncated: boolean }): string {
-  const { summaries, omitted, truncated } = given;
-  if (!summaries.length) return '';
+  if (!given.summaries.length) return '';
   const lines = [
     '## Skills',
     '',
@@ -53,10 +65,24 @@ export function skillsSection(given: { summaries: SkillSummary[]; omitted: numbe
     'When the task matches a skill, load it with the `skills` tool (action "load" and its name) and follow it. Loading a skill does not change your tools or the user\'s permissions.',
     'When a task on a site produced a procedure that will come up again, you may propose saving it with action "save" (or "update" for one that already applies). Saving always shows the user what would be saved, and a new skill is off until the user turns it on in Settings; it is guidance only.',
   ];
-  for (const s of summaries) lines.push(`- ${s.name} — ${s.description}${siteNote(s.siteScope)}`);
+  return [...lines, ...summaryLines(given)].join('\n');
+}
+
+function summaryLines({ summaries, omitted, truncated }: ReturnType<typeof summarizeSkills>): string[] {
+  const lines = summaries.map(s => `- ${s.name} — ${s.description}${siteNote(s.siteScope)}`);
   if (omitted) lines.push(`… ${omitted} more skill(s) were left out to keep this list within its limit.`);
   if (truncated) lines.push('… a skill description above was cut short.');
-  return lines.join('\n');
+  return lines;
+}
+
+/** Global skills are already in the fixed prompt. Highlight only skills specific to the active site. */
+export function siteSkillHint(all: SavedSkill[], site: string): string {
+  const matches = modelSkills(all, site).filter(s => s.siteScope.length > 0);
+  if (!matches.length) return '';
+  return [
+    'Skills for the active tab. Before acting, use the skills tool with action "load" and the skill name to read any that match the task.',
+    ...summaryLines(summarizeSkills(matches)),
+  ].join('\n');
 }
 
 /**
@@ -76,11 +102,12 @@ export function skillBodyBlock(name: string, body: string): string {
 /**
  * The `skills` tool's read actions for the skills that apply to the current site. `list` shows name, description, scope
  * and whether a skill is off; `load` returns one enabled body, cut at BODY_CUT, inside a `<skill>` block. A name that
- * does not apply, or a skill the user turned off, is a typed refusal. Pure: the caller gathers the site's skills.
+ * does not apply, or a skill the user turned off, is a typed refusal. Track successful reads for edits in this run.
  */
 export function runSkillsTool(
   args: Record<string, unknown>,
   available: SavedSkill[],
+  loadedSkills?: Map<string, string>,
 ): { text: string; isError: boolean } {
   if (args.action === 'list') {
     const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : '';
@@ -134,6 +161,7 @@ export function runSkillsTool(
       BODY_CUT,
       `… the skill was cut at ${BODY_CUT} characters; ask the user for the rest if you need it.`,
     );
+    loadedSkills?.set(skill.id, skill.updatedAt);
     return { text: skillBodyBlock(skill.name, body), isError: false };
   }
   return { text: 'error INVALID_ARGUMENT (nothing loaded)\nskills needs action "list" or "load".', isError: true };
@@ -163,8 +191,8 @@ export interface SkillCardData {
   isNew: boolean;
   /** The state the skill has if the user saves: off for a new one; an update keeps it. */
   enabled: boolean;
-  /** For a new skill: the instructions in full. */
-  body?: string;
+  /** The complete proposed instructions, including unchanged steps. */
+  body: string;
   /** For an update: the line diff of the instructions, when they changed. */
   diff?: string;
   diffOmitted?: boolean;
@@ -205,10 +233,13 @@ export function proposeSkill(
   site: string,
   all: SavedSkill[],
   existing?: SavedSkill,
-): { proposal: SkillProposal } | { error: 'INVALID_ARGUMENT' | 'NAME_TAKEN' | 'NOT_FOUND' | 'NO_CHANGE' } {
+):
+  | { proposal: SkillProposal }
+  | { error: 'INVALID_ARGUMENT' | 'NAME_TAKEN' | 'NOT_FOUND' | 'NO_CHANGE'; detail?: string } {
   const isNew = !existing;
   const name = String(args.name ?? '').trim();
-  if (!name || (existing && name !== existing.name)) return { error: 'INVALID_ARGUMENT' };
+  if (!name || name === 'new' || name === 'compact' || (existing && name !== existing.name))
+    return { error: 'INVALID_ARGUMENT', detail: NAME_RULE };
   const descriptionIn = textArg(args.description);
   const bodyIn = textArg(args.body);
   if (isNew && (descriptionIn === undefined || bodyIn === undefined)) return { error: 'INVALID_ARGUMENT' };
@@ -216,13 +247,25 @@ export function proposeSkill(
     return { error: 'INVALID_ARGUMENT' };
   const descriptionRaw =
     descriptionIn !== undefined ? descriptionIn.replace(/\s+/g, ' ').trim() : (existing?.description ?? '');
-  const description = cutTo(descriptionRaw, DESCRIPTION_MAX);
+  const description =
+    descriptionIn === undefined ? { text: descriptionRaw, cut: false } : cutTo(descriptionRaw, DESCRIPTION_MAX);
   const bodyRaw = bodyIn !== undefined ? bodyIn.replace(/\s+$/, '') : (existing?.body ?? '');
-  const body = cutTo(bodyRaw, BODY_CUT);
+  if (existing && bodyIn !== undefined && (existing.body.length > BODY_CUT || bodyRaw.length > BODY_CUT))
+    return {
+      error: 'INVALID_ARGUMENT',
+      detail: `Cannot replace incomplete instructions. The edit limit is ${BODY_CUT} characters. Edit the full text in Settings → Skills.`,
+    };
+  if (existing && description.cut)
+    return {
+      error: 'INVALID_ARGUMENT',
+      detail: `Description exceeds ${DESCRIPTION_MAX} characters. Shorten it before updating.`,
+    };
+  const body = bodyIn === undefined ? { text: bodyRaw, cut: false } : cutTo(bodyRaw, BODY_CUT);
   let siteScope: string[];
   if (args.siteScope !== undefined) {
     const scope = scopeFrom(args.siteScope);
-    if (!scope) return { error: 'INVALID_ARGUMENT' };
+    if (!scope)
+      return { error: 'INVALID_ARGUMENT', detail: 'siteScope must be an array of hosts, e.g. ["chat.zalo.me"].' };
     siteScope = scope;
   } else if (existing) {
     siteScope = existing.siteScope;
@@ -237,7 +280,11 @@ export function proposeSkill(
     all.filter(s => s.id !== existing?.id),
   );
   if (problem === 'skill.error.taken') return { error: isNew ? 'NAME_TAKEN' : 'NOT_FOUND' };
-  if (problem) return { error: 'INVALID_ARGUMENT' };
+  if (problem === 'skill.error.name') return { error: 'INVALID_ARGUMENT', detail: 'Invalid skill name. ' + NAME_RULE };
+  if (problem === 'skill.error.body')
+    return { error: 'INVALID_ARGUMENT', detail: 'Instructions cannot be blank. Supply the complete body.' };
+  if (problem)
+    return { error: 'INVALID_ARGUMENT', detail: 'Invalid siteScope. Check the host lengths and number of sites.' };
   const proposal: SkillProposal = {
     name,
     description: description.text,
@@ -328,6 +375,7 @@ export function skillCardData(proposal: SkillProposal): SkillCardData {
     if (before !== after) changes.push({ field: 'siteScope', before, after });
   }
   const data: SkillCardData = {
+    body: proposal.body,
     name: proposal.name,
     description: proposal.description,
     siteScope: proposal.siteScope,
@@ -336,8 +384,7 @@ export function skillCardData(proposal: SkillProposal): SkillCardData {
     changes,
     cut: proposal.cut,
   };
-  if (proposal.isNew || !proposal.before) data.body = proposal.body;
-  else if (proposal.before.body !== proposal.body) {
+  if (proposal.before && proposal.before.body !== proposal.body) {
     const diff = skillDiff(proposal.before.body, proposal.body);
     data.diff = diff.lines
       .map(line => `${line.kind === 'add' ? '+ ' : line.kind === 'del' ? '- ' : '  '}${line.text}`)
@@ -396,6 +443,7 @@ export async function saveProposedSkill(
   deps: {
     site: string;
     all: SavedSkill[];
+    loadedSkills?: ReadonlyMap<string, string>;
     confirm: (data: SkillCardData) => Promise<'save' | 'cancel' | 'withdrawn'>;
     /** The store, read after the answer: the card may be open for a long time. */
     latest: () => Promise<SavedSkill[]>;
@@ -410,11 +458,22 @@ export async function saveProposedSkill(
       isError: true,
     };
   }
+  if (
+    existing &&
+    args.body !== undefined &&
+    deps.loadedSkills &&
+    deps.loadedSkills.get(existing.id) !== existing.updatedAt
+  ) {
+    return {
+      text: 'error LOAD_REQUIRED (nothing saved)\nUse action "load" on the current skill first. Then send the complete revised body, keeping unchanged instructions.',
+      isError: true,
+    };
+  }
   const proposed = proposeSkill(args, deps.site, deps.all, existing);
   if ('error' in proposed) {
     const onSite = siteSkills(deps.all, deps.site).some(s => s.name === name);
     return {
-      text: `error ${proposed.error} (nothing saved)\n${proposalErrorDetail(proposed.error, name, onSite)}`,
+      text: `error ${proposed.error} (nothing saved)\n${proposed.detail ?? proposalErrorDetail(proposed.error, name, onSite)}`,
       isError: true,
     };
   }
@@ -468,6 +527,7 @@ export async function saveProposedSkill(
   const modelInvocable = current?.modelInvocable ?? p.modelInvocable;
   try {
     await saveSkill({
+      ...current,
       name: p.name,
       description: p.description,
       body: p.body,

@@ -77,6 +77,7 @@
   "panel.transcript": "Hội thoại",
   "panel.jumpToLatest": "Tới mới nhất",
   "panel.thinking": "Đang suy nghĩ…",
+  "activity.steps": "Các bước thực hiện ({count})",
   "activity.working": "Đang làm việc…",
   "activity.waiting": "Đang chờ bạn…",
   "activity.seconds": "{s} giây",

@@ -65,9 +65,21 @@ export function Transcript({
   const turn = entries.slice(lastUserIndex + 1).filter((e): e is AssistantEntry => e.kind === 'assistant');
   const start = live?.startedAt ? Date.parse(live.startedAt) : turn.length ? runStart(turn[0]) : 0;
   const floor = lastUserIndex < 0 ? 0 : Date.parse(entries[lastUserIndex].at);
+  // Keep the disclosure on the first step so it stays open as later tool results arrive.
+  const activity = new Map<string, ToolRow[]>();
+  let steps: ToolRow[] | undefined;
+  for (const entry of entries) {
+    if (entry.kind !== 'assistant' || entry.text || streaming?.id === entry.id) steps = undefined;
+    if (entry.kind !== 'assistant' || !entry.tools.length) continue;
+    if (!steps) {
+      steps = [];
+      activity.set(entry.id, steps);
+    }
+    steps.push(...runRows(entry.tools));
+  }
   const items = entries.map((item, i) => {
     const answer = item.kind === 'assistant' ? (streaming?.id === item.id ? streaming.text : item.text) : '';
-    const rows = item.kind === 'assistant' ? runRows(item.tools) : [];
+    const rows = activity.get(item.id) ?? [];
     if (item.kind === 'assistant' && !rows.length && !answer) return null;
     return (
       <li
@@ -253,20 +265,20 @@ function ItemView({
           <Markdown text={answer} />
         </div>
       ) : null}
-      {rows.length || (settled && answer) ? (
-        <div className="flex items-start justify-between gap-1">
-          <StepList rows={rows} />
-          {settled && answer ? (
-            <div
-              className={
-                rows.length
-                  ? 'flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/reply:opacity-100 group-hover/reply:opacity-100'
-                  : '-ml-1 flex items-center gap-0.5'
-              }>
-              <CopyButton text={answer} />
-              <Time at={item.at} now={now} />
-            </div>
-          ) : null}
+      {rows.length > 0 && (
+        <details className="min-w-0 rounded-md border border-nb-border">
+          <summary className="cursor-pointer rounded-md px-2 py-1 text-xs text-nb-muted hover:text-nb-fg">
+            {t('activity.steps', { count: rows.length })}
+          </summary>
+          <div className="h-32 overflow-y-auto overscroll-contain border-t border-nb-border px-2 py-1">
+            <StepList rows={rows} />
+          </div>
+        </details>
+      )}
+      {settled && answer ? (
+        <div className="-ml-1 flex items-center gap-0.5">
+          <CopyButton text={answer} />
+          <Time at={item.at} now={now} />
         </div>
       ) : null}
     </div>

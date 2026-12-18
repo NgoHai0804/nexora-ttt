@@ -200,19 +200,25 @@ export async function read(
   args: ReadArgs,
 ): Promise<ToolOutcome<{ content: string; offset: number; remaining: number }>> {
   const tab = ctx.tab();
-  if (args.dialogOnly && args.ref) throw new LayerError('INVALID_ARGUMENT', 'Use either dialogOnly or ref for read.');
+  if ([args.dialogOnly, args.regionName, args.ref].filter(Boolean).length > 1)
+    throw new LayerError('INVALID_ARGUMENT', 'Use only one of dialogOnly, regionName and ref for read.');
   const observation = await recentObservation(ctx);
   let roots = observation.tree;
-  if (args.dialogOnly) {
-    const dialogs: ONode[] = [];
+  if (args.dialogOnly || args.regionName) {
+    const matches: ONode[] = [];
+    const region = args.regionName && cleanText(args.regionName);
     const visit = (node: ONode) => {
-      if (node.role === 'dialog' || node.role === 'alertdialog') dialogs.push(node);
+      if (
+        region ? node.role === 'region' && node.name === region : node.role === 'dialog' || node.role === 'alertdialog'
+      )
+        matches.push(node);
       node.children.forEach(visit);
     };
     roots.forEach(visit);
-    if (!dialogs.length) throw new LayerError('NO_MATCH', 'No dialog was found in the captured page.');
-    if (dialogs.length > 1) throw new LayerError('AMBIGUOUS_TARGET', 'Several dialogs were found. Read the page.');
-    roots = dialogs;
+    const kind = region ? 'matching region' : 'dialog';
+    if (!matches.length) throw new LayerError('NO_MATCH', `No ${kind} was found in the captured page.`);
+    if (matches.length > 1) throw new LayerError('AMBIGUOUS_TARGET', `Several ${kind}s were found. Read the page.`);
+    roots = matches;
   }
   if (args.ref) {
     const record = lookupRef(ctx.controller.registry, ctx.session.known, args.ref, tab.tabId);

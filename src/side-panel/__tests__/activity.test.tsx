@@ -67,6 +67,27 @@ describe('activity status line', () => {
     expect(html).not.toContain('aria-expanded');
   });
 
+  it('groups successive tool calls in one collapsed panel and keeps the answer outside', () => {
+    const at = '2026-10-08T10:00:00.000Z';
+    const html = renderToStaticMarkup(
+      <Transcript
+        entries={[
+          user('u', at),
+          reply('a', at, { tools: [{ ...row('done'), args: { intent: 'Check the order status' } }] }),
+          reply('b', at, { tools: [{ ...row('running'), tool: 'read' }] }),
+          reply('c', at, { text: 'Order found.' }),
+        ]}
+        streaming={null}
+      />,
+    );
+    expect(html.match(/<details\b/g)).toHaveLength(1);
+    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
+    const [panel, answer] = html.split('</details>');
+    expect(text(panel!)).toContain('Agent steps (2)');
+    expect(text(panel!)).toContain('Check the order status');
+    expect(text(answer!)).toContain('Order found.');
+  });
+
   it('a working run shows its phase and the time since it began, with expandable rows', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-08T10:00:20.000Z'));

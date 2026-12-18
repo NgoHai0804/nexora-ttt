@@ -14,6 +14,8 @@ import { siteOf } from '../site';
 
 export { requestUrl };
 
+type ActionExpectation = Expectation & { newDocument?: true };
+
 /** Settle: poll 100 ms; cap 1.5 s; 500 ms with no evidence and no request. */
 const POLL_MS = 100;
 const NO_EFFECT_GRACE_MS = 500;
@@ -221,7 +223,7 @@ export class Evidence {
    * Polls until a new document commits, a dialog or new tab appears, the expectation is met, the evidence is the
    * same on two polls with no tracked request in flight, or the cap.
    */
-  async settle(expect?: Expectation): Promise<EvidenceResult> {
+  async settle(expect?: ActionExpectation, alreadyMet = false): Promise<EvidenceResult> {
     const start = performance.now();
     let previous = '';
     let met: ActionReceipt['postcondition'] | undefined;
@@ -238,7 +240,7 @@ export class Evidence {
           break;
         }
         if (this.#dialog || this.#newTab || !this.#tab.probe) break;
-        if (expect) {
+        if (expect && !alreadyMet && !expect.newDocument) {
           met = await checkExpectation(this.ctx, this.target, expect, this.#maskedBefore).catch(() => undefined);
           if (met?.status === 'met') break;
         }
@@ -299,11 +301,18 @@ export class Evidence {
       }
       const all = [...strong, ...weak];
       if (this.#abandoned) all.push('settle abandoned: the call was cancelled');
-      if (expect && met?.status !== 'met')
-        met = await checkExpectation(this.ctx, this.target, expect, this.#maskedBefore).catch(e => ({
-          status: 'unmet' as const,
-          detail: String(e),
-        }));
+      if (expect && met?.status !== 'met') {
+        if (expect.newDocument && this.#navigation?.kind !== 'new-document') {
+          met = { status: 'unmet', detail: 'No new main-frame document was observed during settle.' };
+        } else {
+          met = await checkExpectation(this.ctx, this.target, expect, this.#maskedBefore).catch(() => ({
+            status: 'not_checked' as const,
+            detail: 'The final page state could not be read.',
+          }));
+          if (alreadyMet && met?.status === 'met')
+            met.detail = 'Already true before input; this does not establish an effect.';
+        }
+      }
       return {
         effect: { verdict, signals: all },
         navigation: this.#navigation,
@@ -421,20 +430,25 @@ export async function checkExpectation(
 export async function withEvidence<T extends { dialog?: DialogInfo }>(
   ctx: ToolContext,
   target: ResolvedTarget | null,
-  expect: Expectation | undefined,
+  expect: ActionExpectation | undefined,
   options: { masked?: boolean },
   dispatch: () => Promise<T>,
 ): Promise<{ outcome: T; evidence: EvidenceResult }> {
   const evidence = await Evidence.begin(ctx, target, options);
   let outcome: T;
+  let alreadyMet = false;
   try {
+    if (expect && !expect.newDocument) {
+      alreadyMet =
+        (await checkExpectation(ctx, target, expect, options.masked).catch(() => undefined))?.status === 'met';
+    }
     outcome = await dispatch();
   } catch (error) {
     evidence.dispose();
     throw error;
   }
   evidence.noteDialog(outcome.dialog);
-  const result = await evidence.settle(expect);
+  const result = await evidence.settle(expect, alreadyMet);
   if (result.dialog) {
     const detail = dialogDetail(result.dialog);
     if (!ctx.tab().pending.some(p => p.kind === 'dialog' && p.detail === detail))

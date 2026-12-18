@@ -118,8 +118,11 @@ const EXECUTION = `
 "This page" means the active tab when the user sent the request. Respect excluded sites and tabs.
 Read a page once. Independent reads can run together in one reply, in parallel. Use the returned outline or diff;
 refresh after a document or layout change. Use interactive mode to find controls in a noisy outline.
-Identify duplicate labels by their group and current ref. Open one overlay at a time.
-For a transition with a known destination, give the click an expect condition (URL fragment or text).
+Identify duplicate labels by their group and current ref. Use the next visible control directly.
+Dismiss an overlay through its visible control when it obstructs the next step.
+When a tool accepts intent, briefly state the step's purpose for the user, in their language. Omit sensitive values.
+For a document transition use click expect.newDocument. For an in-page transition choose destination text
+or a URL fragment absent before the click. A condition already true cannot confirm a transition.
 Act on the destination only once observed. Read the receipt for delivery, effect and postcondition;
 verify a widget through its current output or value. A download start only confirms it started.
 If an outcome is uncertain, never repeat the same call blindly. Check an independent receipt or history;
@@ -137,7 +140,7 @@ the tools permit them. Use page-provided clues. Never invent credentials or requ
 
 function toolGuide(tools: string[]): string {
   const guidance: Record<string, string> = {
-    read: '- read clipped text from the open dialog (dialogOnly: true) or page. A trigger ref reads only the button. Follow the continuation offset for more.',
+    read: '- For clipped text in a named region, read with regionName from the outline. Use dialogOnly for a dialog. A trigger ref reads only the button. Continue a paginated read using its offset and the same scope.',
     fill_form:
       '- fill_form stops at a blocked field. Inspect the fields before starting and check which earlier fields changed.',
     screenshot:
@@ -146,9 +149,9 @@ function toolGuide(tools: string[]): string {
     network: '- network reads recent requests to see why one failed.',
     resource: '- resource lists page resources and retrieves their content.',
     script:
-      '- script runs page JavaScript when DOM tools are insufficient. Page script runs without a card in Auto mode or on a site set to Allow; it asks first in Ask mode or on a site set to Ask.',
+      '- script runs a JavaScript expression when DOM tools are insufficient. Use an invoked function for code with return. Page script runs without a card in Auto mode or on a site set to Allow; it asks first in Ask mode or on a site set to Ask.',
     ask_user:
-      '- ask_user kind "input" is for essential missing information unavailable on the page. For a protected step, request takeover once and let the user enter secrets directly.',
+      '- ask_user kind "input" is for essential missing information unavailable on the page. If a required user step remains, call ask_user with kind "takeover". State where to act and what you will check afterward. Resume from a fresh observation. Use done(success) only when the requested outcome is verified.',
   };
   return [`You have: ${tools.join(', ')}.`, ...tools.map(name => guidance[name]).filter(Boolean)].join('\n');
 }

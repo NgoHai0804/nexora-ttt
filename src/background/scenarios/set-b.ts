@@ -22,12 +22,18 @@ defineScenario({
     const snap = await ctx.call('snapshot');
     const read = await ctx.call('read', { dialogOnly: true });
     const content = (read.data as { content?: string } | undefined)?.content ?? '';
+    const region = await ctx.call('read', { regionName: 'Archive note' });
+    const stay = refOf(snap, /button "Stay here"/);
+    const existing = await ctx.call('click', { target: { ref: stay }, expect: { text: 'Outside the dialog' } });
     const next = refOf(snap, /button "Continue"/);
-    const click = await ctx.call('click', { target: { ref: next } });
+    const click = await ctx.call('click', { target: { ref: next }, expect: { newDocument: true } });
     return outcome(
       'clipped outline, complete dialog text and a new document in the click receipt',
       `${read.error?.message ?? content}; navigation: ${click.receipt?.navigation?.kind}`,
-      snap.text.includes('(+') &&
+      (region.data as { content?: string })?.content === 'A separate reading room holds the original.' &&
+        existing.receipt?.postcondition?.detail?.includes('Already true') === true &&
+        click.receipt?.postcondition?.status === 'met' &&
+        snap.text.includes('(+') &&
         content.includes('Order note') &&
         content.includes('Keep the original receipt.') &&
         content.includes('End of terms.') &&

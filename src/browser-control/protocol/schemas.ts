@@ -79,6 +79,13 @@ export const ReadArgsSchema = z.strictObject({
   ...readCommon,
   ref: ref.optional().describe('Only the content of this element'),
   dialogOnly: z.boolean().optional().describe('Read the single observed dialog or alertdialog. Omit ref.'),
+  regionName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe('Exact accessible name of a region in the outline. Omit ref and dialogOnly.'),
   format: z.enum(['markdown', 'text']).default('markdown'),
   maxChars: z.number().int().min(100).max(200_000).optional(),
   offset: z.number().int().min(0).optional().describe('Character offset to continue from'),
@@ -93,6 +100,12 @@ export const ScreenshotArgsSchema = z.strictObject({
 
 export const ClickArgsSchema = z.strictObject({
   ...actionCommon,
+  expect: ExpectationSchema.extend({
+    newDocument: z
+      .literal(true)
+      .optional()
+      .describe('Wait for a new main-frame document, including a reload at the same URL.'),
+  }).optional(),
   target: TargetSchema,
   button: z.enum(['left', 'right', 'middle']).optional(),
   count: z.number().int().min(1).max(3).optional(),

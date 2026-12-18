@@ -2,7 +2,7 @@
 // ours: rate limits, server errors and network failures get exponential backoff with jitter, honour Retry-After, and
 // stop after 3 attempts. Once text has streamed, an error ends the turn with a message rather than retrying (pi-ai's
 // model). The model's reasoning parts are read and discarded: no reasoning is stored or sent back.
-import { jsonSchema, streamText, tool } from 'ai';
+import { parsePartialJson, jsonSchema, streamText, tool } from 'ai';
 import type { JSONSchema7, ModelMessage, ToolSet } from 'ai';
 import type { ChatModel } from './providers';
 import type { WireEffort } from './catalogue';
@@ -95,6 +95,8 @@ export interface TurnRequest {
   fallback?: false;
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
+  onThinking?: (at: number) => void;
+  onDonePreview?: (summary: string) => void;
   retry?: RetryPolicy;
   /** For tests: how a retry waits. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
@@ -222,6 +224,10 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
     attempt++;
     let text = '';
     let started = false;
+    let lastThinking = -Infinity;
+    let previewId: string | undefined;
+    let previewJson = '';
+    let lastPreview = -Infinity;
     const toolCalls: ToolCallRequest[] = [];
     let finish: TurnFinish = 'other';
     let usage: TokenUsage | null = null;
@@ -251,6 +257,32 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
           // Reasoning is discarded, but it has started the reply: an error after it is not retried.
           case 'reasoning-delta':
             started = true;
+            if (Date.now() - lastThinking >= 500) {
+              lastThinking = Date.now();
+              request.onThinking?.(lastThinking);
+            }
+            break;
+          case 'tool-input-start':
+            if (part.toolName === 'done' && request.onDonePreview) {
+              previewId = part.id;
+              previewJson = '';
+              lastPreview = -Infinity;
+            }
+            break;
+          case 'tool-input-delta':
+            if (part.id === previewId) {
+              previewJson += part.delta;
+              if (previewJson.length > 64_000) {
+                previewId = undefined;
+                previewJson = '';
+              } else if (Date.now() - lastPreview >= 50) {
+                const { value } = await parsePartialJson(previewJson);
+                if (value && typeof value === 'object' && 'summary' in value && typeof value.summary === 'string') {
+                  request.onDonePreview?.(value.summary);
+                }
+                lastPreview = Date.now();
+              }
+            }
             break;
           case 'tool-call': {
             started = true;

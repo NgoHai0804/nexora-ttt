@@ -213,11 +213,15 @@ describe('the reply', () => {
       { type: 'text-start', id: 't' },
       { type: 'text-delta', id: 't', delta: 'Answer' },
       { type: 'text-end', id: 't' },
+      { type: 'tool-input-start', id: 'c1', toolName: 'done' },
+      { type: 'tool-input-delta', id: 'c1', delta: '{"summary":"Order' },
+      { type: 'tool-input-delta', id: 'c1', delta: ' found"}' },
+      { type: 'tool-input-end', id: 'c1' },
       {
         type: 'tool-call',
         toolCallId: 'c1',
         toolName: 'done',
-        input: '{}',
+        input: '{"summary":"Order found"}',
         providerMetadata: { google: { thoughtSignature: 'ts' } },
       },
       {
@@ -246,12 +250,18 @@ describe('the reply', () => {
         }),
       }),
     } as unknown as LanguageModel;
+    const previews: string[] = [];
+    const signals: number[] = [];
     const result = await streamTurn({
       chat: { spec: { kind: 'gemini', modelName: 'test' }, model },
       system: 'S',
+      onThinking: at => signals.push(at),
+      onDonePreview: summary => previews.push(summary),
       messages: [{ role: 'user', content: 'hi' }],
       tools: { done: { description: 'd', parameters: { type: 'object', properties: {} } } },
     });
+    expect(previews).toContain('Order');
+    expect(signals).toHaveLength(1);
     expect(result.text).toBe('Answer');
     expect(JSON.stringify(result)).not.toContain('thinking hard');
     expect(result.toolCalls[0].providerOptions).toEqual({ google: { thoughtSignature: 'ts' } });

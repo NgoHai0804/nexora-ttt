@@ -47,20 +47,46 @@ export function elapsed(ms: number): string {
   return t('activity.seconds', { s });
 }
 
-export function StatusLine({ phase, start }: { phase: Phase; start: number }) {
+export function ThinkPanel({
+  phase,
+  start,
+  thinkingAt,
+  writing,
+}: {
+  phase?: Phase;
+  start: number;
+  thinkingAt?: number;
+  writing: boolean;
+}) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
+    if (!phase) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [phase]);
+  const label = phase ? t(phase === 'thinking' && writing ? 'activity.writing' : PHASES[phase]) : t('activity.ended');
   return (
-    <div role="status" data-role="run-status" className="flex items-center gap-1.5 text-sm text-nb-muted">
-      <SpinnerIcon size={14} className="text-nb-link motion-safe:animate-spin" />
-      <span>{t(PHASES[phase])}</span>
-      <span aria-live="off" className="tabular-nums opacity-60">
-        {elapsed(now - start)}
-      </span>
-    </div>
+    <details className="rounded-md border border-nb-border">
+      <summary className="cursor-pointer px-2 py-1 text-xs text-nb-muted">
+        {t('activity.think')}
+        {phase && (
+          <span role="status" data-role="run-status" className="ml-2 inline-flex items-center gap-1">
+            <SpinnerIcon size={12} className="text-nb-link motion-safe:animate-spin" />
+            {label}{' '}
+            <span aria-live="off" className="tabular-nums opacity-60">
+              {elapsed(now - start)}
+            </span>
+          </span>
+        )}
+      </summary>
+      <div className="h-32 overflow-y-auto overscroll-contain border-t border-nb-border p-2 text-sm text-nb-muted">
+        {phase === 'thinking' && !writing
+          ? thinkingAt !== undefined
+            ? t('activity.lastSignal', { age: elapsed(now - thinkingAt) })
+            : t('activity.awaitModel')
+          : label}
+      </div>
+    </details>
   );
 }
 

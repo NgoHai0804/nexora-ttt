@@ -8,6 +8,7 @@ import type {
   PanelEvent,
   ScopeTab,
   ToolRow,
+  StreamingReply,
 } from '@src/ui/protocol';
 
 export interface PanelState {
@@ -17,7 +18,7 @@ export interface PanelState {
   /** The conversation's live model and effort; null when it has none and the panel makes one. */
   live: LivePair | null;
   entries: DisplayEntry[];
-  streaming: { id: string; text: string } | null;
+  streaming: StreamingReply | null;
   status: RunStatus;
   reason?: string;
   /** When the latest run began: the live elapsed time of the activity block. */
@@ -102,7 +103,7 @@ export function reduce(state: PanelState, event: PanelAction): PanelState {
     case 'message_start':
       return { ...state, streaming: { id: event.id, text: '' } };
     case 'message_update':
-      return { ...state, streaming: { id: event.id, text: event.text } };
+      return { ...state, streaming: { id: event.id, text: event.text, thinkingAt: event.thinkingAt } };
     case 'message_end':
       return {
         ...state,

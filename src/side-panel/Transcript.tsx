@@ -1,14 +1,14 @@
 // Replies appear in order with their own tool steps, answer and actions.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { AttachmentRef, DisplayEntry, ToolRow } from '@src/ui/protocol';
+import type { AttachmentRef, DisplayEntry, StreamingReply, ToolRow } from '@src/ui/protocol';
 import { runRows } from '@src/ui/protocol';
 import { AttachmentChips } from './Composer';
 import { t, useLanguage } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import en from '@src/ui/locales/en.json';
 import { Markdown } from './Markdown';
-import { StepList, StatusLine, phaseOf } from './Activity';
+import { StepList, ThinkPanel, phaseOf } from './Activity';
 import { messageTime, messageTimeFull } from './message-time';
 import { ArrowDownIcon, CheckIcon, CopyIcon, FileIcon, PencilIcon, RestartIcon } from '@src/ui/icons';
 import { useGrantedPermissions } from '@src/ui/optional-permissions';
@@ -36,7 +36,7 @@ export function Transcript({
   actions,
 }: {
   entries: DisplayEntry[];
-  streaming: { id: string; text: string } | null;
+  streaming: StreamingReply | null;
   /** Set while the run works: when it began, and whether it waits for the user's answer. */
   live?: { startedAt?: string; waiting: boolean };
   footer?: ReactNode;
@@ -65,21 +65,9 @@ export function Transcript({
   const turn = entries.slice(lastUserIndex + 1).filter((e): e is AssistantEntry => e.kind === 'assistant');
   const start = live?.startedAt ? Date.parse(live.startedAt) : turn.length ? runStart(turn[0]) : 0;
   const floor = lastUserIndex < 0 ? 0 : Date.parse(entries[lastUserIndex].at);
-  // Keep the disclosure on the first step so it stays open as later tool results arrive.
-  const activity = new Map<string, ToolRow[]>();
-  let steps: ToolRow[] | undefined;
-  for (const entry of entries) {
-    if (entry.kind !== 'assistant' || entry.text || streaming?.id === entry.id) steps = undefined;
-    if (entry.kind !== 'assistant' || !entry.tools.length) continue;
-    if (!steps) {
-      steps = [];
-      activity.set(entry.id, steps);
-    }
-    steps.push(...runRows(entry.tools));
-  }
   const items = entries.map((item, i) => {
     const answer = item.kind === 'assistant' ? (streaming?.id === item.id ? streaming.text : item.text) : '';
-    const rows = activity.get(item.id) ?? [];
+    const rows = item.kind === 'assistant' ? runRows(item.tools) : [];
     if (item.kind === 'assistant' && !rows.length && !answer) return null;
     return (
       <li
@@ -100,6 +88,22 @@ export function Transcript({
           actions={actions}
           retry={item === lastItem && item.kind === 'notice' && item.tone === 'error'}
         />
+        {item.kind === 'user' &&
+        ((i === lastUserIndex && working) || (entries[i + 1] && entries[i + 1].kind !== 'user')) ? (
+          <ThinkPanel
+            phase={
+              i === lastUserIndex && working
+                ? phaseOf(
+                    turn.flatMap(e => e.tools),
+                    !!live?.waiting,
+                  )
+                : undefined
+            }
+            start={Math.max(floor, start) || Date.now()}
+            thinkingAt={streaming?.thinkingAt}
+            writing={!!streaming?.text}
+          />
+        ) : null}
         {item.kind === 'user' && item.opened ? <StepList rows={runRows([], { messageId: item.id })} /> : null}
       </li>
     );
@@ -120,17 +124,6 @@ export function Transcript({
               <div className="nb-answer">
                 <Markdown text={pending.text} />
               </div>
-            </li>
-          ) : null}
-          {working ? (
-            <li className="mt-1">
-              <StatusLine
-                phase={phaseOf(
-                  turn.flatMap(e => e.tools),
-                  !!live?.waiting,
-                )}
-                start={Math.max(floor, start) || Date.now()}
-              />
             </li>
           ) : null}
         </ol>
@@ -265,16 +258,7 @@ function ItemView({
           <Markdown text={answer} />
         </div>
       ) : null}
-      {rows.length > 0 && (
-        <details className="min-w-0 rounded-md border border-nb-border">
-          <summary className="cursor-pointer rounded-md px-2 py-1 text-xs text-nb-muted hover:text-nb-fg">
-            {t('activity.steps', { count: rows.length })}
-          </summary>
-          <div className="h-32 overflow-y-auto overscroll-contain border-t border-nb-border px-2 py-1">
-            <StepList rows={rows} />
-          </div>
-        </details>
-      )}
+      <StepList rows={rows} />
       {settled && answer ? (
         <div className="-ml-1 flex items-center gap-0.5">
           <CopyButton text={answer} />

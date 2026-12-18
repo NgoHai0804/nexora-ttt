@@ -97,6 +97,7 @@ export async function runChat(options: RunOptions): Promise<RunEnd> {
     messages,
     maxOutputTokens: requestOutputLimit(model.profile),
     signal,
+    onThinking: thinkingAt => emit({ type: 'message_update', id, text, thinkingAt }),
     onTextDelta: delta => {
       text += delta;
       emit({ type: 'message_update', id, text });

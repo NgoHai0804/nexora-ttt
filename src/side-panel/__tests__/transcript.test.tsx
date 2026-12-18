@@ -18,12 +18,12 @@ it('keeps replies and visible steps in order with one opened row and no summary'
   expect(html.match(/data-role="assistant"/g)).toHaveLength(2);
   expect(html).not.toMatch(/Worked for|run-status/);
 });
-it('ends a live transcript with a single transient status', () => {
+it('keeps one live status inside Think and the streaming answer outside', () => {
   const html = renderToStaticMarkup(
     <Transcript entries={entries} streaming={{ id: 'c', text: '**delta**' }} live={{ waiting: true }} />,
   );
   expect(html.match(/data-role="run-status"/g)).toHaveLength(1);
-  expect(html).toMatch(/second.*<strong>delta<\/strong>.*Waiting for you/s);
+  expect(html).toMatch(/Waiting for you.*<\/details>.*second.*<strong>delta<\/strong>/s);
 });
 
 it('keeps initial observation, streamed updates and executed steps in chronological order', () => {

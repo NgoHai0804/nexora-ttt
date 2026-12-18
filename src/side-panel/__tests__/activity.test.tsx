@@ -67,7 +67,7 @@ describe('activity status line', () => {
     expect(html).not.toContain('aria-expanded');
   });
 
-  it('groups successive tool calls in one collapsed panel and keeps the answer outside', () => {
+  it('keeps tool calls and the answer outside the Think disclosure', () => {
     const at = '2026-10-08T10:00:00.000Z';
     const html = renderToStaticMarkup(
       <Transcript
@@ -83,8 +83,8 @@ describe('activity status line', () => {
     expect(html.match(/<details\b/g)).toHaveLength(1);
     expect(html).not.toMatch(/<details[^>]*\bopen\b/);
     const [panel, answer] = html.split('</details>');
-    expect(text(panel!)).toContain('Agent steps (2)');
-    expect(text(panel!)).toContain('Check the order status');
+    expect(text(panel!)).toContain('Think');
+    expect(text(answer!)).toContain('Check the order status');
     expect(text(answer!)).toContain('Order found.');
   });
 

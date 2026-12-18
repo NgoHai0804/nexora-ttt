@@ -902,6 +902,9 @@ export class AgentLoop {
       reasoning,
       noneRetry,
       signal,
+      onThinking: thinkingAt => emit({ type: 'message_update', id, text, thinkingAt }),
+      onDonePreview: summary =>
+        emit({ type: 'message_update', id, text: [text, summary].filter(Boolean).join('\n\n') }),
       onTextDelta: delta => {
         text += delta;
         emit({ type: 'message_update', id, text });

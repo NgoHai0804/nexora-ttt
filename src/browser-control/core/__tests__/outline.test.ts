@@ -16,19 +16,31 @@ describe('outline of the form fixture', () => {
   const o = observe(load('form'));
   const lines = o.body.split('\n').map(l => l.trim());
 
-  it('shows the omitted length in the outline and retains distinct button content in read', () => {
+  it('prints long text whole in the outline and retains distinct button content in read', () => {
     const source = o.tree[0]!;
     const text = 'Delivery conditions. '.repeat(12).trim();
     const child = { ...source, kind: 'text' as const, role: 'text', name: text, children: [] };
     const control = { ...source, role: 'button', name: 'Order note', children: [child] };
-    expect(renderLine(child)).toContain(`… (+${text.length - 160} chars)`);
+    expect(renderLine(child)).toBe(`text "${text}"`);
     expect(renderContent([control], 'text')).toBe(`Order note\n${text}`);
+  });
+
+  it('prints the choices of a closed select and keeps a region’s own text in read', () => {
+    expect(renderContent(o.tree, 'text')).toContain('Status: Overdue (options: "All", "Overdue", "Paid")');
+    const source = o.tree[0]!;
+    const warning = 'Check the appointment slip before you choose.';
+    const button = { ...source, role: 'button', name: 'Confirm', children: [] };
+    const region = { ...source, role: 'region', name: warning, children: [button] };
+    expect(renderContent([region], 'text')).toContain(warning);
+    const repeated = { ...source, role: 'heading', name: 'Archive note', children: [] };
+    const named = { ...source, role: 'region', name: 'Archive note', children: [repeated] };
+    expect(renderContent([named], 'text')).toBe('Archive note');
   });
 
   it('prints roles, names, states and values', () => {
     expect(lines).toContain('[e3] textbox "Full name" (required) = "Ada Lovelace"');
     expect(lines).toContain('[e4] textbox "Email" (readonly) = "ada@example.test"');
-    expect(lines).toContain('[e9] combobox "Status" (collapsed) = "Overdue"');
+    expect(lines).toContain('[e9] combobox "Status" (collapsed) = "Overdue" (options: "All", "Overdue", "Paid")');
     expect(lines).toContain('[e10] checkbox "Overdue only" (checked)');
     expect(lines).toContain('[e11] checkbox "Include archived" (unchecked)');
     expect(lines).toContain('[e13] radio "Pro" (checked)');

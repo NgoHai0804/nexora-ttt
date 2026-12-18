@@ -204,7 +204,7 @@ describe('the reply', () => {
     expect(result.usage).toMatchObject({ output: 30, reasoning: 25 });
   });
 
-  it('leaves reasoning parts out, and a tool call keeps its provider metadata', async () => {
+  it('keeps the reasoning text for the panel, and a tool call keeps its provider metadata', async () => {
     const parts = [
       { type: 'stream-start', warnings: [] },
       { type: 'reasoning-start', id: 'r' },
@@ -252,18 +252,21 @@ describe('the reply', () => {
     } as unknown as LanguageModel;
     const previews: string[] = [];
     const signals: number[] = [];
+    const deltas: string[] = [];
     const result = await streamTurn({
       chat: { spec: { kind: 'gemini', modelName: 'test' }, model },
       system: 'S',
       onThinking: at => signals.push(at),
+      onReasoningDelta: delta => deltas.push(delta),
       onDonePreview: summary => previews.push(summary),
       messages: [{ role: 'user', content: 'hi' }],
       tools: { done: { description: 'd', parameters: { type: 'object', properties: {} } } },
     });
     expect(previews).toContain('Order');
     expect(signals).toHaveLength(1);
+    expect(deltas).toEqual(['thinking hard']);
     expect(result.text).toBe('Answer');
-    expect(JSON.stringify(result)).not.toContain('thinking hard');
+    expect(result.reasoning).toBe('thinking hard');
     expect(result.toolCalls[0].providerOptions).toEqual({ google: { thoughtSignature: 'ts' } });
   });
 });

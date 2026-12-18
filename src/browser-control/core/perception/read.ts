@@ -1,6 +1,7 @@
 // Content for `read`: the page or one element as Markdown or plain text, from the same capture as the outline, so
 // frames and closed shadow roots are included and masked values stay masked.
 import type { ONode } from './outline';
+import { collectText, formatOptions } from './outline';
 import { MASK } from './masking';
 
 const BLOCK_CONTAINERS = new Set([
@@ -70,7 +71,10 @@ export function renderContent(roots: ONode[], format: 'markdown' | 'text'): stri
       default:
         break;
     }
-    if (FIELD_ROLES.has(n.role)) return push(`${n.name || n.role}: ${value ?? ''}`);
+    if (FIELD_ROLES.has(n.role))
+      return push(
+        `${n.name || n.role}: ${value ?? ''}${n.options?.length ? ` (options: ${formatOptions(n.options)})` : ''}`,
+      );
     if (TOGGLE_ROLES.has(n.role)) return push(`${n.states.includes('checked') ? '[x]' : '[ ]'} ${n.name}`);
     if (
       n.role === 'button' ||
@@ -85,7 +89,10 @@ export function renderContent(roots: ONode[], format: 'markdown' | 'text'): stri
     }
     if (BLOCK_CONTAINERS.has(n.role) && n.children.length) {
       if (lines.length && lines[lines.length - 1] !== '') lines.push('');
+      // A region or dialog named from its own text keeps that text in its name; when deduping removed it from the
+      // children, print the name so the content is not lost.
       if (n.role === 'dialog' || n.role === 'alertdialog') push(n.name);
+      else if (n.name && !collectText(n.children).includes(n.name)) push(n.name);
       n.children.forEach(c => walk(c, n.role === 'list' ? listDepth + 1 : listDepth));
       if (lines.length && lines[lines.length - 1] !== '') lines.push('');
       return;

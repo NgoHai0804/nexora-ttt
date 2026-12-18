@@ -102,6 +102,8 @@ export interface MessageMeta {
   model?: ModelRef;
   /** What the SDK's reasoning option was given for the request, after the row's map; absent when nothing was sent. */
   reasoning?: WireEffort;
+  /** The reasoning text the model streamed, for the panel only; never sent back to the model. */
+  reasoningText?: string;
   usage?: Usage;
   durationMs?: number;
   stopReason?: string;

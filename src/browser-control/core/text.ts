@@ -181,7 +181,10 @@ export function receiptLines(receipt: ActionReceipt): string[] {
     );
   }
   if (receipt.navigation) lines.push(`navigation: ${receipt.navigation.kind} ${quote(receipt.navigation.url)}`);
-  if (receipt.newTab) lines.push(`new tab: ${receipt.newTab.tabId} ${quote(receipt.newTab.url)}`);
+  if (receipt.newTab)
+    lines.push(
+      `new tab: ${receipt.newTab.tabId} ${quote(receipt.newTab.url)}${receipt.newTab.title ? ` · ${quote(receipt.newTab.title)}` : ''}`,
+    );
   return lines;
 }
 

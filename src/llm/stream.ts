@@ -1,7 +1,7 @@
 // One streaming model call per turn, with no automatic tool execution: the loop runs the tools itself. Retries are
 // ours: rate limits, server errors and network failures get exponential backoff with jitter, honour Retry-After, and
 // stop after 3 attempts. Once text has streamed, an error ends the turn with a message rather than retrying (pi-ai's
-// model). The model's reasoning parts are read and discarded: no reasoning is stored or sent back.
+// model). The model's reasoning text is kept for the panel only: it is never sent back in later requests.
 import { parsePartialJson, jsonSchema, streamText, tool } from 'ai';
 import type { JSONSchema7, ModelMessage, ToolSet } from 'ai';
 import type { ChatModel } from './providers';
@@ -42,6 +42,8 @@ export type TurnFinish =
 
 export interface TurnResult {
   text: string;
+  /** The reasoning the model streamed before its text and calls, for the panel only. */
+  reasoning?: string;
   toolCalls: ToolCallRequest[];
   finish: TurnFinish;
   /** Null when the server reported no usage. */
@@ -95,6 +97,7 @@ export interface TurnRequest {
   fallback?: false;
   signal?: AbortSignal;
   onTextDelta?: (delta: string) => void;
+  onReasoningDelta?: (delta: string) => void;
   onThinking?: (at: number) => void;
   onDonePreview?: (summary: string) => void;
   retry?: RetryPolicy;
@@ -223,6 +226,7 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
   for (;;) {
     attempt++;
     let text = '';
+    let reasoningText = '';
     let started = false;
     let lastThinking = -Infinity;
     let previewId: string | undefined;
@@ -254,9 +258,11 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
             text += part.text;
             request.onTextDelta?.(part.text);
             break;
-          // Reasoning is discarded, but it has started the reply: an error after it is not retried.
+          // Reasoning is kept for the panel, and it has started the reply: an error after it is not retried.
           case 'reasoning-delta':
             started = true;
+            reasoningText += part.text;
+            request.onReasoningDelta?.(part.text);
             if (Date.now() - lastThinking >= 500) {
               lastThinking = Date.now();
               request.onThinking?.(lastThinking);
@@ -318,13 +324,22 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
       failure = error;
     }
     if (request.signal?.aborted) {
-      return { text, toolCalls: [], finish: 'aborted', usage, durationMs: Date.now() - start, attempts: attempt };
+      return {
+        text,
+        ...(reasoningText ? { reasoning: reasoningText } : {}),
+        toolCalls: [],
+        finish: 'aborted',
+        usage,
+        durationMs: Date.now() - start,
+        attempts: attempt,
+      };
     }
     if (failure === undefined) {
       const cost = usage && usage.cost === undefined ? await request.chat.takeCost?.() : undefined;
       if (usage && cost !== undefined) usage = { ...usage, cost };
       return {
         text,
+        ...(reasoningText ? { reasoning: reasoningText } : {}),
         toolCalls,
         finish,
         usage,
@@ -387,6 +402,7 @@ async function streamTurnNow(request: TurnRequest): Promise<TurnResult> {
     const limit = overflow && status !== 413 ? statedContextLimit(errorText(failure)) : undefined;
     return {
       text,
+      ...(reasoningText ? { reasoning: reasoningText } : {}),
       // A reply that failed part way runs none of its calls.
       toolCalls: [],
       finish: 'error',

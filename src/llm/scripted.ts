@@ -5,6 +5,8 @@ import type { LanguageModel } from 'ai';
 import type { ChatModel } from './providers';
 
 export interface ScriptedReply {
+  /** Reasoning streamed before the text and calls. */
+  reasoning?: string;
   text?: string;
   toolCalls?: Array<{ name: string; input: unknown; id?: string }>;
   /** Default: 'tool-calls' when there are calls, else 'stop'. */
@@ -75,6 +77,11 @@ export class ScriptedModel {
       const stream = new ReadableStream({
         async start(controller) {
           controller.enqueue({ type: 'stream-start', warnings: [] });
+          if (reply.reasoning) {
+            controller.enqueue({ type: 'reasoning-start', id: 'r' });
+            controller.enqueue({ type: 'reasoning-delta', id: 'r', delta: reply.reasoning });
+            controller.enqueue({ type: 'reasoning-end', id: 'r' });
+          }
           if (reply.text) {
             controller.enqueue({ type: 'text-start', id: 't' });
             controller.enqueue({ type: 'text-delta', id: 't', delta: reply.text });

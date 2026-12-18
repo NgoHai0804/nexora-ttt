@@ -79,7 +79,12 @@ export class Journal {
   emit(conversationId: string, body: PanelEventBody): void {
     const journal = this.#journal(conversationId);
     if (body.type === 'message_update') {
-      journal.streaming = { id: body.id, text: body.text, thinkingAt: body.thinkingAt };
+      journal.streaming = {
+        id: body.id,
+        text: body.text,
+        reasoning: body.reasoning,
+        thinkingAt: body.thinkingAt,
+      };
       // Coalesced: the latest text goes out at most every 50 ms.
       journal.pendingUpdate ??= setTimeout(() => {
         journal.pendingUpdate = undefined;

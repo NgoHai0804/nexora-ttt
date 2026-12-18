@@ -277,4 +277,40 @@ describe('options of a select in the outline', () => {
     expect(sensitive).toContain('option "Visa ending 1111"');
     expect(sensitive.join('\n')).not.toMatch(/4111 1111|482913/);
   });
+
+  it('lists the choices of a closed combobox with the same masking as a listbox', () => {
+    const ax = (id: string, role: string, name: string, extra: Partial<AXNode> = {}): AXNode => ({
+      nodeId: id,
+      ignored: false,
+      role: { type: 'role', value: role },
+      name: { type: 'computedString', value: name },
+      ...extra,
+    });
+    const labels = ['4111 1111 1111 1111', '482913', 'Visa ending 1111'];
+    const options = labels.map((label, i) => ax(`o${i}`, 'option', label, { parentId: 'p', backendDOMNodeId: 10 + i }));
+    const frame = {
+      frameId: 'F',
+      sessionId: undefined,
+      loaderId: 'L',
+      url: 'https://shop.test/',
+      ownerBackendNodeId: null,
+      status: 'captured',
+      nodes: [
+        ax('r', 'RootWebArea', '', { childIds: ['c'], backendDOMNodeId: 1 }),
+        ax('c', 'combobox', 'Saved cards', {
+          parentId: 'r',
+          backendDOMNodeId: 2,
+          childIds: ['p'],
+          value: { type: 'string', value: '4111111111111111' },
+          properties: [{ name: 'expanded', value: { type: 'booleanOrUndefined', value: false } }],
+        }),
+        ax('p', 'MenuListPopup', '', { parentId: 'c', childIds: options.map(o => o.nodeId) }),
+        ...options,
+      ],
+      fields: { '2': { tag: 'select', autocomplete: 'cc-number' } },
+    } as unknown as FrameCapture;
+    expect(printed(frame)).toEqual([
+      'combobox "Saved cards" (collapsed) = "••••••" (masked) (options: "••••••" (masked), "••••••" (masked), "Visa ending 1111")',
+    ]);
+  });
 });

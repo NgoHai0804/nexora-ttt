@@ -150,6 +150,8 @@ export interface ONode {
   rawName?: string;
   value?: string;
   masked?: boolean;
+  /** The choices of a select whose popup is closed; printed with the control so choosing needs no script. */
+  options?: Array<{ label: string; masked?: boolean }>;
   states: string[];
   actionable: boolean;
   ref?: string;
@@ -233,6 +235,20 @@ function maskOptions(nodes: ONode[], sensitiveSelect: boolean): void {
       }
     } else maskOptions(n.children, sensitiveSelect);
   }
+}
+
+/** The choices under a closed combobox, flattened from its popup's option nodes (masked ones stay masked). */
+function optionItems(nodes: ONode[]): Array<{ label: string; masked?: boolean }> {
+  const out: Array<{ label: string; masked?: boolean }> = [];
+  const visit = (n: ONode) => {
+    if (OPTION_ROLES.has(n.rawRole)) {
+      if (n.name) out.push(n.masked ? { label: MASK, masked: true } : { label: n.name });
+      return;
+    }
+    n.children.forEach(visit);
+  };
+  nodes.forEach(visit);
+  return out;
 }
 
 export interface TreeStats {
@@ -333,6 +349,10 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
     const before = secrets.length;
     let children = kids();
     const states = statesOf(node, raw);
+    // Options of a sensitive select, and card numbers in any select, are masked before a closed popup is folded away.
+    if (SELECT_ROLES.has(raw)) {
+      maskOptions(children, isSensitiveField(frame.fields[String(node.backendDOMNodeId)], name, ''));
+    }
     const out: ONode = {
       kind: 'element',
       rawRole: raw,
@@ -362,15 +382,21 @@ export function buildFrameTree(frame: FrameCapture, stats: TreeStats = { deepCut
           out.value = value;
         }
       }
-      // The value's own text is not repeated; an expanded combobox keeps its popup's options.
-      children = raw === 'combobox' && states.includes('expanded') ? children.filter(c => c.kind === 'element') : [];
+      // The value's own text is not repeated; a closed combobox keeps its choices as a line suffix, an expanded one
+      // keeps its popup's options as children.
+      if (raw === 'combobox' && !states.includes('expanded')) {
+        const options = optionItems(children);
+        if (options.length) out.options = options;
+        children = [];
+      } else if (raw === 'combobox') {
+        children = children.filter(c => c.kind === 'element');
+      } else {
+        children = [];
+      }
     }
-    // Options of a sensitive select, and card numbers in any select, are masked.
     if (OPTION_ROLES.has(raw)) {
       maskOptions([out], false);
       if (out.masked) children = [];
-    } else if (SELECT_ROLES.has(raw)) {
-      maskOptions(children, isSensitiveField(frame.fields[String(node.backendDOMNodeId)], name, ''));
     }
     if (raw === 'row' && !name) out.name = cleanText(collectText(children)).slice(0, 120);
     // Chrome puts the value of a text field into the name of an element that is named from its content and contains
@@ -695,17 +721,29 @@ export function interactiveOnly(nodes: ONode[]): ONode[] {
 
 const MAX_TEXT = 160;
 
+function quotedText(s: string): string {
+  return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+}
+
 export function quote(s: string, max = MAX_TEXT): string {
   const t = s.length > max ? `${s.slice(0, max)}… (+${s.length - max} chars)` : s;
-  return `"${t.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')}"`;
+  return quotedText(t);
+}
+
+/** The choices of a select as one line fragment: labels only, masked ones marked. */
+export function formatOptions(options: NonNullable<ONode['options']>): string {
+  return options.map(o => (o.masked ? `"${MASK}" (masked)` : quotedText(o.label))).join(', ');
 }
 
 export function renderLine(n: ONode): string {
-  if (n.kind === 'text') return `text ${quote(n.name)}`;
+  if (n.kind === 'text') return `text ${quotedText(n.name)}`;
   let line = n.ref ? `[${n.ref}] ${n.role}` : n.role;
-  if (n.name) line += ` ${quote(n.name)}`;
+  // Names, text and values are printed whole: the outline's budget bounds the result, not a per-line cut that could
+  // drop the clause an action depends on.
+  if (n.name) line += ` ${quotedText(n.name)}`;
   if (n.states.length) line += ` (${n.states.join(', ')})`;
-  if (n.value !== undefined) line += ` = ${n.masked ? `"${MASK}" (masked)` : quote(n.value, 200)}`;
+  if (n.value !== undefined) line += ` = ${n.masked ? `"${MASK}" (masked)` : quotedText(n.value)}`;
+  if (n.options?.length) line += ` (options: ${formatOptions(n.options)})`;
   if (n.site) line += ` (site ${n.site})`;
   if (n.note) line += ` (${n.note})`;
   return line;

@@ -118,8 +118,9 @@ const EXECUTION = `
 "This page" means the active tab when the user sent the request. Respect excluded sites and tabs.
 Read a page once. Independent reads can run together in one reply, in parallel. Use the returned outline or diff;
 refresh after a document or layout change. Use interactive mode to find controls in a noisy outline.
-Identify duplicate labels by their group and current ref. Use the next visible control directly.
+When controls share a name, choose by group or description and say which in the intent. Use the next visible control directly.
 Dismiss an overlay through its visible control when it obstructs the next step.
+After an alert that a step succeeded, expect a document change: observe again without dismissing its overlay.
 When a tool accepts intent, briefly state the step's purpose for the user, in their language. Omit sensitive values.
 For a document transition use click expect.newDocument. For an in-page transition choose destination text
 or a URL fragment absent before the click. A condition already true cannot confirm a transition.
@@ -133,7 +134,8 @@ An app may draw its whole interface on one surface: check DOM labels, controls a
 const PERMISSIONS = `
 ## Permissions
 Respect the user's scope, site rules and approval cards. When the host reports USER_STEP, hand the step over
-and observe again afterward. Never use scripts or another mechanism to bypass a refusal or approval.
+and observe again afterward. After USER_DECLINED, do not retry or take another route: summarize and stop.
+Never use scripts or another mechanism to bypass a refusal or approval.
 Work through verification and payment-like steps in games, demos, simulations or the user's workflow when
 the tools permit them. Use page-provided clues. Never invent credentials or request a real secret in chat.
 `;
@@ -151,7 +153,7 @@ function toolGuide(tools: string[]): string {
     script:
       '- script runs a JavaScript expression when DOM tools are insufficient. Use an invoked function for code with return. Page script runs without a card in Auto mode or on a site set to Allow; it asks first in Ask mode or on a site set to Ask.',
     ask_user:
-      '- ask_user kind "input" is for essential missing information unavailable on the page. If a required user step remains, call ask_user with kind "takeover". State where to act and what you will check afterward. Resume from a fresh observation. Use done(success) only when the requested outcome is verified.',
+      '- ask_user kind "input" is for essential missing information unavailable on the page. If a required user step remains, call ask_user with kind "takeover". State where to act and what you will check afterward. After USER_DECLINED, do not call ask_user again: summarize and stop. On continue, resume from a fresh observation. Use done(success) only when the requested outcome is verified.',
   };
   return [`You have: ${tools.join(', ')}.`, ...tools.map(name => guidance[name]).filter(Boolean)].join('\n');
 }

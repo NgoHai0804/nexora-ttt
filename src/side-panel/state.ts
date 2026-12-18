@@ -103,7 +103,15 @@ export function reduce(state: PanelState, event: PanelAction): PanelState {
     case 'message_start':
       return { ...state, streaming: { id: event.id, text: '' } };
     case 'message_update':
-      return { ...state, streaming: { id: event.id, text: event.text, thinkingAt: event.thinkingAt } };
+      return {
+        ...state,
+        streaming: {
+          id: event.id,
+          text: event.text,
+          reasoning: event.reasoning,
+          thinkingAt: event.thinkingAt,
+        },
+      };
     case 'message_end':
       return {
         ...state,

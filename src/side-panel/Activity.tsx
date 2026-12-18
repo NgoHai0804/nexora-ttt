@@ -48,25 +48,46 @@ export function elapsed(ms: number): string {
 }
 
 export function ThinkPanel({
+  text,
+  open,
   phase,
   start,
-  thinkingAt,
   writing,
 }: {
+  /** The reasoning text; when absent the panel shows just the live phase line. */
+  text?: string;
+  /** Starts expanded; a block with reasoning text opens by default. */
+  open?: boolean;
   phase?: Phase;
-  start: number;
-  thinkingAt?: number;
-  writing: boolean;
+  start?: number;
+  writing?: boolean;
 }) {
   const [now, setNow] = useState(Date.now);
+  const [expanded, setExpanded] = useState(open ?? !!text);
   useEffect(() => {
     if (!phase) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [phase]);
-  const label = phase ? t(phase === 'thinking' && writing ? 'activity.writing' : PHASES[phase]) : t('activity.ended');
+  const label = phase ? t(phase === 'thinking' && writing ? 'activity.writing' : PHASES[phase]) : undefined;
+  if (!text) {
+    if (!phase) return null;
+    return (
+      <div role="status" data-role="run-status" className="flex items-center gap-1 px-1 py-0.5 text-xs text-nb-muted">
+        <SpinnerIcon size={12} className="text-nb-link motion-safe:animate-spin" />
+        {label}{' '}
+        <span aria-live="off" className="tabular-nums opacity-60">
+          {elapsed(now - (start ?? now))}
+        </span>
+      </div>
+    );
+  }
   return (
-    <details className="rounded-md border border-nb-border">
+    <details
+      open={expanded}
+      onToggle={e => setExpanded(e.currentTarget.open)}
+      className="rounded-md border border-nb-border"
+      data-role="think">
       <summary className="cursor-pointer px-2 py-1 text-xs text-nb-muted">
         {t('activity.think')}
         {phase && (
@@ -74,17 +95,13 @@ export function ThinkPanel({
             <SpinnerIcon size={12} className="text-nb-link motion-safe:animate-spin" />
             {label}{' '}
             <span aria-live="off" className="tabular-nums opacity-60">
-              {elapsed(now - start)}
+              {elapsed(now - (start ?? now))}
             </span>
           </span>
         )}
       </summary>
-      <div className="h-32 overflow-y-auto overscroll-contain border-t border-nb-border p-2 text-sm text-nb-muted">
-        {phase === 'thinking' && !writing
-          ? thinkingAt !== undefined
-            ? t('activity.lastSignal', { age: elapsed(now - thinkingAt) })
-            : t('activity.awaitModel')
-          : label}
+      <div className="max-h-64 overflow-y-auto overscroll-contain whitespace-pre-wrap break-words border-t border-nb-border p-2 text-sm text-nb-muted">
+        {text}
       </div>
     </details>
   );

@@ -177,7 +177,7 @@ export interface AskRequest {
   origin: string;
 }
 
-export type AskAnswer = { outcome: 'continue'; data?: string } | { outcome: 'cancel' };
+export type AskAnswer = { outcome: 'continue'; data?: string } | { outcome: 'cancel'; reason?: string };
 
 /**
  * The person: the side panel in the extension, scripted answers in tests. When `signal` aborts (the

@@ -91,16 +91,33 @@ export async function runChat(options: RunOptions): Promise<RunEnd> {
   const id = newId();
   emit({ type: 'message_start', id });
   let text = '';
+  let reasoningText = '';
+  let thinkingAt: number | undefined;
+  const sendUpdate = () =>
+    emit({
+      type: 'message_update',
+      id,
+      text,
+      ...(reasoningText ? { reasoning: reasoningText } : {}),
+      ...(thinkingAt !== undefined ? { thinkingAt } : {}),
+    });
   const result = await streamTurn({
     chat: model.chat,
     system: options.system,
     messages,
     maxOutputTokens: requestOutputLimit(model.profile),
     signal,
-    onThinking: thinkingAt => emit({ type: 'message_update', id, text, thinkingAt }),
+    onThinking: at => {
+      thinkingAt = at;
+      sendUpdate();
+    },
+    onReasoningDelta: delta => {
+      reasoningText += delta;
+      sendUpdate();
+    },
     onTextDelta: delta => {
       text += delta;
-      emit({ type: 'message_update', id, text });
+      sendUpdate();
     },
   });
   learnFrom(model, result);
@@ -118,6 +135,7 @@ export async function runChat(options: RunOptions): Promise<RunEnd> {
         message: { role: 'assistant', parts: [{ type: 'text', text: result.text }] },
         meta: {
           model: model.ref,
+          ...(result.reasoning ? { reasoningText: result.reasoning } : {}),
           usage,
           durationMs: result.durationMs,
           stopReason: result.finish,

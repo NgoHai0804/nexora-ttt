@@ -892,6 +892,18 @@ export class AgentLoop {
     const id = newId();
     emit({ type: 'message_start', id });
     let text = '';
+    let reasoningText = '';
+    let thinkingAt: number | undefined;
+    const sendUpdate = (next: { text?: string; thinkingAt?: number } = {}) => {
+      const at = next.thinkingAt ?? thinkingAt;
+      emit({
+        type: 'message_update',
+        id,
+        text: next.text ?? text,
+        ...(reasoningText ? { reasoning: reasoningText } : {}),
+        ...(at !== undefined ? { thinkingAt: at } : {}),
+      });
+    };
     const { reasoning, noneRetry } = turnEffort(model);
     const reply = await streamTurn({
       chat: model.chat,
@@ -902,12 +914,18 @@ export class AgentLoop {
       reasoning,
       noneRetry,
       signal,
-      onThinking: thinkingAt => emit({ type: 'message_update', id, text, thinkingAt }),
-      onDonePreview: summary =>
-        emit({ type: 'message_update', id, text: [text, summary].filter(Boolean).join('\n\n') }),
+      onThinking: at => {
+        thinkingAt = at;
+        sendUpdate();
+      },
+      onReasoningDelta: delta => {
+        reasoningText += delta;
+        sendUpdate();
+      },
+      onDonePreview: summary => sendUpdate({ text: [text, summary].filter(Boolean).join('\n\n') }),
       onTextDelta: delta => {
         text += delta;
-        emit({ type: 'message_update', id, text });
+        sendUpdate();
       },
     });
     learnFrom(model, reply);
@@ -939,6 +957,7 @@ export class AgentLoop {
           meta: {
             model: model.ref,
             ...(sent && !reply.reasoningDropped ? { reasoning: sent } : {}),
+            ...(reply.reasoning ? { reasoningText: reply.reasoning } : {}),
             usage: reply.usage ? { ...ZERO_USAGE, ...reply.usage } : undefined,
             durationMs: reply.durationMs,
             stopReason: reply.finish,

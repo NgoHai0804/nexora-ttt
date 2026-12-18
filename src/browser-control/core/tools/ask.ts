@@ -4,6 +4,7 @@ import { LayerError } from '../../protocol/errors';
 import type { AskUserArgs } from '../../protocol/schemas';
 import type { ToolContext, ToolOutcome } from '../controller';
 import type { AskAnswer, AskRequest } from '../ports';
+import { quote } from '../text';
 import { snapshot } from './observe';
 
 let nextRequest = 1;
@@ -74,7 +75,11 @@ export async function askUser(ctx: ToolContext, args: AskUserArgs): Promise<Tool
       `The user did not answer within ${Math.round(timeoutMs / 1000)} s; the request was withdrawn.`,
     );
   if (answer === 'cancelled') throw new LayerError('CANCELLED', 'The call was cancelled; the request was withdrawn.');
-  if (answer.outcome === 'cancel') throw new LayerError('USER_DECLINED', 'The user cancelled the step.');
+  if (answer.outcome === 'cancel')
+    throw new LayerError(
+      'USER_DECLINED',
+      answer.reason ? `The user cancelled the step: ${quote(answer.reason)}` : 'The user cancelled the step.',
+    );
   // The person changed the page outside the layer: return a full observation.
   tab.actionSeq++;
   const observed = await snapshot(ctx, {});

@@ -40,7 +40,7 @@ export interface ActionReceipt {
   effect: { verdict: 'changed' | 'unattributable' | 'none'; signals: string[] };
   postcondition?: { status: 'met' | 'unmet' | 'not_checked'; detail?: string };
   navigation?: { url: string; kind: 'new-document' | 'same-document' };
-  newTab?: { tabId: number; url: string };
+  newTab?: { tabId: number; url: string; title?: string };
   sensitive?: SensitiveCategory;
   confirmedByUser?: boolean;
   /** How a write was allowed under a host write policy: by the user on a card, by the site's rule, or by Auto mode. */

@@ -148,6 +148,14 @@ describe('the tool guidance', () => {
     expect(p).toContain('Read a page once');
     expect(p).toContain('run together in one reply, in parallel');
   });
+
+  it('covers same-name controls, post-alert transitions and a declined step', () => {
+    const p = agentSystemPrompt({ tools: allToolNames });
+    expect(p).toContain('When controls share a name');
+    expect(p).toContain('expect a document change');
+    expect(p).toContain('After USER_DECLINED, do not retry');
+    expect(p).toContain('After USER_DECLINED, do not call ask_user again');
+  });
 });
 
 describe('the prompt length limits', () => {

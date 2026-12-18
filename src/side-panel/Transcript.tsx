@@ -10,7 +10,7 @@ import en from '@src/ui/locales/en.json';
 import { Markdown } from './Markdown';
 import { StepList, ThinkPanel, phaseOf } from './Activity';
 import { messageTime, messageTimeFull } from './message-time';
-import { ArrowDownIcon, CheckIcon, CopyIcon, FileIcon, PencilIcon, RestartIcon } from '@src/ui/icons';
+import { ArrowDownIcon, BrainIcon, CheckIcon, CopyIcon, FileIcon, PencilIcon, RestartIcon } from '@src/ui/icons';
 import { useGrantedPermissions } from '@src/ui/optional-permissions';
 
 export interface MessageActions {
@@ -65,10 +65,31 @@ export function Transcript({
   const turn = entries.slice(lastUserIndex + 1).filter((e): e is AssistantEntry => e.kind === 'assistant');
   const start = live?.startedAt ? Date.parse(live.startedAt) : turn.length ? runStart(turn[0]) : 0;
   const floor = lastUserIndex < 0 ? 0 : Date.parse(entries[lastUserIndex].at);
+  const startedAt = Math.max(floor, start) || Date.now();
+  const phase = working
+    ? phaseOf(
+        turn.flatMap(e => e.tools),
+        !!live?.waiting,
+      )
+    : undefined;
+  // The final answer of each turn: the last assistant reply with text before the next user message.
+  const finalAnswers = new Set<string>();
+  let lastTextId: string | null = null;
+  for (const item of entries) {
+    if (item.kind === 'user') {
+      if (lastTextId) finalAnswers.add(lastTextId);
+      lastTextId = null;
+    } else if (item.kind === 'assistant' && item.text) {
+      lastTextId = item.id;
+    }
+  }
+  if (lastTextId) finalAnswers.add(lastTextId);
   const items = entries.map((item, i) => {
     const answer = item.kind === 'assistant' ? (streaming?.id === item.id ? streaming.text : item.text) : '';
+    const reasoning = item.kind === 'assistant' ? item.reasoning : undefined;
     const rows = item.kind === 'assistant' ? runRows(item.tools) : [];
-    if (item.kind === 'assistant' && !rows.length && !answer) return null;
+    if (item.kind === 'assistant' && !rows.length && !answer && !reasoning) return null;
+    const settled = !working || i < lastUserIndex;
     return (
       <li
         key={item.id}
@@ -83,27 +104,12 @@ export function Transcript({
           item={item}
           now={now}
           answer={answer}
+          reasoning={reasoning}
           rows={rows}
-          settled={!working || i < lastUserIndex}
+          finalAnswer={item.kind === 'assistant' && settled && finalAnswers.has(item.id)}
           actions={actions}
           retry={item === lastItem && item.kind === 'notice' && item.tone === 'error'}
         />
-        {item.kind === 'user' &&
-        ((i === lastUserIndex && working) || (entries[i + 1] && entries[i + 1].kind !== 'user')) ? (
-          <ThinkPanel
-            phase={
-              i === lastUserIndex && working
-                ? phaseOf(
-                    turn.flatMap(e => e.tools),
-                    !!live?.waiting,
-                  )
-                : undefined
-            }
-            start={Math.max(floor, start) || Date.now()}
-            thinkingAt={streaming?.thinkingAt}
-            writing={!!streaming?.text}
-          />
-        ) : null}
         {item.kind === 'user' && item.opened ? <StepList rows={runRows([], { messageId: item.id })} /> : null}
       </li>
     );
@@ -119,11 +125,21 @@ export function Transcript({
         }}>
         <ol className="flex flex-col gap-0.5" aria-label={t('panel.transcript')} data-role="transcript">
           {items}
-          {pending?.text ? (
+          {pending && (pending.reasoning || pending.text) ? (
             <li className="mt-1.5">
-              <div className="nb-answer">
-                <Markdown text={pending.text} />
-              </div>
+              {pending.reasoning ? (
+                <ThinkPanel text={pending.reasoning} open phase={phase} start={startedAt} writing={!!streaming?.text} />
+              ) : null}
+              {pending.text ? (
+                <div className={pending.reasoning ? 'nb-answer mt-1.5' : 'nb-answer'}>
+                  <Markdown text={pending.text} />
+                </div>
+              ) : null}
+            </li>
+          ) : null}
+          {working && !pending?.reasoning ? (
+            <li className="mt-1.5">
+              <ThinkPanel phase={phase} start={startedAt} writing={!!streaming?.text} />
             </li>
           ) : null}
         </ol>
@@ -205,17 +221,19 @@ function ItemView({
   item,
   now,
   answer,
+  reasoning,
   rows,
-  settled,
+  finalAnswer,
   actions,
   retry,
 }: {
   item: DisplayEntry;
   now: number;
   answer: string;
+  reasoning?: string;
   rows: ToolRow[];
-  /** The run this block belongs to has stopped. */
-  settled: boolean;
+  /** The last answer of its turn, once the run that wrote it has stopped. */
+  finalAnswer: boolean;
   actions?: MessageActions;
   retry: boolean;
 }) {
@@ -227,8 +245,6 @@ function ItemView({
         skill={item.skill}
         attachments={item.attachments}
         quotes={item.quotes}
-        at={item.at}
-        now={now}
         actions={actions}
       />
     );
@@ -253,13 +269,25 @@ function ItemView({
   if (item.kind === 'download') return <SavedFile name={item.name} downloadId={item.downloadId} bytes={item.bytes} />;
   return (
     <div className="group/reply flex flex-col gap-1.5 text-sm" data-role="assistant">
+      {reasoning ? <ThinkPanel text={reasoning} /> : null}
       {answer ? (
-        <div className="nb-answer">
-          <Markdown text={answer} />
-        </div>
+        finalAnswer ? (
+          <div className="nb-answer">
+            <Markdown text={answer} />
+          </div>
+        ) : (
+          <div className="flex items-start gap-1.5" data-role="intermediate">
+            <span aria-hidden className="mt-0.5 shrink-0 text-nb-muted">
+              <BrainIcon size={14} />
+            </span>
+            <div className="nb-answer min-w-0 flex-1">
+              <Markdown text={answer} />
+            </div>
+          </div>
+        )
       ) : null}
       <StepList rows={rows} />
-      {settled && answer ? (
+      {finalAnswer && answer ? (
         <div className="-ml-1 flex items-center gap-0.5">
           <CopyButton text={answer} />
           <Time at={item.at} now={now} />
@@ -311,8 +339,6 @@ function UserMessage({
   skill,
   attachments,
   quotes,
-  at,
-  now,
   actions,
 }: {
   id: string;
@@ -321,8 +347,6 @@ function UserMessage({
   skill?: string;
   attachments?: AttachmentRef[];
   quotes?: Array<{ text: string; url: string; title: string }>;
-  at: string;
-  now: number;
   actions?: MessageActions;
 }) {
   const [editing, setEditing] = useState(false);
@@ -376,8 +400,6 @@ function UserMessage({
       {/* Over the gap below the message, shown on hover or while a button in it has focus; the buttons stay in place
           for the keyboard. */}
       <div className="absolute right-0 top-full z-10 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-        <Time at={at} now={now} />
-        <CopyButton text={text} />
         {actions?.idle ? (
           <>
             <button

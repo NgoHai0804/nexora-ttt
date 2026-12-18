@@ -67,25 +67,51 @@ describe('activity status line', () => {
     expect(html).not.toContain('aria-expanded');
   });
 
-  it('keeps tool calls and the answer outside the Think disclosure', () => {
+  it('puts reasoning in its own open box and keeps steps and the answer outside it', () => {
     const at = '2026-10-08T10:00:00.000Z';
     const html = renderToStaticMarkup(
       <Transcript
         entries={[
           user('u', at),
-          reply('a', at, { tools: [{ ...row('done'), args: { intent: 'Check the order status' } }] }),
-          reply('b', at, { tools: [{ ...row('running'), tool: 'read' }] }),
-          reply('c', at, { text: 'Order found.' }),
+          reply('a', at, {
+            reasoning: 'Reason one',
+            tools: [{ ...row('done'), args: { intent: 'Check the order status' } }],
+          }),
+          reply('b', at, { reasoning: 'Reason two', text: 'Order found.' }),
         ]}
         streaming={null}
       />,
     );
-    expect(html.match(/<details\b/g)).toHaveLength(1);
-    expect(html).not.toMatch(/<details[^>]*\bopen\b/);
-    const [panel, answer] = html.split('</details>');
-    expect(text(panel!)).toContain('Think');
-    expect(text(answer!)).toContain('Check the order status');
-    expect(text(answer!)).toContain('Order found.');
+    expect(html.match(/<details\b/g)).toHaveLength(2);
+    expect(html.match(/<details[^>]*\bopen\b/g)).toHaveLength(2);
+    const [first, second] = html.split('</details>');
+    expect(text(first!)).toContain('Think');
+    expect(text(first!)).toContain('Reason one');
+    expect(text(second!)).toContain('Reason two');
+    const after = html.split('</details>').slice(1);
+    expect(text(after[0]!)).toContain('Check the order status');
+    expect(text(after[1]!)).toContain('Order found.');
+  });
+
+  it('shows the live phase after the latest step, not at the top', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-08T10:00:20.000Z'));
+    const html = renderToStaticMarkup(
+      <Transcript
+        entries={[
+          user('u', '2026-10-08T10:00:00.000Z'),
+          reply('a', '2026-10-08T10:00:05.000Z', {
+            runStartedAt: '2026-10-08T10:00:01.000Z',
+            tools: [row('running')],
+          }),
+        ]}
+        streaming={null}
+        live={{ waiting: false }}
+      />,
+    );
+    const plain = text(html);
+    expect(plain.indexOf('Hi')).toBeLessThan(plain.indexOf('Clicked'));
+    expect(plain.indexOf('Clicked')).toBeLessThan(plain.indexOf('Working… 19s'));
   });
 
   it('a working run shows its phase and the time since it began, with expandable rows', () => {
@@ -132,7 +158,7 @@ describe('activity status line', () => {
     expect(html).toContain('rounded-full border border-nb-border');
   });
 
-  it('no block of a working run shows its answer line, also one a saved file split off', () => {
+  it('shows copy and time only for the final answer once the run stops', () => {
     const entries: DisplayEntry[] = [
       user('u', '2026-10-08T10:00:00.000Z'),
       reply('a1', '2026-10-08T10:00:05.000Z', { text: 'Saving the report.' }),
@@ -144,6 +170,6 @@ describe('activity status line', () => {
         /data-role="assistant"[\s\S]*?aria-label="Copy"/g,
       )?.length ?? 0;
     expect(lines({ waiting: false })).toBe(0);
-    expect(lines()).toBe(2);
+    expect(lines()).toBe(1);
   });
 });

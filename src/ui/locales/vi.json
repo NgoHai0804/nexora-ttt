@@ -256,8 +256,9 @@
   "act.skipped": "đã bỏ qua",
   "act.failed": "thất bại",
   "msg.copy": "Sao chép",
-  "msg.edit": "Sửa",
+  "msg.edit": "Chỉnh sửa",
   "msg.copied": "Đã sao chép",
+
   "msg.restart": "Chạy lại từ đây",
   "msg.retry": "Thử lại",
   "settings.nav.permissions": "Quyền",

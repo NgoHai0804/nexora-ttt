@@ -124,7 +124,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'set',
     description:
-      'Give a control a value: text for fields, true or false for checkboxes, radios and switches, an option for selects. The value is read back.',
+      'Give a control a value: text for fields, true or false for checkboxes, radios and switches, an option for selects (its value, visible label or text; a mismatch lists every option and changes nothing). The value is read back.',
     args: SetArgsSchema,
     readOnly: false,
     capability: 'core',

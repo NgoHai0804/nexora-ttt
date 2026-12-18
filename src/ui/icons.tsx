@@ -63,6 +63,15 @@ export const CloseIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** A brain: a non-final reply on its way to the answer. */
+export const BrainIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 5.5a3 3 0 0 0-5.7-1.3A3 3 0 0 0 4 8.5a3 3 0 0 0 .4 5.2A3 3 0 0 0 8 19a3 3 0 0 0 4-1.4z" />
+    <path d="M12 5.5a3 3 0 0 1 5.7-1.3A3 3 0 0 1 20 8.5a3 3 0 0 1-.4 5.2A3 3 0 0 1 16 19a3 3 0 0 1-4-1.4z" />
+    <path d="M12 5.5v12.1M8 9.5c1 .6 2 .5 2.8 0M8.5 14c1 .6 2.2.5 3.5-.2M16 9.5c-1 .6-2 .5-2.8 0M15.5 14c-1 .6-2.2.5-3.5-.2" />
+  </Svg>
+);
+
 /** A page with no usable favicon: a globe. */
 export const GlobeIcon = (p: IconProps) => (
   <Svg {...p}>

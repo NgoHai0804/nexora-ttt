@@ -167,4 +167,9 @@ describe('target mechanism in the receipt', () => {
     expect(receiptLines({ ...base, targetMechanism: 'ref' })[0]).toContain('target: ref');
     expect(receiptLines({ ...base, targetMechanism: 'semantic' })[0]).toContain('target: semantic');
   });
+
+  it('prints a new tab’s address and title', () => {
+    const lines = receiptLines({ ...base, newTab: { tabId: 3, url: 'https://example.test/a', title: 'A page' } });
+    expect(lines.join('\n')).toContain('new tab: 3 «https://example.test/a» · «A page»');
+  });
 });

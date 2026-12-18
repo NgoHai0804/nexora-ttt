@@ -8,6 +8,7 @@ import { IMAGE_NOT_SENT, ScriptedModel, resolveProfile } from '@src/llm';
 import type { ProviderKind, ReasoningEffort, ReasoningSupport, ScriptedCall, ScriptedReply } from '@src/llm';
 import { activeBranch, appendEntry, createConversation } from '@src/store/conversations';
 import { closeDb } from '@src/store/db';
+import type { AgentEvent } from '@src/ui/protocol';
 import en from '@src/ui/locales/en.json';
 import type { EntryOf } from '@src/store/types';
 import { AgentLoop, CUT_BEFORE_ANYTHING, IMAGES_DROPPED, REASONING_DROPPED, STOPPED_BY_USER } from '../loop';
@@ -39,6 +40,7 @@ async function setup(
     layer?: FakeLayer;
     /** A vision model with an image in the conversation. */
     image?: true;
+    emit?: (event: AgentEvent) => void;
   } = {},
 ) {
   const c = await createConversation({ mode: 'auto' });
@@ -70,7 +72,7 @@ async function setup(
     layer: options.layer ?? new FakeLayer(),
     host: new FakeHost(),
     signal: new AbortController().signal,
-    emit: () => undefined,
+    emit: options.emit ?? (() => undefined),
     turnCap: 20,
   });
   return { c, loop, scripted, model };
@@ -115,6 +117,26 @@ describe('the effort on each turn', () => {
     const { loop, scripted } = await setup([done], { reasoning: 'none', support: 'always' });
     await loop.run();
     expect(scripted.calls[0].reasoning).toBe('low');
+  });
+
+  it('streams each reply’s reasoning to the panel and keeps it out of later requests', async () => {
+    const events: AgentEvent[] = [];
+    const { c, loop, scripted } = await setup(
+      [
+        { reasoning: 'Look at the page first.', toolCalls: [call('read', {}, 'r')] },
+        {
+          reasoning: 'Now answer.',
+          text: 'Done.',
+          toolCalls: [call('done', { outcome: 'success', summary: 'Done.' }, 'd')],
+        },
+      ],
+      { support: 'optional', emit: event => events.push(event) },
+    );
+    await loop.run();
+    expect((await replies(c.id)).map(e => e.meta?.reasoningText)).toEqual(['Look at the page first.', 'Now answer.']);
+    const streamed = events.filter(e => e.type === 'message_update' && e.reasoning);
+    expect(streamed.some(e => e.type === 'message_update' && e.reasoning === 'Look at the page first.')).toBe(true);
+    expect(JSON.stringify(scripted.calls[1].prompt)).not.toContain('Look at the page first.');
   });
 });
 

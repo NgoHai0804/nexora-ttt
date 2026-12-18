@@ -21,6 +21,8 @@ const POLL_MS = 100;
 const NO_EFFECT_GRACE_MS = 500;
 const CAP_MS = 1_500;
 const NAVIGATION_READY_MS = 5_000;
+/** A new alert may announce a transition that starts a moment later: wait this long for it before settling. */
+const ALERT_TRANSITION_GRACE_MS = 600;
 /** How long the block is watched after settle when the only evidence is its own mutations. */
 const VOLATILITY_MS = 400;
 /** Weak signals: mutations alone do not say the action did something. */
@@ -135,7 +137,8 @@ export class Evidence {
       cdp.on('Network.loadingFinished', (params, sessionId) => this.#finish(params, sessionId)),
       cdp.on('Network.loadingFailed', (params, sessionId) => this.#finish(params, sessionId)),
       this.ctx.controller.host.tabs.onCreated(tab => {
-        if (tab.openerTabId === tabId && !this.#newTab) this.#newTab = { tabId: tab.tabId, url: tab.url };
+        if (tab.openerTabId === tabId && !this.#newTab)
+          this.#newTab = { tabId: tab.tabId, url: tab.url, ...(tab.title ? { title: tab.title } : {}) };
       }),
       // A page in a background tab opens a tab: Chrome gives it the window's active tab as its opener, so the
       // navigation target event, which names the real source, is what attributes it.
@@ -143,6 +146,14 @@ export class Evidence {
         if (event.sourceTabId === tabId && !this.#newTab) this.#newTab = { tabId: event.tabId, url: event.url };
       }),
     );
+  }
+
+  #navigationNow(): ActionReceipt['navigation'] {
+    return this.#navigation;
+  }
+
+  #newTabNow(): ActionReceipt['newTab'] {
+    return this.#newTab;
   }
 
   #finish(params: unknown, sessionId: string | undefined): void {
@@ -292,6 +303,29 @@ export class Evidence {
             strong.push(`+${layers.length} top-level layer: ${layers.map(l => quote(l, 80)).join(', ')}`);
         }
         if (focus && focus !== this.#focusBefore && focus !== 'the target') strong.push(`focus → ${quote(focus, 80)}`);
+      }
+      // An alert can announce that a step passed or a room opened, with the next document starting a moment later:
+      // give that transition a short grace, so the receipt and the observation that follows are not taken from the old
+      // page and the next ref is not stale.
+      if (!this.#navigation && !this.#newTab && strong.some(s => s.startsWith('alert '))) {
+        const deadline = performance.now() + ALERT_TRANSITION_GRACE_MS;
+        while (!this.#navigation && !this.#newTab && !this.#dialog && performance.now() < deadline) {
+          if (this.ctx.signal?.aborted) {
+            this.#abandoned = true;
+            break;
+          }
+          await new Promise(resolve => setTimeout(resolve, POLL_MS));
+        }
+        const nav = this.#navigationNow();
+        const tab = this.#newTabNow();
+        if (nav?.kind === 'new-document') {
+          strong.push(`new document ${quote(nav.url)}`);
+          await this.#waitReady(start);
+        } else if (nav) {
+          strong.push(`URL → ${quote(nav.url)}`);
+        } else if (tab && !strong.some(s => s.startsWith('new tab '))) {
+          strong.push(`new tab ${tab.tabId}`);
+        }
       }
       let verdict: EvidenceResult['effect']['verdict'] = strong.length || weak.length ? 'changed' : 'none';
       // Only weak evidence: watch the block a little longer; a page that keeps changing by itself is not this action.
@@ -455,7 +489,25 @@ export async function withEvidence<T extends { dialog?: DialogInfo }>(
       ctx.tab().pending.push({ kind: 'dialog', detail });
   }
   // A tab the page opened for a disallowed URL was closed by the controller; it is not part of the result.
-  if (result.newTab && !(await ctx.controller.host.tabs.get(result.newTab.tabId))) result.newTab = undefined;
+  if (result.newTab) result.newTab = await settleNewTab(ctx, result.newTab);
   if (result.newTab) ctx.session.adoptTab(result.newTab.tabId);
   return { outcome, evidence: result };
+}
+
+/** The new tab's address and title once it has loaded, waiting a short bounded time while it is still blank. */
+async function settleNewTab(
+  ctx: ToolContext,
+  info: NonNullable<ActionReceipt['newTab']>,
+): Promise<ActionReceipt['newTab']> {
+  const start = performance.now();
+  for (;;) {
+    const tab = await ctx.controller.host.tabs.get(info.tabId).catch(() => null);
+    if (!tab) return undefined;
+    const known = info.url && info.url !== 'about:blank' ? info.url : '';
+    const url = tab.url && tab.url !== 'about:blank' ? tab.url : known || tab.url;
+    const title = tab.title || info.title || '';
+    const ready = !!url && url !== 'about:blank' && !!title;
+    if (ready || performance.now() - start >= 1_000) return { tabId: info.tabId, url, ...(title ? { title } : {}) };
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
 }

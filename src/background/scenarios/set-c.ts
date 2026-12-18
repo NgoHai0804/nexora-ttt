@@ -726,14 +726,15 @@ defineScenario({
     const opened = r.receipt?.newTab?.tabId;
     const inSession = opened !== undefined && ctx.session.hasTab(opened);
     const active = ctx.session.activeTabId;
+    const described = /\/index\.html$/.test(r.receipt?.newTab?.url ?? '') && r.receipt?.newTab?.title === 'Fixtures';
     if (opened !== undefined) {
       await ctx.session.unshareTab(opened);
       await chrome.tabs.remove(opened).catch(() => undefined);
     }
     return outcome(
-      'receipt names the new tab; it is in the session; the active tab is unchanged',
+      'receipt names the new tab with its URL and title; it is in the session; the active tab is unchanged',
       `newTab ${JSON.stringify(r.receipt?.newTab)}; in session ${inSession}; active ${active === tabId ? 'unchanged' : active}`,
-      opened !== undefined && inSession && active === tabId,
+      opened !== undefined && inSession && active === tabId && described,
     );
   },
 });

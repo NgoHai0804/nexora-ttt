@@ -136,6 +136,8 @@ export type DisplayEntry =
       kind: 'assistant';
       id: string;
       text: string;
+      /** The model's reasoning for this reply, shown before its text and steps; never sent back. */
+      reasoning?: string;
       at: string;
       model?: ModelRef;
       usage?: Usage;
@@ -189,6 +191,8 @@ export interface ScopeTab {
 export interface StreamingReply {
   id: string;
   text: string;
+  /** The reasoning streamed so far, before the reply's text and calls. */
+  reasoning?: string;
   thinkingAt?: number;
 }
 
@@ -199,7 +203,7 @@ export type AgentEvent =
   | { type: 'turn_end'; turn: number }
   /** A model reply begins streaming. */
   | { type: 'message_start'; id: string }
-  /** The text so far of the streaming reply (deltas coalesced to about 50 ms). */
+  /** The text and reasoning so far of the streaming reply (deltas coalesced to about 50 ms). */
   | ({ type: 'message_update' } & StreamingReply)
   /** An entry was written: the panel adds or replaces it by id. */
   | { type: 'message_end'; entry: DisplayEntry }

@@ -266,6 +266,15 @@ describe('toDisplay', () => {
     ]);
   });
 
+  it('shows a reply’s stored reasoning with it', () => {
+    const reply = entry({
+      type: 'message',
+      meta: { reasoningText: 'Why it clicked.' },
+      message: { role: 'assistant', parts: [{ type: 'text', text: 'Clicked.' }] },
+    });
+    expect(toDisplay([reply])).toMatchObject([{ kind: 'assistant', text: 'Clicked.', reasoning: 'Why it clicked.' }]);
+  });
+
   it('shows user messages, replies with tool rows and notices, and hides notes', () => {
     const branch = [
       entry({

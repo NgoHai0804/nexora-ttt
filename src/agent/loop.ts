@@ -141,6 +141,11 @@ function targetRef(args: Record<string, unknown>): string | undefined {
   return target?.ref;
 }
 
+function invalidRef(result?: Result): boolean {
+  const code = result?.error?.code;
+  return code === 'REF_UNKNOWN' || code === 'REF_TAB_MISMATCH' || code === 'REF_NOT_PRESENTED';
+}
+
 /** Whether a result ends the batch. */
 export function stopsBatch(call: ToolCallRequest, outcome: CallOutcome): boolean {
   const r = outcome.result;
@@ -170,6 +175,8 @@ export class AgentLoop {
   #toolNames: Set<string>;
   /** The address the model last saw for each tab, for the header's "changed" line. */
   #seen = new Map<number, string>();
+  // Share one recovery attempt across consecutive bad refs, including parallel reads of the same tab.
+  #recoveringRefs = new Set<number>();
   /** The input tokens the provider last reported, and the request's characters then. */
   #reported: { input: number; chars: number } | null = null;
   /** Verification debt. */
@@ -583,19 +590,45 @@ export class AgentLoop {
       outcome = await this.#handOver(outcome);
     else if (!outcome.skipped && !outcome.done) outcome = await this.#promptDialog(outcome);
     const error = outcome.result?.error;
+    const args = (outcome.call.input ?? {}) as Record<string, unknown>;
+    const tabId = (args.tabId as number | undefined) ?? outcome.result?.page?.tabId ?? this.#activeTab;
+    const selected =
+      outcome.call.toolName === 'tabs' &&
+      args.action === 'select' &&
+      outcome.result?.ok === true &&
+      typeof tabId === 'number' &&
+      (tabId !== this.#activeTab || !this.options.layer.tabInfo(tabId)?.rev);
+    if (outcome.result?.ok && outcome.result.page) this.#recoveringRefs.delete(outcome.result.page.tabId);
+    const badRef = invalidRef(outcome.result);
+    const repeated = badRef && tabId !== null && this.#recoveringRefs.has(tabId);
     const uncertain =
       error?.code === 'STALE_DOCUMENT' ||
       error?.code === 'FRAME_DETACHED' ||
       ((error?.code === 'INTERNAL' || error?.code === 'TIMEOUT') && error.delivered !== false);
     let refreshed: Result | undefined;
-    if (!outcome.skipped && uncertain) {
-      const refresh = await this.#staleRefresh(outcome);
+    if (
+      !outcome.skipped &&
+      !this.options.signal.aborted &&
+      tabId !== null &&
+      (selected || uncertain || (badRef && !repeated))
+    ) {
+      if (badRef) this.#recoveringRefs.add(tabId);
+      const refresh = await this.#refreshOutline(outcome, tabId, selected);
       outcome = refresh.outcome;
       refreshed = refresh.seen;
+      if (!badRef && refreshed) this.#recoveringRefs.delete(tabId);
     }
     const page = outcome.result?.page;
     if (page) this.#seen.set(page.tabId, page.url);
     const notes: string[] = [];
+    if (badRef && tabId !== null) {
+      const reason = repeated ? 'Invalid refs keep failing across tools.' : 'The requested ref was rejected.';
+      notes.push(
+        note(
+          `${reason} Use only refs shown for tab ${tabId}. For the whole tab omit scope, ref and within. Example: snapshot(${JSON.stringify({ tabId })}).`,
+        ),
+      );
+    }
     if (!outcome.skipped && !outcome.done && outcome.call.toolName !== 'done') {
       let unverifiedTab = this.#trackDebt(outcome);
       // The fresh observation appended to an uncertain call is evidence of the state after it.
@@ -611,13 +644,7 @@ export class AgentLoop {
           ),
         );
       }
-      const verdict = this.guards.record(
-        outcome.call.toolName,
-        (outcome.call.input ?? {}) as Record<string, unknown>,
-        outcome.result,
-        outcome.isError,
-        outcome.kind,
-      );
+      const verdict = this.guards.record(outcome.call.toolName, args, outcome.result, outcome.isError, outcome.kind);
       if (verdict.nudge) notes.push(note(verdict.nudge));
       if (verdict.stop) this.#guardStop ??= { reason: verdict.stop, guard: verdict.guard ?? 'errors' };
     }
@@ -628,25 +655,29 @@ export class AgentLoop {
   }
 
   /**
-   * A call whose page state is uncertain (a stale ref, or a failure after dispatch): append a fresh observation so the
-   * next call can act on the new document without spending a turn on a snapshot. The failed call's error is kept.
+   * Append a separate, unscoped observation after switching tabs or losing the target.
+   * Keep the original receipt or error. Never retry the original action.
    */
-  async #staleRefresh(outcome: CallOutcome): Promise<{ outcome: CallOutcome; seen?: Result }> {
-    const args = (outcome.call.input ?? {}) as Record<string, unknown>;
-    const tabId = (args.tabId as number | undefined) ?? outcome.result?.page?.tabId ?? this.#activeTab;
-    if (tabId === null || tabId === undefined) return { outcome };
+  async #refreshOutline(
+    outcome: CallOutcome,
+    tabId: number,
+    selected: boolean,
+  ): Promise<{ outcome: CallOutcome; seen?: Result }> {
     let seen: Result;
     try {
       seen = await this.options.layer.call('snapshot', { tabId }, this.options.signal);
     } catch {
-      return { outcome };
+      return { outcome: { ...outcome, text: outcome.text + '\nAutomatic snapshot unavailable.' } };
     }
-    if (!seen.ok) return { outcome };
+    if (!seen.ok) return { outcome: { ...outcome, text: outcome.text + '\nAutomatic snapshot failed: ' + seen.text } };
     const code = outcome.result?.error?.code;
-    const note =
-      code === 'STALE_DOCUMENT' || code === 'FRAME_DETACHED'
-        ? 'the page changed since that ref was shown; this is the current outline:'
-        : 'the page may have changed; this is the current outline:';
+    const note = selected
+      ? 'Current outline of the selected tab:'
+      : invalidRef(outcome.result)
+        ? 'The original call failed. Separate snapshot of the requested tab:'
+        : code === 'STALE_DOCUMENT' || code === 'FRAME_DETACHED'
+          ? 'the page changed since that ref was shown; this is the current outline:'
+          : 'the page may have changed; this is the current outline:';
     return {
       outcome: {
         ...outcome,
@@ -1176,6 +1207,10 @@ export class AgentLoop {
           await this.#record(o);
         }
         i = j;
+        if (results.some(o => invalidRef(o.result))) {
+          await skipRest(i, 'skipped: an invalid ref requires reviewing the tab outline before continuing.');
+          return outcomes;
+        }
         continue;
       }
       // A later call whose target the last diff removed, or a message from the user, stops the batch.

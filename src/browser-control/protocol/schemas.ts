@@ -88,7 +88,9 @@ const actionCommon = {
 
 export const SnapshotArgsSchema = z.strictObject({
   ...readCommon,
-  scope: ref.optional().describe('Only the subtree of this ref'),
+  scope: ref
+    .optional()
+    .describe('Omit for the whole tab or first observation. Only use a subtree ref shown on this tab.'),
   mode: z
     .enum(['interactive', 'all'])
     .optional()
@@ -101,13 +103,13 @@ export const FindArgsSchema = z.strictObject({
   role: z.string().optional(),
   name: z.string().optional().describe('Substring of the accessible name, case-insensitive'),
   text: z.string().optional().describe('Substring of the element’s name or value, case-insensitive'),
-  within: ref.optional(),
+  within: ref.optional().describe('Omit to search the whole tab. Otherwise use a ref shown on this tab.'),
   limit: z.number().int().min(1).max(200).optional(),
 });
 
 export const ReadArgsSchema = z.strictObject({
   ...readCommon,
-  ref: ref.optional().describe('Only the content of this element'),
+  ref: ref.optional().describe('Omit for page text. Only supply a ref shown on this tab to read one element.'),
   dialogOnly: z.boolean().optional().describe('Read the single observed dialog or alertdialog. Omit ref.'),
   regionName: z
     .string()
@@ -123,7 +125,7 @@ export const ReadArgsSchema = z.strictObject({
 
 export const ScreenshotArgsSchema = z.strictObject({
   ...readCommon,
-  ref: ref.optional().describe('Only this element'),
+  ref: ref.optional().describe('Omit for viewport or fullPage. Only supply a ref shown on this tab for one element.'),
   fullPage: z.boolean().optional(),
   labels: z.boolean().optional().describe('Draw ref labels over actionable elements'),
   scale: z

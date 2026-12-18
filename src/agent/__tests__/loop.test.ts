@@ -56,6 +56,105 @@ async function results(conversationId: string): Promise<Record<string, string>> 
 const call = (name: string, input: unknown, id: string) => ({ name, input, id });
 const done = (id = 'd') => ({ toolCalls: [call('done', { outcome: 'success', summary: 'All done.' }, id)] });
 
+describe('tab observations and ref recovery', () => {
+  const tabId = 42;
+  const outline = () =>
+    ok('<<<page-content 000000000000>>>\n[ab42] button "Inbox"\n<<<end-page-content 000000000000>>>', {
+      page: { tabId, url: 'https://example.test/phone', title: 'Phone', rev: 1, changed: 'full' },
+    });
+
+  it('shows the selected tab before the model chooses a ref', async () => {
+    const layer = new FakeLayer({
+      tabs: () => ok('selected', { data: { activeTabId: tabId, tabs: [] } }),
+      snapshot: outline,
+    });
+    const { loop, scripted } = await setup(
+      [{ toolCalls: [call('tabs', { action: 'select', tabId }, 't')] }, done()],
+      layer,
+    );
+    await loop.run();
+    expect(layer.calls[1]).toMatchObject({ tool: 'snapshot', args: { tabId } });
+    expect(JSON.stringify(scripted.calls[1].prompt)).toContain('[ab42]');
+  });
+
+  it('can continue with a presented ref after a bad scoped snapshot', async () => {
+    const layer = new FakeLayer({
+      snapshot: args => (args.scope ? failed('REF_UNKNOWN') : outline()),
+      read: args => (args.ref === 'ab42' ? ok('Inbox opened') : failed('REF_UNKNOWN')),
+    });
+    const { loop, scripted } = await setup(
+      [
+        { toolCalls: [call('snapshot', { tabId, scope: 'e1' }, 'bad')] },
+        { toolCalls: [call('read', { tabId, ref: 'ab42' }, 'good')] },
+        done(),
+      ],
+      layer,
+    );
+    expect((await loop.run()).outcome).toBe('success');
+    expect(JSON.stringify(scripted.calls[1].prompt)).toContain('[ab42]');
+    expect(JSON.stringify(scripted.calls[2].prompt)).toContain('Inbox opened');
+    expect(layer.calls.map(c => c.tool)).toEqual(['snapshot', 'snapshot', 'read']);
+  });
+
+  it.each(['REF_UNKNOWN', 'REF_TAB_MISMATCH', 'REF_NOT_PRESENTED'])(
+    'recovers %s without replaying the action',
+    async code => {
+      const layer = new FakeLayer({ click: () => failed(code), snapshot: outline });
+      const { loop, c } = await setup(
+        [{ toolCalls: [call('click', { tabId, target: { ref: 'e1' } }, 'a')] }, done()],
+        layer,
+      );
+      await loop.run();
+      expect(layer.calls.map(c => c.tool)).toEqual(['click', 'snapshot']);
+      expect(layer.calls[1].args).toEqual({ tabId });
+      const text = (await results(c.id)).a;
+      expect(text).toContain('error ' + code);
+      expect(text).toContain('<<<page-content 000000000000>>>');
+      expect(text).toContain('[ab42]');
+      expect(text).toContain('<<<end-page-content 000000000000>>>');
+    },
+  );
+
+  it('uses one unscoped recovery for repeated bad refs across tools and keeps the five-error stop', async () => {
+    const reject = () => failed('REF_UNKNOWN');
+    const layer = new FakeLayer({
+      snapshot: args => (args.scope ? reject() : outline()),
+      read: reject,
+      screenshot: reject,
+    });
+    const { loop, c } = await setup(
+      [
+        ...['e1', 'e1', 'e0'].map((scope, i) => ({ toolCalls: [call('snapshot', { tabId, scope }, 's' + i)] })),
+        { toolCalls: [call('read', { tabId, ref: 'e1' }, 'r')] },
+        { toolCalls: [call('screenshot', { tabId, ref: 'e1', fullPage: true }, 'p')] },
+        done(),
+      ],
+      layer,
+      { tools: toolsForRun({ vision: true }) },
+    );
+    expect((await loop.run()).reason).toBe('5 calls in a row failed.');
+    expect(layer.calls.filter(c => c.tool === 'snapshot' && !c.args.scope).map(c => c.args)).toEqual([{ tabId }]);
+    const texts = await results(c.id);
+    expect(texts.s0).toContain('[ab42]');
+    expect(texts.r).toContain('omit scope, ref and within');
+    expect(texts.p).toContain('Invalid refs');
+  });
+
+  it('reports a failed recovery and skips the dependent click', async () => {
+    const layer = new FakeLayer({ read: () => failed('REF_UNKNOWN'), snapshot: () => failed('TIMEOUT') });
+    const { loop, c } = await setup(
+      [{ toolCalls: [call('read', { tabId, ref: 'e1' }, 'r'), call('click', { target: { ref: 'e1' } }, 'a')] }, done()],
+      layer,
+    );
+    await loop.run();
+    expect(layer.calls.map(c => c.tool)).toEqual(['read', 'snapshot']);
+    const texts = await results(c.id);
+    expect(texts.r).toContain('error REF_UNKNOWN');
+    expect(texts.r).toContain('error TIMEOUT');
+    expect(texts.a).toContain('skipped');
+  });
+});
+
 describe('the loop', () => {
   it('sends observe to a page-script call, as it does to every mutation', async () => {
     let sent: Record<string, unknown> | undefined;

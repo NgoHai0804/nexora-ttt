@@ -3,6 +3,7 @@
 // confirmation gate are the same as for a single `set`. An expectation is checked after the last action (the submit
 // control's click, or else the last field's `set`) and reported in that action's receipt.
 import { hintFor, isLayerError, LayerError } from '../../protocol/errors';
+import { ClickTimeoutSchema } from '../../protocol/schemas';
 import type { FillFormArgs } from '../../protocol/schemas';
 import type { ActionReceipt } from '../../protocol/results';
 import type { ToolContext, ToolOutcome } from '../controller';
@@ -65,7 +66,7 @@ export async function fillForm(ctx: ToolContext, args: FillFormArgs): Promise<To
       intent: args.intent,
       expect: args.expect,
       observe: 'none',
-      timeoutMs: args.timeoutMs,
+      timeoutMs: ClickTimeoutSchema.parse(args.timeoutMs),
     }).catch((error: unknown) => {
       const code = isLayerError(error) ? error.code : 'INTERNAL';
       throw new LayerError(

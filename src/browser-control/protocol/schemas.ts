@@ -125,19 +125,59 @@ export const ReadArgsSchema = z.strictObject({
 
 export const ScreenshotArgsSchema = z.strictObject({
   ...readCommon,
+  clip: z
+    .strictObject({
+      x: z.number().min(0).max(10_000_000),
+      y: z.number().min(0).max(10_000_000),
+      width: z.number().min(1).max(8192),
+      height: z.number().min(1).max(8192),
+    })
+    .optional()
+    .describe('Rectangle in page CSS pixels. Takes priority over fullPage and ref. Omit both when using clip.'),
   ref: ref.optional().describe('Omit for viewport or fullPage. Only supply a ref shown on this tab for one element.'),
-  fullPage: z.boolean().optional(),
+  fullPage: z.boolean().optional().describe('Capture the entire page. Omit ref.'),
   labels: z.boolean().optional().describe('Draw ref labels over actionable elements'),
   scale: z
     .number()
     .min(1)
     .max(4)
     .optional()
-    .describe('For ref or fullPage: render at this multiple of CSS pixels (1–4), to read small details'),
+    .describe(
+      'Zoom 1–4. Supply clip coordinates, a ref whose box sets the coordinates, or fullPage starting at (0,0).',
+    ),
 });
+
+/** Choose one capture area before looking up a ref, including when selecting the tab for the border. */
+export function cleanScreenshotArgs(input: Record<string, unknown>) {
+  const args = { ...input };
+  const ignored: string[] = [];
+  if (args.clip && args.fullPage === true) {
+    delete args.fullPage;
+    ignored.push('fullPage');
+  }
+  if ((args.clip || args.fullPage === true) && args.ref !== undefined) {
+    delete args.ref;
+    ignored.push('ref');
+  }
+  const mode = args.clip ? 'clip' : args.fullPage ? 'fullPage' : args.ref ? 'ref' : 'viewport';
+  return { args, mode, ignored };
+}
+
+const MAX_CLICK_TIMEOUT_MS = 15_000;
+
+// Older models may still send the shared timeout of 120 seconds.
+export const ClickTimeoutSchema = z
+  .preprocess(
+    value => (typeof value === 'number' && Number.isSafeInteger(value) ? Math.min(value, MAX_CLICK_TIMEOUT_MS) : value),
+    z.number().int().min(1).max(MAX_CLICK_TIMEOUT_MS),
+  )
+  .optional();
 
 export const ClickArgsSchema = z.strictObject({
   ...actionCommon,
+  timeoutMs: ClickTimeoutSchema.describe(
+    'Prefer 5000 ms (5 seconds). Omit timeoutMs to use this default. Increase only for a known slow control, up to 15000 ms. Do not wait longer for a blocking dialog.',
+  ),
   expect: ExpectationSchema.extend({
     newDocument: z
       .boolean()

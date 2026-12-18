@@ -99,6 +99,13 @@ describe('the agent cursor', () => {
     expect(moves).toEqual([]);
   });
 
+  it('uses the requested tab for a clip even when a stray ref points elsewhere', async () => {
+    const { captures, border } = fakeBorder();
+    const port = layerPort(fakeSession({ ok: true, text: '' }, { e50: 7 }, 3), border);
+    await port.call('screenshot', { tabId: 9, ref: 'e50', clip: { x: 0, y: 0, width: 1200, height: 847 } });
+    expect(captures).toEqual([9]);
+  });
+
   it('is not moved for a screenshot, which fades the border out instead', async () => {
     const { moves, captures, border } = fakeBorder();
     await layerPort(fakeSession({ ok: true, text: '' }, {}, 3), border).call('screenshot', {});

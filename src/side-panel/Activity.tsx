@@ -1,11 +1,14 @@
 // Each tool has its own expandable row. Only the live status needs a timer.
 import { useEffect, useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import type { ScreenshotData } from '@src/browser-control';
+import { screenshotUrl } from '@src/store/conversations';
 import type { ToolRow } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { activityLine, maskArgs } from './activity-label';
 import { ActivityIcon } from './ActivityIcon';
-import { SpinnerIcon } from '@src/ui/icons';
+import { CloseIcon, SpinnerIcon } from '@src/ui/icons';
 
 /** What a working run is doing: waiting for the model, running a tool, or waiting for the user's answer. */
 export type Phase = 'thinking' | 'working' | 'waiting';
@@ -142,13 +145,7 @@ function Row({ row }: { row: ToolRow }) {
           ))}
         </span>
       </button>
-      {row.thumbnail ? (
-        <img
-          src={row.thumbnail}
-          alt={t('act.thumbnail')}
-          className="ml-5 mt-0.5 h-16 w-auto self-start rounded-md border border-nb-border"
-        />
-      ) : null}
+      {row.screenshotEntryId || row.thumbnail ? <ScreenshotPreview row={row} /> : null}
       {line.details.map(d => (
         <span key={d} className="ml-5 break-words text-xs leading-snug text-nb-muted">
           {d}
@@ -157,11 +154,132 @@ function Row({ row }: { row: ToolRow }) {
       {open ? (
         <div className="ml-5 flex flex-col gap-1 py-1">
           {row.args !== undefined ? <Detail title={t('act.arguments')} value={maskArgs(row.args)} /> : null}
+          {row.tool === 'screenshot' && row.text ? <Detail title={t('act.result')} value={row.text} /> : null}
           {result?.receipt ? <Detail title={t('act.result')} value={result.receipt} /> : null}
           {result?.error?.hint ? <Detail title={t('act.hint')} value={result.error.hint} /> : null}
         </div>
       ) : null}
     </li>
+  );
+}
+
+function ScreenshotPreview({ row }: { row: ToolRow }) {
+  const shot = (row.result as { data?: Omit<ScreenshotData, 'base64'> } | undefined)?.data;
+  const zoom = (row.args as { scale?: number } | undefined)?.scale ?? 1;
+  const [open, setOpen] = useState(false);
+  const [src, setSrc] = useState<string | null>();
+  const [size, setSize] = useState(0);
+  const [point, setPoint] = useState('');
+  const { screenshotEntryId, toolCallId } = row;
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const load = screenshotEntryId ? screenshotUrl(screenshotEntryId, toolCallId) : Promise.resolve(row.thumbnail);
+    void load
+      .catch(() => undefined)
+      .then(url => {
+        if (active) setSrc(url ?? null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, screenshotEntryId, toolCallId, row.thumbnail]);
+  const round = (n: number) => Math.round(n * 100) / 100;
+  const bounds =
+    shot?.origin && shot.scale > 0
+      ? `x ${round(shot.origin.x)} · y ${round(shot.origin.y)} · ${round(shot.width / shot.scale)} × ${round(shot.height / shot.scale)} CSS px`
+      : '';
+  const dimensions = shot?.width ? `${zoom}× · ${shot.width} × ${shot.height} px` : '';
+  return (
+    <Dialog.Root
+      open={open}
+      onOpenChange={next => {
+        setOpen(next);
+        if (!next) {
+          setSrc(undefined);
+          setSize(0);
+          setPoint('');
+        }
+      }}>
+      <Dialog.Trigger asChild>
+        <button
+          type="button"
+          aria-label={t('act.openScreenshot')}
+          title={t('act.openScreenshot')}
+          className="my-1 ml-5 flex min-w-0 cursor-zoom-in flex-col items-start gap-1 self-start rounded-md text-left text-xs tabular-nums hover:text-nb-fg">
+          {row.thumbnail ? (
+            <img
+              src={row.thumbnail}
+              alt={t('act.thumbnail')}
+              className="max-h-32 max-w-full rounded-md border border-nb-border object-contain hover:border-nb-link"
+            />
+          ) : (
+            t('act.openScreenshot')
+          )}
+          {dimensions && <span className="text-nb-fg">{dimensions}</span>}
+          {bounds && <span>{bounds}</span>}
+        </button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
+        <Dialog.Content className="fixed inset-2 z-50 flex min-w-0 flex-col gap-2 rounded-xl border border-nb-border bg-nb-canvas p-3 text-nb-fg shadow-xl focus:outline-none">
+          <div className="flex items-center justify-between gap-2">
+            <Dialog.Title className="text-sm font-semibold">{t('act.thumbnail')}</Dialog.Title>
+            <Dialog.Close aria-label={t('common.close')} className="rounded-md p-1.5 hover:bg-nb-surface">
+              <CloseIcon size={18} />
+            </Dialog.Close>
+          </div>
+          <Dialog.Description className="text-xs tabular-nums text-nb-muted">
+            {dimensions}
+            <br />
+            {bounds}
+          </Dialog.Description>
+          <div className="flex gap-1 text-xs">
+            {[0, 1, 2].map(n => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={size === n}
+                onClick={() => setSize(n)}
+                className="rounded-md border border-nb-border px-3 py-1 hover:bg-nb-surface aria-pressed:bg-nb-fg aria-pressed:text-nb-canvas">
+                {n ? n * 100 + '%' : t('act.fitScreenshot')}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto rounded-lg bg-black/90">
+            <div className="flex size-full">
+              {src ? (
+                <img
+                  src={src}
+                  alt={t('act.thumbnail')}
+                  data-role="screenshot-viewer"
+                  onError={() => setSrc(null)}
+                  className={
+                    size
+                      ? 'm-auto max-w-none shrink-0 cursor-crosshair'
+                      : 'm-auto max-h-full max-w-full cursor-crosshair'
+                  }
+                  style={size && shot?.width ? { width: shot.width * size } : undefined}
+                  onMouseLeave={() => setPoint('')}
+                  onMouseMove={event => {
+                    if (!shot?.origin || !shot.scale) return;
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const x = ((event.clientX - rect.left) * shot.width) / rect.width / shot.scale;
+                    const y = ((event.clientY - rect.top) * shot.height) / rect.height / shot.scale;
+                    setPoint(`x ${round(shot.origin.x + x)} · y ${round(shot.origin.y + y)} CSS px`);
+                  }}
+                />
+              ) : (
+                <span className="m-auto text-sm text-white" role="status">
+                  {t(src === null ? 'act.screenshotMissing' : 'panel.loading')}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="h-4 text-xs tabular-nums text-nb-muted">{point}</div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 

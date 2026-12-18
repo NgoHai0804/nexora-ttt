@@ -117,7 +117,39 @@ describe('tab observations and ref recovery', () => {
     },
   );
 
-  it('uses one unscoped recovery for repeated bad refs across tools and keeps the five-error stop', async () => {
+  it('refreshes the whole page on later turns despite guessed scopes, once per parallel batch', async () => {
+    let revision = 0;
+    const layer = new FakeLayer({
+      read: () => failed('REF_UNKNOWN'),
+      snapshot: args => {
+        if (args.scope) return failed('REF_UNKNOWN');
+        if (args.window !== 'page') return outline();
+        return ok(`<<<page-content 000000000000>>>\nPhone status ${++revision}\n<<<end-page-content 000000000000>>>`);
+      },
+    });
+    const page = (scope: string, id: string) => call('snapshot', { tabId, scope, mode: 'all', window: 'page' }, id);
+    const { loop, scripted, c } = await setup(
+      [
+        { toolCalls: [call('read', { tabId, ref: 'x1' }, 'r')] },
+        { toolCalls: [page('x1', 'first')] },
+        { toolCalls: [page('e1', 'second'), page('e2', 'parallel')] },
+        done(),
+      ],
+      layer,
+    );
+    await loop.run();
+    const full = { tabId, mode: 'all', window: 'page' };
+    expect(layer.calls.filter(c => c.tool === 'snapshot' && !c.args.scope).map(c => c.args)).toEqual([
+      { tabId },
+      full,
+      full,
+    ]);
+    expect((await results(c.id)).first).toContain('error REF_UNKNOWN');
+    expect(JSON.stringify(scripted.calls[2].prompt)).toContain('Phone status 1');
+    expect(JSON.stringify(scripted.calls[3].prompt)).toContain('Phone status 2');
+  });
+
+  it('uses one default recovery for repeated bad refs across tools and keeps the five-error stop', async () => {
     const reject = () => failed('REF_UNKNOWN');
     const layer = new FakeLayer({
       snapshot: args => (args.scope ? reject() : outline()),

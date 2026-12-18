@@ -239,8 +239,11 @@ export async function read(
 }
 
 export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promise<ToolOutcome<ScreenshotData>> {
-  if (args.scale !== undefined && !args.ref && !args.fullPage) {
-    throw new LayerError('INVALID_ARGUMENT', 'scale needs ref or fullPage: it magnifies a clipped image');
+  if (args.scale !== undefined && args.scale > 1 && !args.ref && !args.fullPage && !args.clip) {
+    throw new LayerError('INVALID_ARGUMENT', 'scale needs clip {x,y,width,height} in page CSS pixels, ref or fullPage');
+  }
+  if (args.clip && args.clip.width * args.clip.height * (args.scale ?? 1) ** 2 > 16_777_216) {
+    throw new LayerError('INVALID_ARGUMENT', 'Reduce clip size or scale to at most 16 megapixels.');
   }
   const attachment = await ctx.attach();
   const tab = ctx.tab();
@@ -260,6 +263,9 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
     const b = quadBounds(quad);
     // Page.captureScreenshot clips in document coordinates; quads are viewport coordinates.
     clip = { x: b.x + scroll.x, y: b.y + scroll.y, width: Math.max(1, b.width), height: Math.max(1, b.height) };
+    origin = { x: clip.x, y: clip.y };
+  } else if (args.clip) {
+    clip = args.clip;
     origin = { x: clip.x, y: clip.y };
   } else if (args.fullPage) {
     origin = { x: 0, y: 0 };
@@ -323,6 +329,7 @@ export async function screenshot(ctx: ToolContext, args: ScreenshotArgs): Promis
     data: { mimeType: 'image/png', base64, width: shot.width, height: shot.height, scale, origin },
     lines: [
       `screenshot · tab ${tab.tabId} · ${shot.width}×${shot.height} px · scale ${scale.toFixed(2)}${args.labels ? ` · ${labelled} labels` : ''}`,
+      `Page CSS pixels: x=${origin.x}, y=${origin.y}, width=${cssWidth}, height=${(shot.height / scale).toFixed(2)}. Point targets are relative to this image.`,
     ],
   };
 }

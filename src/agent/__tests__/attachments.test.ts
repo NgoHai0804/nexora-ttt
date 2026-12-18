@@ -204,6 +204,11 @@ describe('the model’s own screenshot', () => {
     const { toDisplay } = await import('../display');
     const rows = toDisplay(branch).flatMap(e => (e.kind === 'assistant' ? e.tools : []));
     expect(rows.find(r => r.tool === 'screenshot')?.thumbnail).toBe('data:image/jpeg;base64,THUMB');
+    const row = rows.find(r => r.tool === 'screenshot')!;
+    expect(row.screenshotEntryId).toBe(result?.id);
+    const { screenshotUrl } = await import('@src/store/conversations');
+    expect(await screenshotUrl(row.screenshotEntryId!, row.toolCallId)).toBe('data:image/png;base64,iVBORw==');
+    expect(await screenshotUrl(row.screenshotEntryId!, 'other')).toBeUndefined();
   });
 
   it('stores and sends the compressed image when a compressor is given', async () => {

@@ -104,6 +104,7 @@ describe('the tool guidance', () => {
     ['resource', '- resource lists'],
     ['script', '- script runs'],
     ['screenshot', '- a picture target is pressed'],
+    ['click', '- click: prefer 5000 ms (default)'],
   ] as const;
 
   it('describes each new tool with when to use it, only when the run has that tool', () => {

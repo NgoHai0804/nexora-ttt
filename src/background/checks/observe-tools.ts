@@ -30,7 +30,10 @@ defineCheck({
       assert(snap.ok, `snapshot failed: ${snap.text}`);
       const data = snap.data as SnapshotData;
       assert(data.refs >= 30, `expected at least 30 refs, got ${data.refs}`);
-      assert(/<<<page-content [0-9a-f]{12}>>>/.test(snap.text), 'page text sits inside the boundary');
+      assert(
+        /<<<page-content ([0-9a-f]{12})(?: site=[^>\s]+)?>>>[\s\S]+<<<end-page-content \1>>>/.test(snap.text),
+        'page text sits inside the boundary',
+      );
       for (const s of SECRETS) assert(!JSON.stringify(snap).includes(s), `secret "${s}" leaked into the snapshot`);
       out.snapshot = {
         refs: data.refs,
@@ -60,11 +63,44 @@ defineCheck({
       out.read = md.slice(0, 400);
 
       const viewport = await session.call('screenshot', {});
+      const clip = { x: 0, y: 0, width: 1200, height: 847 };
+      for (const ref of ['e50', 'ep50', refFor(snap, /button "Delete"/)]) {
+        const shot = await session.call('screenshot', {
+          tabId: formTab.tabId,
+          ref,
+          clip,
+          fullPage: false,
+          labels: ref === 'e50',
+          scale: 1,
+          timeoutMs: 15000,
+        });
+        const image = shot.data as ScreenshotData;
+        assert(
+          shot.ok && image.width / image.scale === clip.width && Math.abs(image.height / image.scale - clip.height) < 1,
+          `clip with extra ref: ${shot.text}`,
+        );
+        assert(shot.text.includes('Screenshot mode: clip. Ignored conflicting arguments: ref.'), 'reports ignored ref');
+      }
+      const invalid = await session.call('screenshot', { ref: 'zz999' });
+      assert(invalid.error?.code === 'REF_UNKNOWN', 'ref-only screenshot must still fail closed');
       const element = await session.call('screenshot', { ref: refFor(snap, /button "Delete"/) });
       const labelled = await session.call('screenshot', { labels: true });
       const full = await session.call('screenshot', { fullPage: true });
       for (const r of [viewport, element, labelled, full]) assert(r.ok, `screenshot: ${r.text}`);
       const e = element.data as ScreenshotData;
+      const scaled = await session.call('screenshot', { ref: refFor(snap, /button "Delete"/), scale: 2, labels: true });
+      const crop = scaled.data as ScreenshotData;
+      assert(
+        scaled.ok &&
+          Math.abs(crop.width - 2 * e.width) <= 2 &&
+          crop.origin.x === e.origin.x &&
+          crop.origin.y === e.origin.y,
+        'zoom keeps the ref origin and doubles image width',
+      );
+      assert(
+        scaled.text.includes(`x=${crop.origin.x}, y=${crop.origin.y}`),
+        'the model receives the resolved page coordinates',
+      );
       assert(e.width < 200 && e.height < 60, `element screenshot is ${e.width}×${e.height}`);
       out.screenshots = [viewport, element, labelled, full].map(r => r.text);
       out.labelledImage = `data:image/png;base64,${(labelled.data as ScreenshotData).base64}`;
@@ -73,8 +109,7 @@ defineCheck({
       const errors: Record<string, string | undefined> = {};
       errors.unknownRef = (await session.call('read', { ref: 'zz999' })).error?.code;
       errors.badArgs = (await session.call('snapshot', { mode: 'everything' })).error?.code;
-      errors.unavailable = (await session.call('fill_form', { fields: [{ target: { ref: 'e1' }, value: 'x' }] })).error
-        ?.code;
+      errors.unavailable = (await session.call('unknown_tool', {})).error?.code;
       errors.capability = (await session.call('ask_user', { message: 'hi', kind: 'takeover' })).error?.code;
       errors.notInSession = (await session.call('snapshot', { tabId: 999999 })).error?.code;
       assert(errors.unknownRef === 'REF_UNKNOWN', `unknown ref: ${errors.unknownRef}`);

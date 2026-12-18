@@ -4,7 +4,7 @@ import { isLayerError, LayerError } from '../protocol/errors';
 import type { ErrorCode, ProtocolError } from '../protocol/errors';
 import { isReadOnly, listTools, toolSpec } from '../protocol/catalogue';
 import type { Capability, ToolSpec } from '../protocol/catalogue';
-import { cleanExpectation, cleanReadArgs } from '../protocol/schemas';
+import { cleanExpectation, cleanReadArgs, cleanScreenshotArgs } from '../protocol/schemas';
 import type { Observe, Target } from '../protocol/schemas';
 import { resolveTarget } from './interaction/resolve';
 import { waitForActionable } from './interaction/actionability';
@@ -767,6 +767,7 @@ export class Session {
     const spec = toolSpec(tool);
     let args: Record<string, unknown> = (rawArgs ?? {}) as Record<string, unknown>;
     let tabId: number | null = null;
+    let captureNote: string | undefined;
     const readOnly = spec ? isReadOnly(spec, args) : true;
     let result: Result;
     try {
@@ -791,6 +792,13 @@ export class Session {
       }
       if (tool === 'read') {
         args = cleanReadArgs(args as { ref?: string; regionName?: string }) as Record<string, unknown>;
+      }
+      if (tool === 'screenshot') {
+        const capture = cleanScreenshotArgs(args);
+        args = capture.args;
+        if (capture.ignored.length) {
+          captureNote = `Screenshot mode: ${capture.mode}. Ignored conflicting arguments: ${capture.ignored.join(', ')}.`;
+        }
       }
       tabId = this.#resolveTab(tool, args);
       if (tabId !== null) await this.checkTabSite(tabId);
@@ -842,6 +850,7 @@ export class Session {
         ].join('\n'),
       };
     }
+    if (captureNote) result.text += '\n' + captureNote;
     // Whatever path printed it, a value the tab's observations mask does not leave in a result.
     if (tabId !== null) result = maskSecrets(result, this.controller.tabState(tabId).secrets, MASK);
     // The host's labels are defused inside every quoted page fragment too.

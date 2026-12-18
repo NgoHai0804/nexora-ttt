@@ -128,6 +128,18 @@ export async function putEntry(entry: Entry): Promise<void> {
   await (await db()).put('entries', entry);
 }
 
+export async function screenshotUrl(entryId: string, callId: string): Promise<string | undefined> {
+  const entry = await (await db()).get('entries', entryId);
+  if (entry?.type !== 'message' || entry.message.role !== 'tool') return;
+  const parts = entry.message.parts;
+  if (!parts.some(p => p.type === 'tool-result' && p.toolName === 'screenshot' && p.toolCallId === callId)) return;
+  const image = parts.find(p => p.type === 'image');
+  if (image?.type === 'image' && /^image\/(png|jpeg)$/.test(image.mediaType)) {
+    return `data:${image.mediaType};base64,${image.data}`;
+  }
+  return undefined;
+}
+
 export async function getEntries(conversationId: string): Promise<Entry[]> {
   return (await db()).getAllFromIndex('entries', 'conversationId', conversationId);
 }

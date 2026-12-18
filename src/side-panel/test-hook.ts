@@ -218,6 +218,10 @@ export function installTestHook(tabId: number, target: 'panel' | 'options' = 'pa
           input: input?.value ?? '',
           inputDisabled: input?.disabled ?? null,
           activityImages: document.querySelectorAll('[data-role="activity"] img').length,
+          viewer: (() => {
+            const image = document.querySelector<HTMLImageElement>('[data-role="screenshot-viewer"]');
+            return image && { width: image.naturalWidth, height: image.naturalHeight, displayed: image.width };
+          })(),
           chipImages: document.querySelectorAll('[data-role="chips"] img').length,
           // Icon buttons have no text, so their labels are read separately.
           buttons: [...document.querySelectorAll('button[aria-label]')].map(b => b.getAttribute('aria-label')),

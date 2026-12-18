@@ -93,7 +93,10 @@ export function toDisplay(branch: Entry[]): DisplayEntry[] {
           row.text = p.text;
           row.result = e.result;
           const image = e.message.parts.find(x => x.type === 'image');
-          if (image?.type === 'image' && image.thumb) row.thumbnail = image.thumb;
+          if (image?.type === 'image' && p.toolName === 'screenshot') {
+            row.screenshotEntryId = e.id;
+            if (image.thumb) row.thumbnail = image.thumb;
+          }
           const skipped = p.text.startsWith('skipped:');
           row.status = skipped ? 'skipped' : p.isError ? 'failed' : 'done';
         }

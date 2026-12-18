@@ -44,7 +44,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'snapshot',
     description:
-      'Observe the page: an outline of its elements with roles, names, states and values. Actionable elements carry a ref such as [e12] that other tools take as a target.',
+      'Observe the page with roles, names, states, values and actionable refs. For the whole page use window "page" and omit scope. Only set scope to inspect a specific subtree using a ref from this tab.',
     args: SnapshotArgsSchema,
     readOnly: true,
     capability: 'core',

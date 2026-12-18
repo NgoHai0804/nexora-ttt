@@ -39,11 +39,29 @@ defineCheck({
       await panel(id, 'type-send', { text: '/new' });
       await sleep(500);
       // The agent's own screenshot reaches the model, and its row in the activity block shows a thumbnail.
-      await scriptReplies([{ toolCalls: [{ name: 'screenshot', input: {} }] }, { text: 'I saw the page.' }]);
+      const clip = { x: 12, y: 24, width: 300, height: 140 };
+      await scriptReplies([
+        { toolCalls: [{ name: 'screenshot', input: { clip, scale: 2 } }] },
+        { text: 'I saw the page.' },
+      ]);
       await panel(id, 'type-send', { text: 'Take a look at this page.' });
       await waitForText(id, 'I saw the page.');
       const agentImage = JSON.stringify((await requests()).at(-1)?.messages ?? []);
       report.rowThumbnail = ((await panel(id, 'read')).activityImages ?? 0) > 0;
+      await panel(id, 'click', { label: 'Open screenshot' });
+      let state = await panel(id, 'read');
+      for (let i = 0; i < 30 && !state.viewer?.width; i++) {
+        await sleep(100);
+        state = await panel(id, 'read');
+      }
+      report.clipOrigin = state.dialog.includes('x 12 · y 24 · 300 × 140 CSS px');
+      report.fullResolution = !!state.viewer && state.viewer.width >= 600 && state.viewer.height >= 280;
+      await panel(id, 'click', { label: '200%' });
+      await sleep(100);
+      report.zoomed = (await panel(id, 'read')).viewer?.displayed === (state.viewer?.width ?? 0) * 2;
+      await panel(id, 'click', { label: 'Close' });
+      await sleep(100);
+      report.closed = !(await panel(id, 'read')).viewer;
 
       // The + menu captures the tab: the image becomes an attachment, and nothing is sent until the user sends.
       const sentBefore = (await requests()).length;

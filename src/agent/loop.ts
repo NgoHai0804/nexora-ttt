@@ -176,8 +176,8 @@ export class AgentLoop {
   #toolNames: Set<string>;
   /** The address the model last saw for each tab, for the header's "changed" line. */
   #seen = new Map<number, string>();
-  // Share one recovery attempt across consecutive bad refs, including parallel reads of the same tab.
-  #recoveringRefs = new Set<number>();
+  // Parallel reads share a recovery. A later page snapshot may need fresh, off-screen text.
+  #recoveringRefs = new Map<number, number>();
   /** The input tokens the provider last reported, and the request's characters then. */
   #reported: { input: number; chars: number } | null = null;
   /** Verification debt. */
@@ -606,6 +606,7 @@ export class AgentLoop {
     if (outcome.result?.ok && outcome.result.page) this.#recoveringRefs.delete(outcome.result.page.tabId);
     const badRef = invalidRef(outcome.result);
     const repeated = badRef && tabId !== null && this.#recoveringRefs.has(tabId);
+    const pageSnapshot = badRef && outcome.call.toolName === 'snapshot' && args.window === 'page';
     const uncertain =
       error?.code === 'STALE_DOCUMENT' ||
       error?.code === 'FRAME_DETACHED' ||
@@ -615,10 +616,12 @@ export class AgentLoop {
       !outcome.skipped &&
       !this.options.signal.aborted &&
       tabId !== null &&
-      (selected || uncertain || (badRef && !repeated))
+      (selected ||
+        uncertain ||
+        (badRef && (!repeated || (pageSnapshot && this.#recoveringRefs.get(tabId) !== this.#turns))))
     ) {
-      if (badRef) this.#recoveringRefs.add(tabId);
-      const refresh = await this.#refreshOutline(outcome, tabId, selected);
+      if (badRef) this.#recoveringRefs.set(tabId, this.#turns);
+      const refresh = await this.#refreshOutline(outcome, tabId, selected, pageSnapshot);
       outcome = refresh.outcome;
       refreshed = refresh.seen;
       if (!badRef && refreshed) this.#recoveringRefs.delete(tabId);
@@ -627,7 +630,11 @@ export class AgentLoop {
     if (page) this.#seen.set(page.tabId, page.url);
     const notes: string[] = [];
     if (badRef && tabId !== null) {
-      const reason = repeated ? 'Invalid refs keep failing across tools.' : 'The requested ref was rejected.';
+      const reason = refreshed
+        ? 'The separate snapshot succeeded. Use its contents now. Do not retry the rejected ref or guess another.'
+        : repeated
+          ? 'Invalid refs keep failing across tools.'
+          : 'The requested ref was rejected.';
       notes.push(
         note(
           `${reason} Use only refs shown for tab ${tabId}. For the whole tab omit scope, ref and within. Example: snapshot(${JSON.stringify({ tabId })}).`,
@@ -667,10 +674,12 @@ export class AgentLoop {
     outcome: CallOutcome,
     tabId: number,
     selected: boolean,
+    pageSnapshot: boolean,
   ): Promise<{ outcome: CallOutcome; seen?: Result }> {
     let seen: Result;
     try {
-      seen = await this.options.layer.call('snapshot', { tabId }, this.options.signal);
+      const args = pageSnapshot ? { tabId, window: 'page', mode: 'all' } : { tabId };
+      seen = await this.options.layer.call('snapshot', args, this.options.signal);
     } catch {
       return { outcome: { ...outcome, text: outcome.text + '\nAutomatic snapshot unavailable.' } };
     }
@@ -1165,7 +1174,7 @@ export class AgentLoop {
   }
 
   async #record(outcome: CallOutcome): Promise<void> {
-    await this.writer.toolResult(
+    const entry = await this.writer.toolResult(
       outcome.call.toolCallId,
       outcome.call.toolName,
       outcome.text,
@@ -1177,7 +1186,7 @@ export class AgentLoop {
     this.options.emit({
       type: 'tool_execution_end',
       messageId: this.#replyId,
-      row: this.#row(outcome.call, status, outcome),
+      row: { ...this.#row(outcome.call, status, outcome), ...(outcome.image ? { screenshotEntryId: entry.id } : {}) },
     });
   }
 

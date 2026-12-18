@@ -1,6 +1,7 @@
 // A conversation's layer session as the extension makes it: the hand-over policy, the agent's own labels for the
 // boundary, `human` for ask_user, no clock on write cards, 15 minutes for ask_user, and the host's write policy,
 // blocked sites and tab placement passed in.
+import { cleanScreenshotArgs } from '@src/browser-control';
 import type { Controller, Result, Session, SessionConfig, TabsData, Target } from '@src/browser-control';
 import type { LayerPort } from '@src/agent/ports';
 import type { CursorMove, PageBorder } from './border';
@@ -132,13 +133,14 @@ export function layerPort(
     call: async (tool, args, signal) => {
       const run = () => session.call(tool, args, { signal });
       // The tab this call works on: the border moves to it and, when auto-switch is on, so does the view.
-      const actingTab = screenshotTab(session, args) ?? session.activeTabId;
+      const targetTab = screenshotTab(session, tool === 'screenshot' ? cleanScreenshotArgs(args).args : args);
+      const actingTab = targetTab ?? session.activeTabId;
       if (actingTab !== null) {
         void border?.acting?.(actingTab).catch(() => undefined);
         onAct?.(actingTab);
       }
       if (tool === 'screenshot' && border) {
-        const tabId = screenshotTab(session, args);
+        const tabId = targetTab;
         if (tabId !== null && !dialogOpen(session, tabId)) {
           const result = await border.around(tabId, run);
           void border.flash(tabId);

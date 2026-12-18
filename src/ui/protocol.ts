@@ -99,6 +99,8 @@ export interface ToolRow {
   allowedBy?: 'user' | 'site-rule' | 'auto';
   /** A screenshot's thumbnail, as a data URL. */
   thumbnail?: string;
+  /** Load the exact model image on demand, without sending it in every panel update. */
+  screenshotEntryId?: string;
 }
 
 /**

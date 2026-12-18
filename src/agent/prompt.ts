@@ -144,9 +144,9 @@ function toolGuide(tools: string[]): string {
     read: '- For clipped text in a named region, read with regionName from the outline; dialogOnly for a dialog. A trigger ref reads only the button. Continue a paginated read with its offset and the same scope.',
     fill_form:
       '- fill_form stops at a blocked field. Inspect the fields before starting and check which earlier fields changed.',
-    click: '- click count (1–15) repeats presses on one control; check the resulting value.',
+    click: '- click: prefer 5000 ms (default). For count (1–15), verify the resulting value.',
     screenshot:
-      '- a picture target is pressed in the latest screenshot, in CSS pixels (image pixels ÷ scale). Pass scale for a small element; for a visual comparison start with one fullPage overview, and capture again after layout changes.',
+      '- a picture target is pressed in the latest screenshot, in CSS pixels (image pixels ÷ scale). Zoom with clip {x,y,width,height} in page CSS pixels or ref. Compare via fullPage. Recapture after layout changes.',
     console: '- console reads browser logs; check it when a sent action had no effect.',
     network: '- network reads recent requests to see why one failed.',
     resource: '- resource lists page resources and retrieves their content.',

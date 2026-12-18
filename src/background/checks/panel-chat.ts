@@ -43,6 +43,7 @@ interface PanelRead {
   /** Whether the message box is disabled (no model). */
   inputDisabled?: boolean | null;
   activityImages?: number;
+  viewer?: { width: number; height: number; displayed: number } | null;
   chipImages?: number;
   buttons?: string[];
   /** The labels of the icon buttons that are disabled. */

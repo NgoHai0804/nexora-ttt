@@ -6,7 +6,6 @@ import { RunManager } from './run-manager';
 import { listenForSelections } from './selection';
 import { upgradeFromOldVersion } from './upgrade';
 import { analyticsReady, listenForSwitches, recordInstall } from './analytics';
-import { setUninstallPage } from './uninstall';
 import { ensureBuiltinSkills } from '@src/store/skills';
 import { openWhatsNew } from '@src/store/whats-new';
 import { WHATS_NEW, releaseOf } from '@src/ui/whats-new';
@@ -16,8 +15,7 @@ export const runManager = new RunManager();
 listenForPanels(runManager);
 listenForSelections(runManager);
 // The watchdog alarm only wakes the worker; starting it is what restores an unfinished run.
-// The welcome page and the first shortcut on install. Unattended check builds are installed on every run, so they
-// skip both.
+// The first shortcut on install. Unattended check builds are installed on every run, so they skip it.
 chrome.runtime.onInstalled.addListener(details => {
   if (details.reason === 'update') {
     console.info(`[install] updated from ${details.previousVersion}`);
@@ -32,7 +30,6 @@ chrome.runtime.onInstalled.addListener(details => {
     void recordInstall().catch(error => console.error('[analytics] install failed', error));
   if (details.reason !== 'install' || import.meta.env.WXT_AUTORUN_URL) return;
   void addFirstShortcuts().catch(error => console.error('[install] first shortcut failed', error));
-  void chrome.tabs.create({ url: chrome.runtime.getURL('/welcome.html') });
 });
 // Settings → Data → Delete everything goes through the RunManager, which stops running tasks first.
 chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
@@ -56,4 +53,3 @@ void upgradeFromOldVersion()
 // Analytics waits for that move, then applies the old version's choice once; nothing is sent before.
 void analyticsReady();
 listenForSwitches();
-setUninstallPage();

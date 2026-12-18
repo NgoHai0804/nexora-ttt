@@ -331,9 +331,9 @@ describe('the move', () => {
   });
 
   it('does nothing on a fresh install', async () => {
-    const { data, area } = fakeLocal({ 'nexora.settings': { onboarded: true } });
+    const { data, area } = fakeLocal({ 'nexora.settings': { theme: 'dark' } });
     await upgradeFromOldVersion();
-    expect(data).toEqual({ 'nexora.settings': { onboarded: true } });
+    expect(data).toEqual({ 'nexora.settings': { theme: 'dark' } });
     expect(area.set).not.toHaveBeenCalled();
   });
 });

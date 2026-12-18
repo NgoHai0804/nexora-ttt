@@ -64,7 +64,7 @@ For the agent and the extension:
 
 ## Structure
 
-- `entrypoints/` - Thin WXT entrypoints: background, the product's side panel (`sidepanel/`), options (the settings page), `welcome/` (the first-run page), `permission/` (the microphone page), `offscreen/` (blob URLs for saved files), and the layer's test panel (`testpanel/`, developer-only, opened with the `open-test-panel` command)
+- `entrypoints/` - Thin WXT entrypoints: background, the product's side panel (`sidepanel/`), options (the settings page), `permission/` (the microphone page), `offscreen/` (blob URLs for saved files), and the layer's test panel (`testpanel/`, developer-only, opened with the `open-test-panel` command)
 - `src/browser-control/` - The layer
   - `protocol/` - Request and result types, zod schemas, error codes, tool catalogue
   - `core/` - Controller, sessions, refs, frames, perception (including the console and network buffers), interaction, lifecycle

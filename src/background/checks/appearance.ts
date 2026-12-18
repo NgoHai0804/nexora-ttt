@@ -1,8 +1,7 @@
 // The look of the extension's pages in the light and the dark theme: the empty panel, the panel with a write card
-// open, Recent tasks, Settings and the welcome page. Headless Chrome keeps its window size, so the panel is captured at
-// the window's width; keyboard-a11y checks the narrow layout. The check returns the images for a person to look at; it
-// asserts that the card appeared and that the composer is as high after a message is sent as when the panel opened,
-// wide and narrow.
+// open, Recent tasks and Settings. Headless Chrome keeps its window size, so the panel is captured at the window's
+// width; keyboard-a11y checks the narrow layout. The check returns the images for a person to look at; it asserts that
+// the card appeared and that the composer is as high after a message is sent as when the panel opened, wide and narrow.
 import { FIXTURE_ORIGIN } from '../fixtures-config';
 import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
@@ -24,7 +23,7 @@ async function capture(windowId: number): Promise<string> {
 defineCheck({
   name: 'appearance',
   title: 'The brand in light and dark',
-  description: 'Screenshots of the panel, a write card, Recent tasks, Settings and the welcome page in both themes.',
+  description: 'Screenshots of the panel, a write card, Recent tasks and Settings in both themes.',
   async run() {
     const stored = (await chrome.storage.local.get('nexora.settings'))['nexora.settings'] as
       { theme?: Theme } | undefined;
@@ -97,10 +96,7 @@ defineCheck({
       await chrome.tabs.remove(page.id!).catch(() => undefined);
     }
 
-    const pages: Array<[string, string]> = [
-      ['settings', '/options.html#general'],
-      ['welcome', '/welcome.html'],
-    ];
+    const pages: Array<[string, string]> = [['settings', '/options.html#general']];
     for (const [name, path] of pages) {
       const tab = await chrome.tabs.create({ url: chrome.runtime.getURL(path), active: true });
       try {

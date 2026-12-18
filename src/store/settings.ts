@@ -44,7 +44,6 @@ export interface Settings {
   autoNoticeShown: boolean;
   /** What to do with the tabs the agent opened when a conversation ends. */
   agentTabsOnEnd: 'ask' | 'close' | 'keep';
-  onboarded: boolean;
   /** The anonymous daily ping that counts active users. */
   analyticsPing: boolean;
   /** The daily usage counts. */
@@ -69,7 +68,6 @@ export const DEFAULT_SETTINGS: Settings = {
   dictationLanguage: 'auto',
   autoNoticeShown: false,
   agentTabsOnEnd: 'ask',
-  onboarded: false,
   analyticsPing: true,
   analyticsStats: true,
   pageBorder: true,

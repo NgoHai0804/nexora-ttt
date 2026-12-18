@@ -1,6 +1,7 @@
 // Additional browser permissions: Chrome permissions Nexora asks for only when the user allows them (notifications,
 // saving files). Settings → Permissions lists each with a green check once allowed, as the Microphone card does; the
-// welcome page's tips show one row. Allow asks Chrome for all of them in one dialog, from the click.
+// side panel's notice asks for them with one Allow button. Allow asks Chrome for all of them in one dialog, from the
+// click.
 import { Button } from '@src/ui/components';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
@@ -64,19 +65,5 @@ export function BrowserFeaturesCard() {
         </div>
       ) : null}
     </SettingsCard>
-  );
-}
-
-/** The welcome page's row: the same words and Allow, or a green check once all are allowed. */
-export function BrowserFeaturesRow() {
-  const granted = useGrantedPermissions();
-  const done = allGranted(granted);
-  return (
-    <SettingsRow
-      label={t('perm.features.title')}
-      description={t('perm.features.welcomeHint')}
-      icon={done ? <Mark allowed /> : undefined}>
-      {granted && !done ? <AllowButton /> : null}
-    </SettingsRow>
   );
 }

@@ -97,9 +97,7 @@ You can also set a site to **Allow** (go ahead in both modes), **Ask** (ask in b
 
 1. **Install it** from the [Chrome Web Store](https://chromewebstore.google.com/detail/nanobrowser/imbddededgmcgfhfpcjmijokokekbkal): click `Add to Chrome` and confirm. In Edge, first allow extensions from other stores when Edge asks.
 
-2. **Set it up:** the welcome page opens and helps you connect a cloud provider or a local model. You can also do it later in Settings → Providers.
-
-3. **Use it:** click the Nexora icon in the toolbar, or press `Alt+Shift+N`, to open the side panel on the current tab.
+2. **Use it:** click the Nexora icon in the toolbar, or press `Alt+Shift+N`, to open the side panel on the current tab. The panel's input area guides you to connect a cloud provider or local model in Settings → Providers, and to allow the additional browser permissions.
 
 ## 🔧 Build from Source
 

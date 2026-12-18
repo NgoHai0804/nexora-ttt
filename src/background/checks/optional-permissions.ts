@@ -7,7 +7,7 @@
 //   nothing grants the optional permissions, since a grant needs a click. A tab the agent opens is in scope and never
 //   grouped; a notification is skipped without an error; the Save file card shows in Auto mode, and Save,
 //   clicked without a user's gesture, is refused by Chrome and leaves the card open; a saved file shows no Open and no
-//   Show in folder; Settings → Permissions and the welcome page's last step offer Allow.
+//   Show in folder; Settings → Permissions and the side panel's notice above the composer offer Allow.
 import { notifyFinished, notifyNeeds } from '@src/extension/notify';
 import { appendEntry } from '@src/store/conversations';
 import { permissionLists } from '@src/ui/manifest-permissions';
@@ -16,10 +16,10 @@ import { defineCheck } from './registry';
 import { sleep, waitForLoad } from './helpers';
 import { panel, scriptReplies, seedFixtureModel, waitForText } from './panel-chat';
 
-// The Allow button right after the card's last feature, or right after the welcome row's line. A bare "Allow" also
+// The Allow button right after the card's last feature, or right after the panel notice's line. A bare "Allow" also
 // matches the site list's heading further down the page, so the text before it is part of the match.
 const CARD_ALLOW = /to your Downloads folder\.\s*\nAllow\n/;
-const ROW_ALLOW = /later in Settings\.\s*\nAllow\n/;
+const NOTICE_ALLOW = /later in Settings\.\s*\nAllow\n/;
 
 function warnings(manifest: object): Promise<string[]> {
   return chrome.management.getPermissionWarningsByManifest(JSON.stringify(manifest));
@@ -206,26 +206,21 @@ defineCheck({
       report.settingsImage = await chrome.tabs.captureVisibleTab(settings.windowId, { format: 'png' });
       await chrome.tabs.remove(settings.id!);
 
-      // The welcome page's last step: the additional browser permissions row with Allow (the fixture model is set, so Next goes on).
-      settings = await chrome.tabs.create({ url: chrome.runtime.getURL('/welcome.html'), active: true });
-      await waitForLoad(settings.id!);
-      await until(
-        async () => (await options('read')).body ?? '',
-        b => b.includes('Welcome to Nexora'),
-        'the welcome page',
+      // The side panel's notice above the composer: the additional browser permissions with Allow.
+      await chrome.tabs.update(view.id!, { active: true });
+      await sleep(400);
+      const panelBody = await until(
+        async () => (await panel(id, 'read')).body,
+        // The notice shows Allow once the panel has read the permissions.
+        b => NOTICE_ALLOW.test(b),
+        'the panel permissions notice with Allow',
       );
-      await options('click', { label: 'Next' });
-      await sleep(200);
-      await options('click', { label: 'Next' });
-      const tips = await until(
-        async () => (await options('read')).body ?? '',
-        // The row shows Allow once it has read the permissions.
-        b => ROW_ALLOW.test(b),
-        'the welcome row with Allow',
-      );
-      report.welcomeRow = ROW_ALLOW.test(tips) && tips.includes('Open the panel');
+      report.panelPermissionNotice =
+        panelBody.includes('Additional browser permissions') &&
+        panelBody.includes('You can also do this later in Settings.') &&
+        NOTICE_ALLOW.test(panelBody);
       await sleep(600);
-      report.welcomeImage = await chrome.tabs.captureVisibleTab(settings.windowId, { format: 'png' });
+      report.panelImage = await chrome.tabs.captureVisibleTab(view.windowId, { format: 'png' });
       // Only errors from the optional APIs count; the layer's own (a debugger detached as a tab closes) are listed.
       const missing = errors.filter(e => /notifications|downloads|permission/i.test(e));
       report.errors = missing;
@@ -233,7 +228,7 @@ defineCheck({
       const failed = Object.entries(report).filter(([, v]) => v === false);
       if (failed.length || missing.length)
         throw new Error(
-          JSON.stringify({ ...report, image: undefined, settingsImage: undefined, welcomeImage: undefined }),
+          JSON.stringify({ ...report, image: undefined, settingsImage: undefined, panelImage: undefined }),
         );
       return report;
     } finally {

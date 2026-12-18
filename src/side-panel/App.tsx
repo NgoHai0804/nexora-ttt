@@ -31,6 +31,7 @@ import { installTestHook } from './test-hook';
 import { useLauncherShortcuts } from '@src/ui/skills';
 import type { LauncherShortcut } from '@src/ui/skills';
 import { AutoNotice } from '@src/ui/auto-notice';
+import { allGranted, requestOptionalPermissions, useGrantedPermissions } from '@src/ui/optional-permissions';
 import {
   ChevronIcon,
   GlobeIcon,
@@ -85,6 +86,7 @@ export function App() {
   // The no-model card waits for the providers to be read, so it does not flash while the panel opens.
   const providersRead = useSyncExternalStore(providersStorage.subscribe, () => providersStorage.getSnapshot() !== null);
   const apiKeys = useStorage(keysStorage, NO_KEYS);
+  const grantedPermissions = useGrantedPermissions();
   const whatsNew = useWhatsNew();
   // Voice input: the panel sends the recording to the chosen voice model's provider, with its key.
   const voice = voiceSetup(settings, providers, apiKeys);
@@ -545,13 +547,7 @@ export function App() {
           <>
             {/* The What's new card comes first; the notices below still show under it. */}
             {whatsNew ? <WhatsNewCard release={whatsNew} /> : null}
-            {attachError ? (
-              <p className="text-xs text-amber-700 dark:text-amber-300" role="alert">
-                {attachError}
-              </p>
-            ) : autoNotice ? (
-              <AutoNotice onDone={() => setAutoNotice(false)} />
-            ) : providersRead && !models.length ? (
+            {providersRead && !models.length ? (
               <NoticeCard
                 title={t('composer.needModelTitle')}
                 action={{
@@ -560,6 +556,23 @@ export function App() {
                 }}>
                 {t('composer.needModel')}
               </NoticeCard>
+            ) : null}
+            {grantedPermissions && !allGranted(grantedPermissions) ? (
+              <NoticeCard
+                title={t('perm.features.title')}
+                action={{
+                  label: t('perm.features.allow'),
+                  run: () => void requestOptionalPermissions(),
+                }}>
+                {t('perm.features.welcomeHint')}
+              </NoticeCard>
+            ) : null}
+            {attachError ? (
+              <p className="text-xs text-amber-700 dark:text-amber-300" role="alert">
+                {attachError}
+              </p>
+            ) : autoNotice ? (
+              <AutoNotice onDone={() => setAutoNotice(false)} />
             ) : held ? (
               <p className="text-xs text-amber-700 dark:text-amber-300">
                 {t('composer.cardWarning')}{' '}

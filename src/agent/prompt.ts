@@ -146,12 +146,12 @@ function toolGuide(tools: string[]): string {
       '- fill_form stops at a blocked field. Inspect the fields before starting and check which earlier fields changed.',
     click: '- click: prefer 5000 ms (default). For count (1–15), verify the resulting value.',
     screenshot:
-      '- a picture target is pressed in the latest screenshot, in CSS pixels (image pixels ÷ scale). Zoom with clip {x,y,width,height} in page CSS pixels or ref. Compare via fullPage. Recapture after layout changes.',
+      '- Prefer the entire visible tab: omit clip, ref and fullPage. Use the latest screenshot for picture targets in CSS pixels (image pixels ÷ scale). Recapture after layout changes.',
     console: '- console reads browser logs; check it when a sent action had no effect.',
     network: '- network reads recent requests to see why one failed.',
     resource: '- resource lists page resources and retrieves their content.',
     script:
-      '- script runs a JavaScript expression when DOM tools are insufficient, or batch repetitive reads or loops. Use an invoked function for code with return. Page script runs without a card in Auto mode or on a site set to Allow; it asks first in Ask mode or on a site set to Ask; never use it to bypass approvals.',
+      '- script runs JavaScript expressions for DOM gaps or repetitive reads. Omit ref for page-wide scripts. Use an invoked function for code with return. Page script runs without a card in Auto mode or on a site set to Allow; it asks first in Ask mode or on a site set to Ask; never use it to bypass approvals.',
     ask_user:
       '- ask_user kind "input" is for essential information the page does not provide. If a required user step remains, call ask_user with kind "takeover". State where to act and what you will check afterward. After USER_DECLINED, do not call ask_user again: summarize and stop. On continue, resume from a fresh observation. Use done(success) only when the requested outcome is verified.',
   };

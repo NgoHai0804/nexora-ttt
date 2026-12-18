@@ -133,7 +133,9 @@ export const ScreenshotArgsSchema = z.strictObject({
       height: z.number().min(1).max(8192),
     })
     .optional()
-    .describe('Rectangle in page CSS pixels. Takes priority over fullPage and ref. Omit both when using clip.'),
+    .describe(
+      'Omit for the entire visible tab. For a detail only, give a rectangle in page CSS pixels. Overrides fullPage and ref.',
+    ),
   ref: ref.optional().describe('Omit for viewport or fullPage. Only supply a ref shown on this tab for one element.'),
   fullPage: z.boolean().optional().describe('Capture the entire page. Omit ref.'),
   labels: z.boolean().optional().describe('Draw ref labels over actionable elements'),

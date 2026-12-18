@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import {
+  BODY_CUT,
   checkSkill,
   clearSkills,
   closeDb,
@@ -258,6 +259,8 @@ describe('the builtin skills', () => {
     const all = await listSkills();
     const sheets = all.filter(s => s.name.startsWith('google-sheets'));
     expect(sheets.map(s => s.name)).toEqual(['google-sheets']);
+    expect(sheets[0].body.length).toBeLessThanOrEqual(BODY_CUT);
+    expect(sheets[0].body).toContain('keys "Delete" once, omitting target and expect');
     expect(sheets[0].siteScope).toEqual(['docs.google.com']);
     expect(summarizeSkills(sheets).truncated).toBe(false);
     expect(sheets[0].description + sheets[0].body).not.toMatch(

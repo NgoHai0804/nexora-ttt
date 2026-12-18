@@ -103,7 +103,7 @@ describe('the tool guidance', () => {
     ['network', '- network reads'],
     ['resource', '- resource lists'],
     ['script', '- script runs'],
-    ['screenshot', '- a picture target is pressed'],
+    ['screenshot', 'omit clip, ref and fullPage'],
     ['click', '- click: prefer 5000 ms (default)'],
   ] as const;
 

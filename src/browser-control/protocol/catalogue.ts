@@ -70,7 +70,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'screenshot',
     description:
-      'Capture the visible page, the full page or one element as PNG, optionally with ref labels; scale 1–4 magnifies a ref or fullPage image for small details. A picture target is a position in this image, in the image’s own CSS pixels; take a fresh image after the page moves.',
+      'Prefer the entire visible tab as PNG: omit clip, ref and fullPage. Use fullPage for the whole document, clip or ref only for a specific detail. Optional ref labels and zoom (scale 1–4). A picture target is a position in this image, in the image’s own CSS pixels; take a fresh image after the page moves.',
     args: ScreenshotArgsSchema,
     readOnly: true,
     capability: 'core',
@@ -148,7 +148,8 @@ export const TOOL_SPECS: ToolSpec[] = [
   },
   {
     name: 'press',
-    description: 'Press a key or chord, such as Enter, Escape or Control+A, optionally on a target.',
+    description:
+      'Press a key or chord, such as Enter, Escape or Control+A, on the current focus. Omit target to preserve a focused grid selection. Supply target only to move focus first.',
     args: PressArgsSchema,
     readOnly: false,
     capability: 'core',

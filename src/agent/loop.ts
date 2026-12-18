@@ -333,7 +333,7 @@ export class AgentLoop {
     }, 0);
     if (!images) return false;
     if (this.#screenshots > 0) {
-      this.#screenshots = this.#screenshots > 1 ? 1 : 0;
+      this.#screenshots = this.#screenshots > 1 && images > 1 ? 1 : 0;
       return true;
     }
     if (!this.#imagesOmitted) {
@@ -391,7 +391,8 @@ export class AgentLoop {
     return toModelMessages(branch, {
       vision: this.options.model.profile.vision && !this.#imagesOmitted,
       unverified: this.#unverified(),
-      screenshots: this.#screenshots,
+      // Budget about a fifth of the window for visual history at 1,500 tokens per image.
+      screenshots: Math.min(this.#screenshots, Math.max(1, Math.floor(this.window / 7_500))),
     });
   }
 
@@ -415,7 +416,19 @@ export class AgentLoop {
     const branch = await activeBranch(this.options.conversationId);
     const last = [...branch].reverse().find(e => e.type === 'message');
     if (last?.type === 'message' && last.appOwned?.kind === 'header') return;
-    await this.writer.appHeader(await this.header());
+    let header = await this.header();
+    // Re-anchor longer runs without repeating attachments, page text or a truncated instruction.
+    if (this.#turns && this.#turns % 4 === 0 && last?.type === 'message' && last.message.role === 'tool') {
+      const user = branch.findLast(
+        (e): e is EntryOf<'message'> => e.type === 'message' && e.message.role === 'user' && !e.appOwned,
+      );
+      const part = user?.message.parts[0];
+      if (part?.type === 'text' && !part.attached && part.text.trim() && part.text.length <= 400) {
+        header +=
+          '\n' + note(`Latest user message (reminder only): ${JSON.stringify(part.text)}. Check progress against it.`);
+      }
+    }
+    await this.writer.appHeader(header);
   }
 
   /** The `<browser-state>` block. */

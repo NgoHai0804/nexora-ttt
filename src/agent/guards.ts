@@ -6,6 +6,7 @@ import { EMPTY_GUARDS } from '@src/store/types';
 import type { ToolKind } from './tools';
 
 export const REPEAT_WINDOW = 6;
+const SEQUENCE_WINDOW = 18;
 export const REPEAT_LIMIT = 3;
 export const NO_EFFECT_NUDGE = 2;
 export const NO_EFFECT_STOP = 3;
@@ -62,7 +63,7 @@ export class Guards {
   ): GuardVerdict {
     const s = this.state;
     const sig = signature(tool, args, result, isError);
-    s.recent = [...s.recent, sig].slice(-REPEAT_WINDOW);
+    s.recent = [...s.recent, sig].slice(-SEQUENCE_WINDOW);
     s.errorsInRow = isError ? s.errorsInRow + 1 : 0;
     if (s.errorsInRow >= ERROR_STOP) return { stop: `${ERROR_STOP} calls in a row failed.`, guard: 'errors' };
 
@@ -101,7 +102,22 @@ export class Guards {
       s.repeatReads = 0;
       s.readKey = null;
     }
-    const repeats = s.recent.filter(r => r === sig).length;
+    // A pair of distinct clicks can recur after several intervening observations.
+    // Treat it as a hint only: opening the same panel again can be intentional.
+    const previous = s.recent.at(-2);
+    if (
+      tool === 'click' &&
+      result?.ok &&
+      previous?.startsWith('click ') &&
+      previous !== sig &&
+      s.recent.some((item, i) => i < s.recent.length - 3 && item === previous && s.recent[i + 1] === sig)
+    ) {
+      return {
+        nudge:
+          'This pair of clicks repeated. Check the requested goal and clues already gathered. Identify what is missing before revisiting a view, or try a different step.',
+      };
+    }
+    const repeats = s.recent.slice(-REPEAT_WINDOW).filter(r => r === sig).length;
     if (repeats >= REPEAT_LIMIT) {
       return {
         nudge: `you made the same call with the same outcome ${repeats} times in your last ${REPEAT_WINDOW} calls. Try something else, or ask the user.`,

@@ -109,12 +109,9 @@ export function groupResults(entries: Array<EntryOf<'message'>>): Array<EntryOf<
   return out;
 }
 
-/**
- * How many of the newest screenshots are sent when a result carries no page state; older ones are left out. A result
- * with a page state sends every screenshot of its newest tab revision (a batch of one observation), so comparing
- * several candidates works; earlier revisions are stale and left out.
- */
-export const KEEP_SCREENSHOTS = 1;
+// Keep visual clues across page changes. A batch from the newest revision still travels together.
+export const KEEP_SCREENSHOTS = 4;
+const HISTORY_BASE64_LIMIT = 4_000_000;
 
 /** The page state a tool result belongs to, for grouping screenshots of one observation. */
 function pageState(entry: EntryOf<'message'>): string | undefined {
@@ -138,14 +135,22 @@ export function toModelMessages(branch: Entry[], options: ContextOptions): Model
       .map(p => ({ p, screenshot: e.message.role === 'tool', state }));
   });
   const screenshotLimit = Math.max(0, options.screenshots ?? KEEP_SCREENSHOTS);
-  let shots = new Set<MessagePart>();
+  const shots = new Set<MessagePart>();
   if (screenshotLimit > 0) {
     const pictures = found.filter(i => i.screenshot);
     const latest = pictures.at(-1);
-    shots =
-      latest?.state !== undefined
-        ? new Set(pictures.filter(i => i.state === latest.state).map(i => i.p))
-        : new Set(pictures.slice(-screenshotLimit).map(i => i.p));
+    // A reduced limit (e.g. after HTTP 413) must also shrink a same-revision batch.
+    if (latest?.state !== undefined && screenshotLimit >= KEEP_SCREENSHOTS) {
+      for (const i of pictures) if (i.state === latest.state) shots.add(i.p);
+    }
+    let remaining = HISTORY_BASE64_LIMIT;
+    for (const { p } of pictures.reverse()) {
+      if (shots.size >= screenshotLimit) break;
+      if (p.type !== 'image' || shots.has(p)) continue;
+      if (shots.size && p.data.length > remaining) continue;
+      shots.add(p);
+      remaining -= p.data.length;
+    }
   }
   const keep = new Set<MessagePart>(
     found

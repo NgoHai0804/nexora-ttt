@@ -219,6 +219,22 @@ describe('ending with plain text', () => {
 });
 
 describe('guards', () => {
+  it('flags a repeated open/close pair across intervening actions even with uncertain effects', async () => {
+    const layer = new FakeLayer({
+      click: () => ok('changed', { receipt: receipt({ effect: { verdict: 'unattributable', signals: [] } }) }),
+    });
+    const steps = ['note', 'close', 'drawer', 'back', 'lamp', 'book', 'shelf', 'note', 'close'];
+    const { texts } = await run(
+      [
+        ...steps.map((ref, i) => ({ toolCalls: [call('click', { target: { ref }, intent: String(i) }, String(i))] })),
+        doneCall('partial', 'end'),
+      ],
+      layer,
+    );
+    expect(texts['7']).not.toContain('pair of clicks repeated');
+    expect(texts['8']).toContain('pair of clicks repeated');
+  });
+
   it('nudges after the same call and outcome three times in six', async () => {
     const layer = new FakeLayer({ find: () => ok('nothing') });
     const same = (id: string) => ({ toolCalls: [call('find', { name: 'Checkout' }, id)] });

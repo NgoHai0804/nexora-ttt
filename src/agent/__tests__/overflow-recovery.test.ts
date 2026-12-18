@@ -289,7 +289,8 @@ describe('a request the provider refuses for its size', () => {
     expect(model.learn).not.toHaveBeenCalled();
     const turns = scripted.calls.filter(call => !isSummaryCall(call));
     expect(images(turns[0])).toBe(KEEP_SCREENSHOTS);
-    expect(images(turns[1])).toBe(0);
+    expect(images(turns[1])).toBe(1);
+    expect(images(turns[2])).toBe(0);
   });
 
   it('takes no stated limit after a first refusal that stated none, nor from a 413', async () => {

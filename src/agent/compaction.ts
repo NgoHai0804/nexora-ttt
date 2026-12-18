@@ -402,7 +402,7 @@ Write four sections, in Markdown:
 ## Progress
 What is done, what is in progress, what is blocked.
 ## Data gathered
-Copy the values the task needs exactly (prices, names, addresses, numbers, links), with where each came from. Do not merely describe them.
+Copy the values the task needs exactly (prices, names, addresses, numbers, links), with where each came from. Include visual clues recorded by the agent and which alternatives were ruled out. Do not merely describe them.
 ## Key decisions
 ## Next steps
 

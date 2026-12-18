@@ -142,7 +142,8 @@ describe('the tool guidance', () => {
     expect(p).toContain('hand the step over');
     expect(p).toContain('draw its whole interface on one surface');
     expect(p).toContain('Read panels, notes and clues you may need later');
-    expect(p).toContain('then hand over only that step with ask_user');
+    expect(p).toContain('If a required user step remains, call ask_user with kind "takeover"');
+    expect(p).toContain('record new task-relevant visual facts');
   });
 
   it('bids the agent read a page once and put independent reads in one reply', () => {
@@ -316,6 +317,46 @@ describe('the first turn of a run', () => {
 });
 
 describe('screenshots for vision models', () => {
+  it('sends the drawer clue, the book and a goal reminder after the room changes', async () => {
+    const layer = new FakeLayer({
+      read: () => ok('room description'),
+      click: () => ok('clicked book', { receipt: receipt() }),
+      screenshot: (_, i) =>
+        ok('picture', {
+          page: { tabId: 1, url: 'https://x/', title: 'room', rev: i + 3, changed: 'none' },
+          data: { base64: i ? 'Qk9PSw==' : 'Q0FSRA==', mimeType: 'image/png' },
+        }),
+    });
+    const { c, loop, scripted } = await setup(
+      [
+        { toolCalls: [{ name: 'read', input: {}, id: 'room' }] },
+        { toolCalls: [{ name: 'screenshot', input: {}, id: 'drawer' }] },
+        {
+          text: 'The card says shelf 4.',
+          toolCalls: [{ name: 'click', input: { target: { ref: 'ee118' } }, id: 'select' }],
+        },
+        { toolCalls: [{ name: 'screenshot', input: {}, id: 'book' }] },
+        done,
+      ],
+      layer,
+      {},
+      128_000,
+      true,
+    );
+    await appendEntry(c.id, {
+      type: 'message',
+      message: { role: 'user', parts: [{ type: 'text', text: 'chơi thử màn 2' }] },
+    });
+    await loop.run();
+    const prompt = scripted.calls[4].prompt;
+    const sent = JSON.stringify(prompt);
+    for (const value of ['Q0FSRA==', 'Qk9PSw==', 'room description', 'The card says shelf 4.', 'clicked book']) {
+      expect(sent).toContain(value);
+    }
+    expect(lastText(prompt)).toContain('chơi thử màn 2');
+    expect(lastText(prompt)).not.toContain('What is on this page?');
+  });
+
   it('takes none on its own after a navigation', async () => {
     const layer = new FakeLayer({
       navigate: () =>

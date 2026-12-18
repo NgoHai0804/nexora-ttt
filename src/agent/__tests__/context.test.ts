@@ -117,7 +117,7 @@ describe('toModelMessages', () => {
     expect(withoutShots).not.toContain('"shot');
   });
 
-  it('sends every screenshot of the newest page state together and drops shots of an older revision', () => {
+  it('keeps clues across revisions and limits older images when the page changes', () => {
     const shot = (data: string) => ({
       type: 'image' as const,
       data,
@@ -148,10 +148,22 @@ describe('toModelMessages', () => {
     expect(all).toContain('"bookC"');
     const newer: Entry[] = [...sameState, shotEntry('d', 'bookD', 6)];
     const latest = JSON.stringify(toModelMessages(newer, { vision: true }));
-    expect(latest).not.toContain('"bookA"');
-    expect(latest).not.toContain('"bookB"');
-    expect(latest).not.toContain('"bookC"');
+    expect(latest).toContain('"bookA"');
+    expect(latest).toContain('"bookB"');
+    expect(latest).toContain('"bookC"');
     expect(latest).toContain('"bookD"');
+    const fifth = JSON.stringify(toModelMessages([...newer, shotEntry('e', 'bookE', 7)], { vision: true }));
+    expect(fifth).not.toContain('"bookA"');
+    expect(fifth).toContain('"bookB"');
+    const reduced = JSON.stringify(toModelMessages(sameState, { vision: true, screenshots: 1 }));
+    expect(reduced).not.toContain('"bookB"');
+    expect(reduced).toContain('"bookC"');
+    const batch = [...sameState, shotEntry('d', 'bookD', 5), shotEntry('e', 'bookE', 5)];
+    expect(JSON.stringify(toModelMessages(batch, { vision: true }))).toContain('"bookA"');
+    const large = [shotEntry('big', 'x'.repeat(4_000_001), 5), shotEntry('small', 'bookE', 6)];
+    const bounded = JSON.stringify(toModelMessages(large, { vision: true }));
+    expect(bounded).not.toContain('xxxxxxxx');
+    expect(bounded).toContain('"bookE"');
     expect(JSON.stringify(toModelMessages(newer, { vision: true, screenshots: 0 }))).not.toContain('"bookD"');
   });
 

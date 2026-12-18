@@ -1,5 +1,5 @@
-// `ask_user` (capability "human"): hand a step to the person (a login, a CAPTCHA, a one-time code)
-// over the same UserPrompt channel and pending-modal state as the confirmation gate.
+// `ask_user` (capability "human"): ask the person for missing input over the same UserPrompt channel and
+// pending-modal state as the confirmation gate.
 import { LayerError } from '../../protocol/errors';
 import type { AskUserArgs } from '../../protocol/schemas';
 import type { ToolContext, ToolOutcome } from '../controller';

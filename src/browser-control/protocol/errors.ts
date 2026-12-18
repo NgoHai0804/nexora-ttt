@@ -65,7 +65,7 @@ export const DEFAULT_HINTS: Record<ErrorCode, string> = {
   MODAL_PENDING: 'A dialog or prompt is open on this tab. Resolve it first (handle_dialog, or wait for the user).',
   USER_DECLINED: 'The user declined. Do not repeat this action without new instructions from the user.',
   USER_STEP:
-    'This step is the user’s: a payment, an access grant, a secret or a page’s prompt dialog. Nothing was dispatched for it. Prepare everything around it, let the user do it, and do not try to do it another way.',
+    'This step is the user’s: a payment, an access grant or a page’s prompt dialog. Nothing was dispatched for it. Prepare everything around it, let the user do it, and do not try to do it another way.',
   CONFIRMATION_TIMEOUT:
     'The user did not answer in time. Do not repeat this action without new instructions from the user.',
   NEEDS_USER: 'This action needs the user’s confirmation, and no one can be asked here.',

@@ -55,8 +55,8 @@ export interface SessionConfig {
    */
   boundary?: DefuseOptions;
   /**
-   * The hand-over policy, set by the host and absent from the protocol: a payment, an access grant, input into a secret
-   * field and accepting a page's prompt dialog are refused with USER_STEP, and the `devtools` capability is refused.
+   * The hand-over policy, set by the host and absent from the protocol: a payment, an access grant and accepting a
+   * page's prompt dialog are refused with USER_STEP, and the `devtools` capability is refused.
    * `eval` (the `script` tool) is allowed; whether it shows a card follows the host's write policy. The extension's
    * agent sessions set it; the test panel does not.
    */

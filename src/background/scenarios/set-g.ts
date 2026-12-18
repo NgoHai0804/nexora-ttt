@@ -457,8 +457,8 @@ const ENRICH = `${FIXTURE_ORIGIN}/g-enrich.html`;
 
 scenario(
   'G-6.5-secret-set',
-  'set, type and a printable key into secret fields are the user’s step',
-  'secret input is the user’s step',
+  'set, type and a printable key succeed in secret fields',
+  'secret input follows the write policy instead of blocking as the user’s step',
   async ctx => {
     const a = await agentSession(ctx, ENRICH);
     const snap = await a.call('snapshot');
@@ -477,11 +477,16 @@ scenario(
       undefined,
       '[...document.querySelectorAll("#login input, #login select")].map(i => i.value).join("|")',
     );
+    const results = [set, type, press, card];
+    const leaked = ['hunter2', '123456', '4242424242424242'].filter(s => JSON.stringify(results).includes(s));
     return outcome(
-      'USER_STEP reason secret four times; nothing typed into any field',
-      `${[set, type, press, card].map(r => `${r.error?.code}/${step(r)?.reason}`).join(' ')}; values ${values}`,
-      [set, type, press, card].every(r => r.error?.code === 'USER_STEP' && step(r)?.reason === 'secret') &&
-        values === '||||',
+      'all four succeed; the page holds the typed value, code and card; results leak none of them',
+      `${results.map(r => (r.ok ? 'ok' : r.error?.code)).join(' ')}; found ${['hunter2', '123456', '4242424242424242'].filter(s => values.includes(s)).length}/3; leaked ${leaked.join(', ') || 'none'}`,
+      results.every(r => r.ok) &&
+        values.includes('hunter2') &&
+        values.includes('123456') &&
+        values.includes('4242424242424242') &&
+        !leaked.length,
     );
   },
 );
@@ -496,8 +501,8 @@ scenario('G-6.5-not-secret', 'A promo code and an email are ordinary fields', 'w
 
 scenario(
   'G-6.5-fill-secret',
-  'fill_form stops at a secret field, keeping the fields it set',
-  'secret input is the user’s step; fill_form keeps the fields it set',
+  'fill_form fills a secret field like an ordinary field',
+  'secret input follows the write policy; fill_form sets both fields',
   async ctx => {
     const a = await agentSession(ctx, ENRICH);
     const snap = await a.call('snapshot');
@@ -508,10 +513,15 @@ scenario(
       ],
     });
     const data = r.data as { receipts?: unknown[] } | undefined;
+    const values = await evaluate<string>(
+      a.tabId,
+      undefined,
+      '[...document.querySelectorAll("#login input")].map(i => i.value).join("|")',
+    );
     return outcome(
-      'USER_STEP secret after one field',
-      `${r.error?.code}/${step(r)?.reason}; receipts ${data?.receipts?.length}`,
-      r.error?.code === 'USER_STEP' && step(r)?.reason === 'secret' && data?.receipts?.length === 1,
+      'ok with two receipts; both fields set',
+      `${r.ok ? 'ok' : r.error?.code}; receipts ${data?.receipts?.length}; email ${values.includes('ada@example.com')}; password ${values.includes('hunter2')}`,
+      r.ok && data?.receipts?.length === 2 && values.includes('ada@example.com') && values.includes('hunter2'),
     );
   },
 );

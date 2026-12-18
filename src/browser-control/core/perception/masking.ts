@@ -38,17 +38,6 @@ export function isSensitiveField(facts: FieldFacts | undefined, name: string, va
   return looksLikeCardNumber(value);
 }
 
-/**
- * A field whose input is the user's step: a password field, an `autocomplete` of a card, a one-time code or a password,
- * or a name, id or label that names one. The value plays no part: this is about the field, not what is in it.
- */
-export function isSecretField(state: ProbeState | null | undefined, name: string): boolean {
-  if (!state) return false;
-  if (state.type === 'password') return true;
-  if (state.autocomplete && SENSITIVE_AUTOCOMPLETE.test(state.autocomplete)) return true;
-  return SENSITIVE_NAME.test(state.name ?? '') || SENSITIVE_NAME.test(state.id ?? '') || SENSITIVE_NAME.test(name);
-}
-
 /** The same rule over a live element's state, as the probe reads it at action time. */
 export function isSensitiveState(state: ProbeState | null | undefined, name: string): boolean {
   if (!state) return false;

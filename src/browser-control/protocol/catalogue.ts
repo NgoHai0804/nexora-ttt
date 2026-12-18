@@ -214,7 +214,7 @@ export const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'ask_user',
     description:
-      'Hand over a login or CAPTCHA, or ask for input in brief Markdown. Offer options (label, description) and multiple for several choices. Users can type instead.',
+      'Ask for essential missing input in brief Markdown when the user has information the page does not provide. Offer options (label, description) and multiple for several choices. Users can type instead.',
     args: AskUserArgsSchema,
     readOnly: false,
     capability: 'human',

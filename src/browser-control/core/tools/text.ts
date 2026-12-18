@@ -35,11 +35,6 @@ async function stateOf(ctx: ToolContext, target: ResolvedTarget): Promise<ProbeS
   return ctx.tab().probe!.call<ProbeState>(target.frame, target.objectId, 'state');
 }
 
-/** A single character pressed alone types it: into a secret field, that is the user's step. */
-function printable(keys: string): boolean {
-  return [...keys].length === 1;
-}
-
 function sensitive(target: ResolvedTarget, state: ProbeState): boolean {
   return isSensitiveState(state, target.record.print.name);
 }
@@ -526,7 +521,6 @@ async function gateOn(
   mode: 'activate' | 'enter' | 'none',
   intent: string | undefined,
   needs: { pointer: boolean; editable?: boolean; budgetMs?: number },
-  textInput = false,
 ): Promise<{ target: ResolvedTarget; gate: GateResult }> {
   const prepare = async (t: ResolvedTarget) => {
     await waitForActionable(ctx, t, needs);
@@ -534,7 +528,7 @@ async function gateOn(
     if (mode === 'enter') await preflightNavigation(ctx, t.frame, t.objectId, 'enter', t.description);
     return { target: t };
   };
-  const { state, gate } = await gateTarget(ctx, await prepare(target), { action, mode, intent, textInput }, prepare);
+  const { state, gate } = await gateTarget(ctx, await prepare(target), { action, mode, intent }, prepare);
   return { target: state.target, gate };
 }
 
@@ -556,7 +550,6 @@ async function gateFocused(
   action: string,
   modeOf: (state: ProbeState) => KeyMode,
   intent: string | undefined,
-  textInput = false,
 ): Promise<{ gate: GateResult; focused: FocusedKey | null }> {
   const focused = await focusedElement(ctx);
   if (!focused) {
@@ -586,7 +579,6 @@ async function gateFocused(
       role,
       description,
       intent,
-      textInput,
     });
     if (gate.prompted) {
       // The key goes to whatever has focus; after the user decided, it must still be the element they approved.
@@ -688,18 +680,10 @@ export async function set(ctx: ToolContext, args: SetArgs): Promise<ToolOutcome>
     }
     if (state.tag === 'select') {
       const values = Array.isArray(args.value) ? args.value : [String(args.value)];
-      const gated = await gateOn(
-        ctx,
-        target,
-        'set',
-        args.submit ? 'enter' : 'none',
-        args.intent,
-        {
-          pointer: false,
-          budgetMs: args.timeoutMs,
-        },
-        true,
-      );
+      const gated = await gateOn(ctx, target, 'set', args.submit ? 'enter' : 'none', args.intent, {
+        pointer: false,
+        budgetMs: args.timeoutMs,
+      });
       return withReleased(
         ctx,
         target,
@@ -719,18 +703,10 @@ export async function set(ctx: ToolContext, args: SetArgs): Promise<ToolOutcome>
           `submit is not supported on ${target.description}: Enter opens a colour field's picker. Set the value, then activate the form's submit control.`,
         );
       }
-      const gated = await gateOn(
-        ctx,
-        target,
-        'set',
-        args.submit ? 'enter' : 'none',
-        args.intent,
-        {
-          pointer: false,
-          budgetMs: args.timeoutMs,
-        },
-        true,
-      );
+      const gated = await gateOn(ctx, target, 'set', args.submit ? 'enter' : 'none', args.intent, {
+        pointer: false,
+        budgetMs: args.timeoutMs,
+      });
       return withReleased(
         ctx,
         target,
@@ -740,19 +716,11 @@ export async function set(ctx: ToolContext, args: SetArgs): Promise<ToolOutcome>
       );
     }
     if (state.editable || state.contentEditable || state.tag === 'input' || state.tag === 'textarea') {
-      const gated = await gateOn(
-        ctx,
-        target,
-        'set',
-        args.submit ? 'enter' : 'none',
-        args.intent,
-        {
-          pointer: true,
-          editable: true,
-          budgetMs: args.timeoutMs,
-        },
-        true,
-      );
+      const gated = await gateOn(ctx, target, 'set', args.submit ? 'enter' : 'none', args.intent, {
+        pointer: true,
+        editable: true,
+        budgetMs: args.timeoutMs,
+      });
       return withReleased(
         ctx,
         target,
@@ -792,19 +760,11 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
     if (target) {
       // The target is editable: Space types a space, Enter may submit its form.
       mode = args.submit ? 'enter' : typedMode(args.text, false, await stateOf(ctx, target));
-      const gated = await gateOn(
-        ctx,
-        target,
-        'type',
-        mode,
-        args.intent,
-        {
-          pointer: true,
-          editable: true,
-          budgetMs: args.timeoutMs,
-        },
-        true,
-      );
+      const gated = await gateOn(ctx, target, 'type', mode, args.intent, {
+        pointer: true,
+        editable: true,
+        budgetMs: args.timeoutMs,
+      });
       if (gated.target !== target) {
         await ctx.tab().probe?.release(target.frame, target.objectId);
         target = gated.target;
@@ -813,7 +773,7 @@ export async function type(ctx: ToolContext, args: TypeArgs): Promise<ToolOutcom
       await focusForText(ctx, target, args.timeoutMs);
     } else {
       await preflightKeys(ctx, null, modeOf);
-      const gated = await gateFocused(ctx, 'type', modeOf, args.intent, true);
+      const gated = await gateFocused(ctx, 'type', modeOf, args.intent);
       gate = gated.gate;
       judged = gated.focused;
     }
@@ -950,18 +910,10 @@ export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutc
     let judged: FocusedKey | null = null;
     if (target) {
       const state = await stateOf(ctx, target);
-      const gated = await gateOn(
-        ctx,
-        target,
-        `press ${args.keys}`,
-        modeOf(state),
-        args.intent,
-        {
-          pointer: false,
-          budgetMs: args.timeoutMs,
-        },
-        printable(args.keys),
-      );
+      const gated = await gateOn(ctx, target, `press ${args.keys}`, modeOf(state), args.intent, {
+        pointer: false,
+        budgetMs: args.timeoutMs,
+      });
       gate = gated.gate;
       if (gated.target !== target) {
         await ctx.tab().probe?.release(target.frame, target.objectId);
@@ -969,7 +921,7 @@ export async function press(ctx: ToolContext, args: PressArgs): Promise<ToolOutc
       }
       await focus(target);
     } else {
-      const gated = await gateFocused(ctx, `press ${args.keys}`, modeOf, args.intent, printable(args.keys));
+      const gated = await gateFocused(ctx, `press ${args.keys}`, modeOf, args.intent);
       gate = gated.gate;
       judged = gated.focused;
     }

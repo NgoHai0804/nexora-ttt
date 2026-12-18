@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { elapsed, phaseOf } from '../Activity';
+import { elapsed, phaseOf, StepList } from '../Activity';
 import { Transcript } from '../Transcript';
 import type { DisplayEntry, ToolRow } from '@src/ui/protocol';
 
@@ -13,6 +13,20 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 afterEach(() => vi.useRealTimers());
 
 describe('activity status line', () => {
+  it('shows the called tool icon across statuses and distinguishes the common page actions', () => {
+    const icon = (tool: string, status: ToolRow['status'] = 'done', args = {}) => {
+      const html = renderToStaticMarkup(<StepList rows={[{ ...row(status), tool, args }]} />);
+      const svg = html.match(/<svg\b[\s\S]*?<\/svg>/)?.[0];
+      expect(svg).toBeDefined();
+      return svg;
+    };
+    const tools = ['snapshot', 'click', 'script', 'fill_form', 'navigate'];
+    expect(new Set(tools.map(tool => icon(tool))).size).toBe(tools.length);
+    expect(icon('click', 'failed')).toBe(icon('click'));
+    expect(icon('opened')).toBe(icon('snapshot'));
+    expect(icon('navigate', 'done', { action: 'reload' })).not.toBe(icon('navigate'));
+  });
+
   it('formats the elapsed time', () => {
     expect(elapsed(4_900)).toBe('4s');
     expect(elapsed(125_000)).toBe('2m 5s');

@@ -3,7 +3,7 @@
 // no call that relaxes it; only the host changes the session's policy.
 import { LayerError } from '../../protocol/errors';
 import type { ScriptWorld, SensitiveCategory, UserStepDetails } from '../../protocol/results';
-import type { FormFacts, ProbeState } from '../../probe';
+import type { FormFacts } from '../../probe';
 import type { ToolContext } from '../controller';
 import type { ConfirmAnswer, ConfirmRequest, FrameRecord, UserPrompt } from '../ports';
 import { classify } from './classify';
@@ -11,7 +11,7 @@ import type { Classification } from './classify';
 import { resolveRecord } from './resolve';
 import type { ResolvedTarget } from './resolve';
 import { maskSecrets } from '../redact';
-import { isSecretField, MASK } from '../perception/masking';
+import { MASK } from '../perception/masking';
 import { siteOf } from '../site';
 import { quote } from '../text';
 
@@ -29,8 +29,6 @@ export interface GateInput {
   role: string;
   description: string;
   intent?: string;
-  /** The action puts text or an option into the element: into a secret field that is the user's step. */
-  textInput?: boolean;
   /** A category fixed by the tool rather than classified: `upload` is always a write. */
   category?: SensitiveCategory;
 }
@@ -175,18 +173,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
     reason = result.reason;
     basis = result.basis;
   }
-  // Protected steps are the user's, decided before any policy is asked.
-  if (session.handover && input.textInput && input.objectId) {
-    const state = await ctx.tab().probe!.call<ProbeState>(input.frame, input.objectId, 'state');
-    if (isSecretField(state, input.name)) {
-      const url = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
-      throw new LayerError(
-        'USER_STEP',
-        `${input.description} is a secret field (a password, a card number, a security code or a one-time code). Typing into it is the user's step: nothing was sent.`,
-        { details: { reason: 'secret', target: input.description, site: siteOf(url) } satisfies UserStepDetails },
-      );
-    }
-  }
+  // Payments and access grants are the user's steps, decided before any policy is asked.
   if (session.handover && (category === 'pay' || category === 'grant')) {
     const payUrl = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';
     throw new LayerError(

@@ -4,7 +4,7 @@ import type { ReactNode, SVGProps } from 'react';
 
 type IconProps = { size?: number; className?: string };
 
-function Svg({ size = 16, className = '', children }: IconProps & { children: ReactNode }) {
+export function Svg({ size = 16, className = '', children }: IconProps & { children: ReactNode }) {
   const props: SVGProps<SVGSVGElement> = {
     width: size,
     height: size,

@@ -12,7 +12,7 @@ Bạn quyết định agent được tự thay đổi bao nhiêu, và **không l
   - hỏi bạn trước ở **chế độ Ask** (mặc định),
   - tự chạy ở **chế độ Auto**, hoặc trên một site bạn đã đặt thành **Allow**.
 - Một site bạn đặt thành **Ask** sẽ hỏi trong **cả hai** chế độ.
-- **Thanh toán, cấp quyền truy cập, nhập bí mật, hoặc hộp thoại `prompt` của trang** luôn là bước do **bạn** làm, ở mọi chế độ, và **không có nút Approve**.
+- **Thanh toán, cấp quyền truy cập, hoặc hộp thoại `prompt` của trang** luôn là bước do **bạn** làm, ở mọi chế độ, và **không có nút Approve**. Giá trị mật khẩu, thẻ và mã vẫn được che khỏi model.
 
 ## Giới hạn
 

@@ -48,8 +48,8 @@ For the agent and the extension:
 - **The user decides how much the agent may change on its own, and no agent call can change that:**
   - Reading and moving never ask.
   - A detected write (submit, send, delete, upload) asks in Ask mode, the default, and runs in Auto mode or on a site the user set to Allow. A site the user set to Ask asks in both modes.
-  - A detected payment, access grant, secret input or page `prompt` dialog is the user's step in every mode, with no Approve.
-  - The system prompt also tells the agent to request takeover before authorizing a charge in either mode. Page scripts must never initiate or confirm payments.
+  - A detected payment, access grant or page `prompt` dialog is the user's step in every mode, with no Approve.
+  - The system prompt tells the agent to complete verification and payment-like steps inside games, demos, simulations or the user's workflow, and to use `ask_user` only for information it cannot obtain from the page. Page scripts must never bypass approvals.
   - Detection is best effort, and enforcement is strict.
   - The agent's sessions get page script (`script`, capability `eval`), but never arbitrary CDP (`devtools`). Its card follows the write policy: Auto mode or a site set to Allow runs it without asking; Ask mode and a site set to Ask ask first.
   - In the test panel the layer keeps its `sensitive` policy: submit, pay and delete actions are confirmed before dispatch, and page script always is.

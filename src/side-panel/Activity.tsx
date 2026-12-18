@@ -4,6 +4,7 @@ import type { ToolRow } from '@src/ui/protocol';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { activityLine, maskArgs } from './activity-label';
+import { ActivityIcon } from './ActivityIcon';
 import { SpinnerIcon } from '@src/ui/icons';
 
 /** What a working run is doing: waiting for the model, running a tool, or waiting for the user's answer. */
@@ -15,7 +16,6 @@ const PHASES: Record<Phase, MessageKey> = {
   waiting: 'activity.waiting',
 };
 
-const ICONS: Record<ToolRow['status'], string> = { running: '…', done: '✓', failed: '✗', skipped: '–', waiting: '!' };
 const TONES: Record<ToolRow['status'], string> = {
   running: 'text-nb-link',
   done: 'text-nb-muted',
@@ -87,21 +87,8 @@ function Row({ row }: { row: ToolRow }) {
         aria-expanded={open}
         className="-mx-1 flex items-start gap-1.5 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-nb-surface hover:text-nb-fg aria-expanded:bg-nb-surface aria-expanded:text-nb-fg"
         onClick={() => setOpen(o => !o)}>
-        <span aria-hidden className={`w-3.5 shrink-0 text-center font-semibold ${TONES[row.status]}`}>
-          {row.status === 'done' ? (
-            <svg
-              className="mt-0.5 size-3.5 opacity-75"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round">
-              <rect x="1.5" y="2" width="13" height="12" rx="2.5" />
-              <path d="m4.5 6 2 2-2 2M8.5 10h3" />
-            </svg>
-          ) : (
-            ICONS[row.status]
-          )}
+        <span aria-hidden className={`mt-0.5 shrink-0 ${TONES[row.status]}`}>
+          <ActivityIcon tool={row.tool} args={row.args} />
         </span>
         <span className="min-w-0 flex-1 break-words">
           {line.label}
